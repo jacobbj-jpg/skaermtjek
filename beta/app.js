@@ -17,18 +17,20 @@ const hash = s => [...s].reduce((h,c) => (h*31 + c.charCodeAt(0)) >>> 0, 7);
 const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 const getAge = () => { try { return +localStorage.getItem('alder') || 3; } catch { return 3; } };
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
-const ageText = it => it.a == null ? 'Ukendt' : it.a === 0 ? 'For alle' : `${it.a}+`;
+const ageText = it => it.a == null ? 'Ukendt' : it.k === 'app' ? `${it.a}+` : it.a === 0 ? 'For alle' : `${it.a}+`;
+// App Store 4+ betyder 'intet anstødeligt indhold' og bruges for alle aldre.
+const eff = it => (it.k === 'app' && it.a === 4) ? 0 : it.a;
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
 function verdict(it, age) {
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
-  if (it.a > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
+  if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
-  return { t:`Trygt valg til ${age} år`, sub: it.a === 0 ? 'Mærket til alle' : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
+  return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+` : it.a === 0 ? 'Mærket til alle' : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
 }
-function score(it, age) { return (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (it.a ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
+function score(it, age) { return (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
 function picks(kinds, age) {
-  return DB.items.filter(it => kinds.includes(it.k) && it.a != null && it.a <= age && !(age < 7 && (it.w || []).some(l => l === 2)))
+  return DB.items.filter(it => kinds.includes(it.k) && it.a != null && eff(it) <= age && !(age < 7 && (it.w || []).some(l => l === 2)))
     .sort((a,b) => score(b, age) - score(a, age) || a.t.localeCompare(b.t, 'da'));
 }
 function tagline(it) {
@@ -56,7 +58,7 @@ function home() {
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
   <header style="position:relative;padding:22px 20px 0"><span class="display" style="font-size:22px">skærmtjek</span></header>
   <section style="position:relative;padding:34px 20px 0"><p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--green)">Udvalg til jer</p>
-  <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:280px">Godt til en ${age}-årig</h1></section>
+  <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:300px">Godt til en <span style="white-space:nowrap">${age}-årig</span></h1></section>
   ${ageChips(age)}
   <form class="search" action="#/soeg" onsubmit="location.hash='#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
   ${rows.map(r => `<section><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="#/liste/${r.key}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">Intet udvalg til denne alder endnu.</p>`}
