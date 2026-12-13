@@ -7,6 +7,21 @@
   included_files = ["netlify/functions/**/*.ttf"]
 
 [[redirects]]
+  from = "/beta"
+  to = "/beta/"
+  status = 301
+
+[[redirects]]
+  from = "/beta/*"
+  to = "/beta/index.html"
+  status = 200
+
+[[headers]]
+  for = "/beta/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[redirects]]
   from = "/vurdering/*"
   to = "/vurdering.html"
   status = 200
