@@ -103,7 +103,8 @@ Deno.serve(async (req) => {
       const url = a.trackViewUrl?.split("?")[0] || `https://apps.apple.com/dk/app/id${a.trackId}`;
       const facts = { sprog_dansk: (a.languageCodesISO2A || []).includes("DA"), pris: a.price, pris_tekst: a.formattedPrice, koeb_i_appen: null,
         genrer: a.genres, udgiver: a.sellerName, advarsler: a.advisories || [], aldersgraense: a.contentAdvisoryRating };
-      const raw = { genres: a.genres, price: a.price, icon: a.artworkUrl512 || a.artworkUrl100 || null, description: String(a.description || "").slice(0, 4000), screenshots: (a.screenshotUrls || []).slice(0, 3) };
+      const raw = { genres: a.genres, price: a.price, icon: a.artworkUrl512 || a.artworkUrl100 || null, description: String(a.description || "").slice(0, 4000), screenshots: (a.screenshotUrls || []).slice(0, 3),
+        userRatingCount: a.userRatingCount ?? null, averageUserRating: a.averageUserRating ?? null }; // v9: til "Mest kendte"-sortering
       await sql.begin(async (tx: any) => {
         let [t] = await tx`select id from v2.titles where appstore_id=${String(a.trackId)}`;
         if (!t) {
