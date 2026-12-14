@@ -17,20 +17,26 @@ const hash = s => [...s].reduce((h,c) => (h*31 + c.charCodeAt(0)) >>> 0, 7);
 const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 const getAge = () => { try { return +localStorage.getItem('alder') || 3; } catch { return 3; } };
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
-const ageText = it => it.a == null ? 'Ukendt' : it.k === 'app' ? `${it.a}+` : it.a === 0 ? 'For alle' : `${it.a}+`;
-// App Store 4+ betyder 'intet anstødeligt indhold' og bruges for alle aldre.
-const eff = it => (it.k === 'app' && it.a === 4) ? 0 : it.a;
+// Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
+const range = it => it.k === 'app' ? (it.e?.app?.maalalder || null) : null;
+const eff = it => { const r = range(it); return r ? r[0] : it.a; };
+const fits = (it, age) => { const r = range(it); return r ? age >= r[0] && age <= r[1] + 1 : it.a != null && it.a <= age; };
+const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : it.k !== 'app' && it.a === 0 ? 'For alle' : `${it.a}+`; };
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
 function verdict(it, age) {
+  const r = range(it), made = r ? `Lavet til ${r[0]}–${r[1]} år` : '';
+  if (r && age < r[0]) return { t:`Vent til ${r[0]} år`, sub:made, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
+  if (r && age > r[1] + 1) return { t:'Mest til yngre børn', sub:made, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
+  if (r) return { t:`Passer til ${age} år`, sub:made, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
-  return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+` : it.a === 0 ? 'Mærket til alle' : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
+  return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+ · ingen målalder oplyst` : it.a === 0 ? 'Mærket til alle' : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
 }
-function score(it, age) { return (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
+function score(it, age) { return (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
 function picks(kinds, age) {
-  return DB.items.filter(it => kinds.includes(it.k) && it.a != null && eff(it) <= age && !(age < 7 && (it.w || []).some(l => l === 2)))
+  return DB.items.filter(it => kinds.includes(it.k) && fits(it, age) && !(age < 7 && (it.w || []).some(l => l === 2)))
     .sort((a,b) => score(b, age) - score(a, age) || a.t.localeCompare(b.t, 'da'));
 }
 function tagline(it) {
@@ -42,6 +48,7 @@ function tagline(it) {
 }
 function art(it, extra = '') {
   const [bg, sh] = colors(it);
+  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
 const tile = it => `<a class="tile" href="#/t/${it.id}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
@@ -82,27 +89,43 @@ function searchView(q = '') {
   inp.oninput = run; run(); if (!q) inp.focus();
 }
 const backSvg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function titleView(id) {
   const it = DB.items.find(x => x.id === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
-  const age = getAge(), v = verdict(it, age), [bg, sh] = colors(it);
-  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.c, it.y].filter(Boolean).join(' · ');
+  const age = getAge(), v = verdict(it, age), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
+  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || [])[0];
-  const watch = (it.w || []).map((l, i) => ({ l, i })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
-  const pos = [...it.p.map(k => POS[k]), ...(it.da ? ['Dansk'] : [])];
-  const similar = picks([it.k === 'film' || it.k === 'serie' ? 'film' : it.k, it.k === 'film' || it.k === 'serie' ? 'serie' : it.k], age).filter(x => x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
-  app.innerHTML = `
-  <section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>
+  const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
+  const facts = e.praktisk || [it.x, it.da ? 'Dansk' : null, it.pr].filter(Boolean);
+  const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
+  const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
+  const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
+  const hero = it.k === 'app' && it.img
+    ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="">`
+    : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt=""><div class="shade"></div>`
+    : `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>`;
+  const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(n.titel)}</b>${n.tekst ? `<p>${esc(n.tekst)}</p>` : ''}</div></div>`;
+  const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
+  app.innerHTML = `${hero}
   <a href="javascript:history.length>1?history.back():location.hash='#/'" aria-label="Tilbage" class="back">${backSvg}</a></section>
   <section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
   <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div></div></div>
-  ${it.s ? `<p style="margin:0;font-size:15px;line-height:1.5">${esc(it.s)}</p>` : ''}
+  ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 1) / 11 * 100}%;right:${100 - (r[1] - 1) / 11 * 100}%"></i><b style="left:${Math.min(age - 1, 11) / 11 * 100}%"></b></div><div style="display:flex;justify-content:space-between" class="muted"><span>1 år</span><span>12 år</span></div></div>` : ''}
+  ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
+  ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+  ${facts.length ? `<div class="facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.slice(1).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   </section>
-  ${watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2><div class="grid">${watch.map(({l,i}) => `<div class="w"><div style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="muted" style="font-size:13px">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span></div>`).join('')}</div></section>` : ''}
-  ${pos.length ? `<section class="sec" style="display:flex;flex-wrap:wrap;gap:8px">${pos.map(p => `<span class="pos"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="#E3A21A"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>${esc(p)}</span>`).join('')}</section>` : ''}
+  ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2><div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div></section>` : ''}
+  ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
+  ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
+    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
+    ${watch.length ? `<div class="grid">${watch.map(({l,i,g}) => `<div class="w"><div style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span style="font-size:13px;font-weight:600">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(g)}</small>` : ''}</div>`).join('')}</div>` : ''}
+  </section>` : ''}
+  ${(e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="muted" style="margin:10px 20px 0">Vurderet ud fra ${esc((it.src || []).join(', ') || 'kildedata')} · tjekket ${fmtDate(it.ch)}</p>
+  <p class="src" style="margin:12px 20px 0">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem · ${fmtDate(it.ch)}</p>
   ${similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   window.scrollTo(0, 0);
 }
@@ -110,7 +133,7 @@ function about() {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Om skærmtjek</h1></header>
   <section class="sec" style="font-size:15px;line-height:1.6"><p style="margin:0 0 12px">En gratis guide til forældre om film, serier og apps til børn.</p>
   <p style="margin:0 0 12px"><b>Fakta</b> som alder, beskrivelse og hvor titlen kan ses, hentes automatisk hver måned fra DR, TMDB, JustWatch og App Store.</p>
-  <p style="margin:0 0 12px"><b>Vurderingen</b> skrives af AI, men kun ud fra de hentede fakta. Siger kilderne intet om noget, står der "Ikke vurderet".</p>
+  <p style="margin:0 0 12px"><b>Titel, alder og platform</b> rører vi aldrig: de kommer direkte fra kilderne.</p><p style="margin:0 0 12px"><b>Teksterne og vurderingen</b> skrives af AI ud fra kilderne, fx Wikipedia og App Store. Kilderne står under hver titel. Siger kilderne intet om noget, står der "Ikke vurderet".</p>
   <p style="margin:0 0 12px">Ser du en fejl? Skriv til <a href="mailto:kontakt@skaermtjek.dk">kontakt@skaermtjek.dk</a>.</p></section>
   <section class="sec muted" style="line-height:1.6">Streamingdata: JustWatch. Film- og seriedata: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. App-data: Apple App Store. Beta-version, opdateret ${fmtDate(DB.updated)}.</section>`;
 }
