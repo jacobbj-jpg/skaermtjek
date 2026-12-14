@@ -1,5 +1,5 @@
 // Enkel service worker: appen virker offline med seneste data.
-const CACHE = 'skaermtjek-beta-v30';
+const CACHE = 'skaermtjek-beta-v31';
 const SHELL = ['/beta/', '/beta/app.js', '/beta/manifest.webmanifest', '/beta/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

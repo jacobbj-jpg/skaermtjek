@@ -230,6 +230,57 @@ function noHits(q) {
   <div class="glinks"><a href="https://pegi.info/search-pegi?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Spil: søg hos PEGI →</a><a href="https://medieraadet.dk" target="_blank" rel="noopener">Film og serier: Medierådet for Børn og Unge →</a></div>
   <a class="cta" href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Ønske om titel: ' + q)}&body=${encodeURIComponent('Hej skærmtjek\n\nI må gerne vurdere: ' + q + '\n')}">Meld titlen til os <span aria-hidden="true">✉</span></a></div>`;
 }
+// "Tag snakken": hjælp til forælderen, når en titel er over barnets alder. Alt bygger på kilder:
+// grundene på PEGI's egne forklaringer af mærkerne og titlens kilder, rådene på Medierådets "Børn gamer",
+// og sociale mediers aldersgrænse og lokationsdeling på tjenesternes egne hjælpesider.
+const SRC = {
+  pegi: ['PEGI: Hvad betyder mærkerne?', 'https://www.pegi.info/what-do-the-labels-mean'],
+  mr: ['Medierådet: Børn gamer', 'https://cdn1.gopublic.dk/medieraadet/Media/639077052319448709/boerngamer_2026.pdf'],
+  snap: ['Snapchat Hjælp: Mindstealder', 'https://help.snapchat.com/hc/en-us/articles/44260062429460-What-s-the-minimum-age-to-use-Snapchat'],
+  ghost: ['Snapchat Hjælp: Spøgelsestilstand', 'https://help.snapchat.com/hc/en-us/articles/7012322854932-How-do-I-turn-on-Ghost-Mode'],
+  tiktok: ['TikTok: Vilkår', 'https://support.tiktok.com/legal/terms-of-service-eea'],
+  insta: ['Instagram: Vilkår', 'https://help.instagram.com/termsofuse'],
+};
+// Børnevenlige forklaringer af PEGI's indholdsmærker (genfortalt fra PEGI).
+const WHY = [
+  [/vold|violence/i, 'Der er vold i spillet. Jo højere alder, jo mere ligner volden virkeligheden.', 'pegi'],
+  [/sprog|bande|language/i, 'Der bliver bandet og brugt grimt sprog.', 'pegi'],
+  [/frygt|uhygge|horror|fear/i, 'Der er scener og lyde, som kan være uhyggelige og skræmmende.', 'pegi'],
+  [/k[øo]b|purchase/i, 'Man kan bruge rigtige penge i spillet. Nogle gange ved man ikke, hvad man får for pengene.', 'pegi'],
+  [/gambling|hasard|spil om penge/i, 'Spillet efterligner spil om penge, som på et casino.', 'pegi'],
+  [/sex|seksuel/i, 'Der er seksuelt indhold.', 'pegi'],
+  [/stoffer|drugs|alkohol|tobak/i, 'Der bliver vist stoffer, alkohol eller tobak.', 'pegi'],
+  [/diskrimination|discrimination/i, 'Der er indhold, der kan få nogen til at hade andre for, hvem de er.', 'pegi'],
+];
+const SOME = { snapchat:'snap', tiktok:'tiktok', instagram:'insta' };
+const someKey = it => Object.keys(SOME).find(k => norm(it.t).replace(/ /g, '').includes(k));
+function talk(it, age, lim) {
+  const sm = someKey(it), why = [], used = new Set();
+  const add = (t, k) => { if (!used.has(t)) { used.add(t); why.push([t, k]); } };
+  if (sm) {
+    add(`${it.t.split(/[:\-–]/)[0].trim()} kræver selv, at man er mindst 13 år.`, SOME[sm]);
+    add('Man kan skrive og dele billeder med folk, man ikke kender.', SOME[sm]);
+    if (sm === 'snapchat') add('Venner kan se på kortet (Snap Map), hvor man er, hvis man deler sin placering.', 'ghost');
+  }
+  WHY.forEach(([re, t, k]) => { if (re.test(it.as || '')) add(t, k); });
+  (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${it.wg[i]}`, null); });
+  const ideas = [
+    ['Spørg, hvad der er sjovt ved det, og hvem der ellers bruger det.', 'mr'],
+    [it.k === 'spil' ? 'Se en video af spillet sammen, før I beslutter noget.' : it.k === 'app' ? 'Se en video af, hvordan appen virker, sammen, før I beslutter noget.' : 'Læs beskrivelsen sammen, før I beslutter noget.', 'mr'],
+    ['Forklar grundene herover, så barnet ved, hvorfor grænsen er der. Aftal det sammen.', 'mr'],
+    ['Tal med de andre forældre i klassen om, hvad I gør.', 'mr'],
+  ];
+  const deals = [[`Vi kigger på det igen, når du er ${lim} år.`, sm ? SOME[sm] : 'pegi']];
+  if (sm === 'snapchat') deals.push(['Når du får Snapchat, slår vi deling af placering fra (spøgelsestilstand).', 'ghost']);
+  const ref = k => k ? ` <a class="srcref" href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0].split(':')[0])}</a>` : '';
+  const keys = [...new Set([...why, ...ideas, ...deals].map(x => x[1]).filter(Boolean))];
+  return `<section class="sec talk2"><h2 class="display">Tag snakken med barnet</h2>
+  <p class="muted" style="margin:-4px 0 12px;font-size:13.5px;line-height:1.5">Mærket er en vejledning. I bestemmer selv, men det hjælper at kunne forklare hvorfor.</p>
+  ${why.length ? `<h3>Derfor er grænsen ${lim} år</h3><ul>${why.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>` : ''}
+  <h3>Sådan kan I tage snakken</h3><ul>${ideas.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>
+  <h3>Mulige aftaler</h3><ul>${deals.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>
+  <p class="muted" style="margin:10px 0 0;font-size:12px">Kilder: ${keys.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`).join(' · ')}</p></section>`;
+}
 const backSvg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen':'♥', 'Lære noget':'✎', 'Når I har god tid':'◎' };
 const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
@@ -250,6 +301,9 @@ function titleView(id) {
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
+  // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
+  const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it)), over = v.icon === '✋';
+  const alike = over ? sortBy(picks(it.k === 'spil' ? ['spil', 'app'] : kinds, age).filter(x => x.id !== it.id && (!(it.g || []).length || (x.g || []).some(g => it.g.includes(g)) || x.k === it.k))).slice(0, 10) : [];
   const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
   const hero = it.k === 'app' && it.img
     ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
@@ -286,11 +340,13 @@ function titleView(id) {
   </section>` : ''}
   </div></div><div class="tpair">
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}
-  ${(e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
+  ${over ? talk(it, age, lim) : ''}
+  ${!over && (e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
-  ${similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
+  ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Lignende til ${age} år</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
+  ${!over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
   app.classList.add('page-title');
   window.scrollTo(0, 0);
