@@ -1,0 +1,126 @@
+// appstore-sync: henter børnerelevante apps fra App Store Danmark (toplister) med fakta fra Apples åbne API.
+// Udvælgelse er regelbaseret: aldersgrænse 4+ og beskrivelsen nævner børn. Ingen AI, ingen manuel godkendelse.
+// v6: fast liste over de store titler, børn spørger om, uanset aldersgrænse:
+//     Roblox, Minecraft, YouTube, TikTok, Brawl Stars, YouTube Kids, Snapchat, Among Us.
+//     Alder tages fra Apples egen mærkning (fx 12+). Spil får typen 'spil'.
+// v7 (14. dec. 2026): DR's egne apps med 4+ (Ramasjang, Minisjang m.fl.) hentes altid med via DR's udvikler-id.
+//     ?side=1 (egen cron, v2-appstore-side-monthly) læser App Store-siden for op til SIDE_BATCH apps og gemmer
+//     facts med kilden 'App Store-side', så de overlever, at App Store-fakta skrives forfra:
+//       maalalder   {fra, til, tekst}   Apples "Made for Ages ..." (kun apps i Børn-kategorien)
+//       koeb_i_appen true/false          hasInAppPurchases på siden
+//       privatliv   ["Data Not Linked to You", ...]  Apples privatlivsmærker (udviklerens egne oplysninger)
+import postgres from "npm:postgres@3.4.5";
+
+const FEEDS = [
+  "https://itunes.apple.com/dk/rss/topfreeapplications/limit=100/genre=6017/json",
+  "https://itunes.apple.com/dk/rss/toppaidapplications/limit=100/genre=6017/json",
+  "https://itunes.apple.com/dk/rss/topfreeapplications/limit=100/genre=6014/json",
+  "https://itunes.apple.com/dk/rss/toppaidapplications/limit=100/genre=6014/json",
+];
+// Store titler, som forældre spørger til. Kun App Store-id'er; alle data hentes fra Apple.
+const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "1229016807", "936971630", "447188370", "1351168404"];
+const DR_DEVELOPER = "327331170";
+const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
+const MIN_CANDIDATES = 100;
+const SIDE_BATCH = 60;
+const PRIV = ["Data Used to Track You", "Data Linked to You", "Data Not Linked to You", "Data Not Collected"];
+
+async function json(url: string) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); }
+
+async function readPage(id: string) {
+  const r = await fetch(`https://apps.apple.com/dk/app/id${id}`);
+  if (!r.ok) return null;
+  const t = await r.text();
+  const m = t.match(/Made For Ages ([^<]{1,20})</);
+  let maal: any = null;
+  if (m) {
+    const txt = m[1].trim();
+    const range = txt.match(/(\d+)\s*[–-]\s*(\d+)/);
+    const under = txt.match(/(\d+)\s*(?:&amp;|&|and)\s*Under/i);
+    maal = range ? { fra: +range[1], til: +range[2], tekst: txt } : under ? { fra: 0, til: +under[1], tekst: txt } : { tekst: txt };
+  }
+  const iap = t.match(new RegExp(`"adamId":"${id}","bundleId"[\\s\\S]{0,800}?"hasInAppPurchases":(true|false)`)); // kun appens egen knap, ikke andre apps på siden
+  const priv = PRIV.filter((p) => t.includes(`aria-label="${p}"`));
+  return { maal, iap: iap ? iap[1] === "true" : null, priv };
+}
+
+async function sides(sql: any) {
+  const todo = await sql`select t.id, t.appstore_id from v2.titles t where t.appstore_id is not null
+    and not exists (select 1 from v2.facts f where f.title_id=t.id and f.source='App Store-side' and f.fetched_at > now() - interval '25 days')
+    order by t.created_at limit ${SIDE_BATCH}`;
+  let n = 0;
+  for (const t of todo) {
+    const p = await readPage(t.appstore_id);
+    const url = `https://apps.apple.com/dk/app/id${t.appstore_id}`;
+    await sql.begin(async (tx: any) => {
+      await tx`delete from v2.facts where title_id=${t.id} and source='App Store-side'`;
+      // Markør, så siden ikke læses igen før næste måned, også når intet blev fundet.
+      await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'appside', ${tx.json({ ok: !!p })}, 'App Store-side', ${url})`;
+      if (!p) return;
+      if (p.maal) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'maalalder', ${tx.json(p.maal)}, 'App Store-side', ${url})`;
+      if (p.iap !== null) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'koeb_i_appen', ${tx.json(p.iap)}, 'App Store-side', ${url})`;
+      if (p.priv.length) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'privatliv', ${tx.json(p.priv)}, 'App Store-side', ${url})`;
+    });
+    n++;
+  }
+  return n;
+}
+
+Deno.serve(async (req) => {
+  const onlySide = new URL(req.url).searchParams.get("side") === "1";
+  const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
+  const [run] = await sql`insert into v2.sync_runs(job) values (${onlySide ? "appstore-side" : "appstore"}) returning id`;
+  try {
+    if (onlySide) {
+      const n = await sides(sql);
+      await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${n}, message=${`${n} App Store-sider læst`} where id=${run.id}`;
+      return Response.json({ ok: true, sider: n });
+    }
+    const ids = new Set<string>();
+    for (const f of FEEDS) for (const e of (await json(f)).feed?.entry || []) { const id = e.id?.attributes?.["im:id"]; if (id) ids.add(id); }
+    if (ids.size < MIN_CANDIDATES) {
+      await sql`update v2.sync_runs set finished_at=now(), status='stoppet', items_seen=${ids.size}, message=${`Kun ${ids.size} apps i toplisterne`} where id=${run.id}`;
+      return Response.json({ stopped: true, seen: ids.size });
+    }
+    for (const w of WATCHLIST) ids.add(w);
+    // DR's egne apps (Ramasjang, Minisjang m.fl.) - alle med 4+.
+    const drApps = ((await json(`https://itunes.apple.com/lookup?id=${DR_DEVELOPER}&entity=software&country=dk&limit=100`)).results || [])
+      .filter((a: any) => a.wrapperType === "software" && a.contentAdvisoryRating === "4+").map((a: any) => String(a.trackId));
+    for (const d of drApps) ids.add(d);
+    const list = [...ids]; const apps: any[] = [];
+    for (let i = 0; i < list.length; i += 150) apps.push(...((await json(`https://itunes.apple.com/lookup?id=${list.slice(i, i + 150).join(",")}&country=dk`)).results || []));
+    const kids = apps.filter((a) => WATCHLIST.includes(String(a.trackId)) || drApps.includes(String(a.trackId)) || (a.contentAdvisoryRating === "4+" && KIDS.test(`${a.trackName} ${a.description}`)));
+    let added = 0;
+    for (const a of kids) {
+      const watch = WATCHLIST.includes(String(a.trackId));
+      const age = parseInt(String(a.contentAdvisoryRating || "4"), 10) || 4;
+      const kind = watch && a.primaryGenreName === "Games" ? "spil" : "app";
+      const url = a.trackViewUrl?.split("?")[0] || `https://apps.apple.com/dk/app/id${a.trackId}`;
+      const facts = { sprog_dansk: (a.languageCodesISO2A || []).includes("DA"), pris: a.price, pris_tekst: a.formattedPrice, koeb_i_appen: null,
+        genrer: a.genres, udgiver: a.sellerName, advarsler: a.advisories || [], aldersgraense: a.contentAdvisoryRating };
+      const raw = { genres: a.genres, price: a.price, icon: a.artworkUrl512 || a.artworkUrl100 || null, description: String(a.description || "").slice(0, 4000), screenshots: (a.screenshotUrls || []).slice(0, 3) };
+      await sql.begin(async (tx: any) => {
+        let [t] = await tx`select id from v2.titles where appstore_id=${String(a.trackId)}`;
+        if (!t) {
+          [t] = await tx`insert into v2.titles(kind, title_da, min_age, age_source, description, description_source, appstore_id, status)
+            values (${kind}, ${a.trackName}, ${age}, ${`App Store: ${a.contentAdvisoryRating}`}, ${String(a.description || "").slice(0, 1500)}, 'App Store', ${String(a.trackId)}, 'kandidat') returning id`;
+          added++;
+        } else if (watch) {
+          await tx`update v2.titles set min_age=${age}, age_source=${`App Store: ${a.contentAdvisoryRating}`}, kind=${kind}, updated_at=now() where id=${t.id}`;
+        }
+        await tx`delete from v2.facts where title_id=${t.id} and source='App Store'`;
+        await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'app_fakta', ${tx.json(facts)}, 'App Store', ${url})`;
+        await tx`insert into v2.platform_items(platform, external_id, title_id, raw_title, item_type, url, raw)
+          values ('appstore', ${String(a.trackId)}, ${t.id}, ${a.trackName}, ${kind}, ${url}, ${tx.json(raw)})
+          on conflict (platform, external_id) do update set last_seen=current_date, active=true, raw_title=excluded.raw_title, raw=excluded.raw`;
+      });
+    }
+    await sql`update v2.platform_items set active=false where platform='appstore' and last_seen < current_date - 60`;
+    const msg = `${ids.size} apps i toplister, ${kids.length} børnerelevante, ${added} nye (heraf DR-apps: ${drApps.length})`;
+    await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${ids.size}, new_items=${added}, message=${msg} where id=${run.id}`;
+    return Response.json({ ok: true, toplister: ids.size, boern: kids.length, nye: added, dr: drApps.length });
+  } catch (e) {
+    await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e)} where id=${run.id}`;
+    return Response.json({ error: String(e) }, { status: 500 });
+  } finally { await sql.end(); }
+});
