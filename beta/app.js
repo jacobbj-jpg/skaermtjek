@@ -4,7 +4,7 @@ const app = document.getElementById('app');
 let DB = null;
 
 const PALETTE = [['#8FC1E3','#3F7FB8'],['#F4B6C2','#D6698F'],['#F6C552','#E08A2E'],['#B9D59A','#6E9E4A'],['#B7A6E0','#7A62C4'],['#F7A48C','#E0503A'],['#A8D8D2','#3E8E8A'],['#F3D3A6','#C98A3B']];
-const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store' };
+const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store', sfanytime:'SF Anytime · leje/køb', blockbuster:'Blockbuster · leje/køb', rakuten:'Rakuten TV · leje/køb', googleplay:'Google Play', playstation:'PlayStation', xbox:'Xbox', nintendo:'Nintendo Switch', pc:'PC' };
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
@@ -35,7 +35,8 @@ const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder)
 const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisjang:3, Ramasjang: it.a >= 7 ? 11 : 8, Ultra:12 }[it.u] ?? null; };
 // Nedre alder ud fra DR-kanal: DR Ultra er lavet til større børn (7–12 år), også når titlen er mærket "til alle".
 const minU = it => ({ Ultra:7 }[it.u] ?? 0);
-const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it)); };
+// Sociale medier (sm = [alder, vilkår-link, tjeneste]): tjenestens egen mindstealder gælder, hvis den er højere end App Store-mærket.
+const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
 const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, aldrig i børneudvalget (fits stopper ved 12 år).
@@ -60,6 +61,7 @@ function verdict(it, age) {
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (it.a < minU(it) && age < minU(it)) return { t:'Mest til større børn', sub:`Fra DR ${it.u}, der er lavet til ${minU(it)}–12 år`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
+  if (it.sm && it.sm[0] > age && it.sm[0] > (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
@@ -221,25 +223,43 @@ function bindGodt(rerender) {
     rerender();
   });
 }
+// Temahylder: fuld liste pr. alder (forsiden viser de første, "Se alle" viser resten).
+const isJulNu = () => { const now = new Date(), m = now.getMonth(), dd = now.getDate(); return (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6); };
+const JUL = /(^|[^a-zæøå])jul(?!i)/i;
+const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
+const THEMES = {
+  jul: { name: 'Jul på skærmen', badge: ['#C8423A', '#fff', '❄'], on: isJulNu,
+    all: age => DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
+  aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
+    all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
+  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: apps til ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: 'Lavet til alderen ifølge App Store. Apps uden køb står først.',
+    all: age => DB.items.filter(it => it.k === 'app' && it.mr && fits(it, age)).sort((a,b) => (a.kb === false ? 0 : 1) - (b.kb === false ? 0 : 1) || score(b, age) - score(a, age)) },
+  nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
+    all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
+      return DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
+};
+// Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
+const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
+const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/beta/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}<div class="rail">${items.map(tile).join('')}</div></section>`;
+// Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
+// at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
+function shelfOrder(age) {
+  return age <= 5 ? ['jul', 'start', 'se', 'aktuelt', 'apps', 'guide', 'spil', 'nyt']
+                  : ['jul', 'aktuelt', 'se', 'spil', 'apps', 'start', 'nyt', 'guide'];
+}
 function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
-  const rows = ROWS.map(r => ({ ...r, items: sortBy(byGodt(picks(r.kinds, age))).slice(0, 12) })).filter(r => r.items.length);
-  // Nyt denne måned: titler, der er kommet til inden for 31 dage. Den første import tæller ikke som nyt.
-  const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
-  // Sæsonhylde: "Jul på skærmen" fra 15. november til 6. januar. Titler med jul i titel eller beskrivelse.
-  const now = new Date(), m = now.getMonth(), dd = now.getDate();
-  const isJul = (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6);
-  const JUL = /(^|[^a-zæøå])jul(?!i)/i;
-  // Julekalendere (ifølge kildens beskrivelse) står forrest på hylden.
-  const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
-  const jul = isJul ? byGodt(DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age))).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)).slice(0, 15) : [];
-  // Aktuelt på DR: DR's egne lister lige nu (fx nye og populære serier). Titler fra julehylden gentages ikke.
-  const julIds = new Set(jul.map(x => x.id));
-  const aktuelt = byGodt(DB.items.filter(it => it.ak && fits(it, age) && !julIds.has(it.id))).sort((a,b) => score(b, age) - score(a, age)).slice(0, 15);
-  // Kom godt i gang: apps, som App Store siger er lavet til barnets alder. Apps uden køb først.
-  const start = byGodt(DB.items.filter(it => it.k === 'app' && it.mr && fits(it, age))).sort((a,b) => (a.kb === false ? 0 : 1) - (b.kb === false ? 0 : 1) || score(b, age) - score(a, age)).slice(0, 12);
-  const fresh = byGodt(DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age))).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)).slice(0, 12);
+  const html = {}, used = new Set();
+  for (const k of ['jul', 'aktuelt', 'start', 'nyt']) {
+    const T = THEMES[k]; if (T.on && !T.on()) continue; if (k === 'start' && first) continue;
+    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, k === 'jul' || k === 'aktuelt' ? 15 : 12);
+    if (k === 'jul') items.forEach(x => used.add(x.id));
+    if (items.length >= 4) html[k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, T.note);
+  }
+  for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items); }
+  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
+  const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
@@ -247,21 +267,24 @@ function home() {
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
-  ${jul.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
-  ${aktuelt.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
-  ${!first && start.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
-  ${fresh.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
-  ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
-  <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
+  ${shelfOrder(age).map(k => html[k] || '').join('')}
+  ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/beta/#/om">Om</a> · <a href="/beta/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
   bindGodt(home);
 }
 function listView(key) {
-  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); CUR_ALL = all; const items = sortBy(byGodt(all));
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${r.name} til ${age} år</h1>${agePill(age)}</header>
-  ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} ${r.name.toLowerCase()} til ${age} år`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  const age = getAge(), T = THEMES[key];
+  const r = T ? null : (ROWS.find(x => x.key === key) || ROWS[0]);
+  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : `${r.name} til ${age} år`;
+  const lower = T ? T.name.toLowerCase() : r.name.toLowerCase();
+  const all = T ? T.all(age) : picks(r.kinds, age); CUR_ALL = all;
+  const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
+  const k = T ? key : r.key;
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
+  ${T && T.note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${T.note}</p>` : ''}
+  ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
-  app.querySelector('[data-share]').onclick = () => doShare({ title: `${r.name} til ${age} år – skærmtjek`, text: `${items.length} ${r.name.toLowerCase()} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${r.key}/${age}/${shareQs()}` });
+  app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${k}/${age}/${shareQs()}` });
 }
 function searchView(q = '') {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier, apps og spil</p></header>
@@ -342,6 +365,11 @@ function reasons(it) {
     add('Man kan skrive og dele billeder med folk, man ikke kender.', SOME[sm]);
     if (sm === 'snapchat') add('Venner kan se på kortet (Snap Map), hvor man er, hvis man deler sin placering.', 'ghost');
   }
+  if (!sm && it.sm) {
+    const k = 'sm_' + it.id; SRC[k] = [`${it.sm[2]}: Vilkår`, it.sm[1]];
+    add(`${it.sm[2]} kræver selv, at man er mindst ${it.sm[0]} år.`, k);
+    add('Man kan skrive og dele med folk, man ikke kender.', k);
+  }
   if (/PEGI/i.test(it.as || '')) WHY.forEach(([re, t, k]) => { if (re.test(it.as || '')) add(t, k); });
   (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${clean(it.wg[i])}`, null); });
   return { sm, why };
@@ -393,7 +421,7 @@ function titleView(id) {
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
-  const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it)), over = known && v.icon === '✋';
+  const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it), it.sm ? it.sm[0] : 0), over = known && v.icon === '✋';
   // Lignende: samme slags med fælles genre eller tema. Er der for få, hedder rækken "Andet til N år".
   const tags = x => new Set([...(x.g || []), ...(x.e?.temaer || []), ...String(x.c || '').split(', ').filter(Boolean)].map(norm));
   const mine = tags(it), pool = picks(it.k === 'spil' ? ['spil', 'app'] : kinds, age).filter(x => x.id !== it.id);
