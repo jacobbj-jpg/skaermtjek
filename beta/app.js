@@ -391,6 +391,26 @@ function reasons(it) {
 }
 const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '')).map(t => { const w = t.split(' ')[0]; return /[A-ZÆØÅ]/.test(w.slice(1)) || norm(it.t).startsWith(norm(w)) ? t : t.replace(/^./, c => c.toLowerCase()); }).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
 const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning').replace(/.*nabolandene.*/i, 'Nabolandenes mærkning');
+// YouTube-kanaler: officielle data fra YouTube adskilt fra oplysninger fra andre kilder (medier o.l.), med tydelig disclaimer.
+const YB_EMNE = { indhold:'Indhold', tone:'Tone', sprog:'Sprog', koeb_reklame:'Køb og reklamer', livechat:'Livechat og kommentarer', medier:'I medierne', andet:'Andet' };
+function kanalSec(it) {
+  if (it.k !== 'kanal') return '';
+  const yb = it.yb || [], off = yb.filter(x => x[5]), uoff = yb.filter(x => !x[5]), y = it.yt || {};
+  const ch = (it.pl || []).find(p => p.p === 'youtube');
+  const item = x => `<li><b>${esc(YB_EMNE[x[0]] || x[0])}:</b> ${esc(clean(x[1]))} <span class="muted" style="font-size:12px">(${x[3] ? `<a href="${esc(x[3])}" target="_blank" rel="noopener">${esc(x[2])}</a>` : esc(x[2])}${x[4] ? ', ' + fmtDate(x[4]) : ''})</span></li>`;
+  const facts = [
+    y.sb ? `YouTube mærker ${y.sb} seneste videoer som lavet til børn` : null,
+    y.rek ? `#reklame står i ${y.rek} af de seneste videoer` : null,
+  ].filter(Boolean);
+  const box = (bg, badge, title, body) => `<div style="background:${bg};border-radius:16px;padding:14px 16px;margin-top:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>${title}</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">${badge}</span></div>${body}</div>`;
+  const offBody = `${facts.length ? `<ul style="margin:0 0 6px;padding-left:18px">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${off.map(item).join('')}</ul>` : off.length ? `<ul style="margin:0 0 6px;padding-left:18px">${off.map(item).join('')}</ul>` : ''}
+    ${(y.sen || []).length ? `<div class="muted" style="font-weight:600;margin:8px 0 4px">Seneste videoer</div><ul style="margin:0;padding-left:18px">${y.sen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${ch ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(ch.url)}" target="_blank" rel="noopener">Se kanalen på YouTube</a></p>` : ''}`;
+  const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier og andre kilder, ikke fra YouTube eller kanalen selv. Vi har ikke selv tjekket det, og det kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px">${uoff.map(item).join('')}</ul>`;
+  return `<section class="sec"><h2 class="display">Om kanalen</h2>
+    ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
+    ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
+}
 function talk(it, age, lim) {
   const { sm, why } = reasons(it), game = it.k === 'spil' || it.k === 'app', small = age <= 5, hasWhy = why.length > 0;
   // Siger kilderne ikke hvorfor, så sig det ærligt.
@@ -432,7 +452,7 @@ function titleView(id) {
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
-  if (it.yt) { if (it.yt.ab) facts.push(`${Number(it.yt.ab).toLocaleString('da-DK')} abonnenter`); if (it.yt.sb) facts.push(`Lavet til børn: ${it.yt.sb} seneste videoer`); if (it.yt.rek) facts.push(`#reklame i ${it.yt.rek} af de seneste videoer`); }
+  if (it.yt) { if (it.yt.ab) facts.push(`${Number(it.yt.ab).toLocaleString('da-DK')} abonnenter`); }
   if (it.kb != null) facts.push(it.kb ? 'Har køb i appen' : 'Ingen køb i appen');
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
@@ -471,6 +491,7 @@ function titleView(id) {
   ${guidesFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser appen ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
+  ${kanalSec(it)}
   ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   </div><div class="tside">
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
