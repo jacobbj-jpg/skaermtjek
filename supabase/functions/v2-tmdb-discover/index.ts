@@ -6,6 +6,7 @@
 // ?dansk=1 henter danske børne- og familiefilm og -serier (dansk originalsprog). De har få stemmer på TMDB og ligger tit
 // kun til leje/køb, så her er der ingen stemmegrænse, og leje/køb tæller med. Film: familie/animation film; serier: børn, eller familie uden underholdningsprogrammer (se dkSerieOk).
 // ?ids=movie:123,tv:456 tilføjer bestemte TMDB-titler (fx danske klassikere, hvor navnesøgningen ikke rammer). Leje/køb tæller med.
+// Med &uden_tjeneste=1 tilføjes de også uden dansk tjeneste, med fact kun_soegning (vises kun i søgning).
 // ?musthave=1 søger de film/serier fra v2.daekningsliste, der mangler, og tager dem med, også hvis de kun kan lejes/købes.
 import postgres from "npm:postgres@3.4.5";
 
@@ -79,13 +80,13 @@ function ratings(type: string, d: any) {
 }
 
 let whySkip = "";
-async function addTitle(sql: any, type: string, id: number, rent = false) {
+async function addTitle(sql: any, type: string, id: number, rent = false, uden = false) {
           const d = await tmdb(`/${type}/${id}`, { language: "da-DK", append_to_response: `watch/providers,alternative_titles,translations,${type === "movie" ? "release_dates" : "content_ratings"}` });
           const rt = ratings(type, d);
           if (d.adult || TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")) { whySkip = "alder"; return "skip"; }
           const dk = d["watch/providers"]?.results?.DK || {};
           const codes = [...new Set([...(dk.flatrate || []), ...(dk.free || []), ...(dk.ads || []), ...(rent ? [...(dk.rent || []), ...(dk.buy || [])] : [])].map((p: any) => PROVIDERS[p.provider_name]).filter(Boolean))];
-          if (!codes.length && !(rent && (dk.rent || dk.buy))) { whySkip = "ingen dansk tjeneste"; return "skip"; }
+          if (!uden && !codes.length && !(rent && (dk.rent || dk.buy))) { whySkip = "ingen dansk tjeneste"; return "skip"; }
           const kind = type === "tv" ? "serie" : "film";
           // Uden dansk titel og ikke i latinske bogstaver (fx koreansk): brug den engelske titel.
           const en = (d.translations?.translations || []).find((t: any) => t.iso_639_1 === "en")?.data;
@@ -110,6 +111,9 @@ async function addTitle(sql: any, type: string, id: number, rent = false) {
             await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'tmdb_detaljer',
               ${tx.json({ overview_da: desc, year: (d.first_air_date || d.release_date || "").slice(0, 4) || null, genres: (d.genres || []).map((g: any) => g.name), vote_average: d.vote_average ?? null, vote_count: d.vote_count ?? null, popularity: d.popularity ?? null, certificeringer: rt })}, 'TMDB', ${src})`;
             await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'streaming_dk', ${tx.json(dk)}, 'JustWatch via TMDB', ${dk.link || src})`;
+            // Kendt titel uden dansk tjeneste (PO 14/12): kun i søgning, med "Ikke på en dansk tjeneste lige nu".
+            if (uden && !codes.length) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'kun_soegning',
+              ${tx.json({ grund: "ingen_dansk_tjeneste", tekst: "Ikke på en dansk tjeneste lige nu" })}, 'JustWatch via TMDB', ${dk.link || src})`;
             for (const code of codes) await tx`insert into v2.platform_items(platform, external_id, title_id, raw_title, item_type, url, raw)
               values (${code}, ${`tmdb:${type}:${d.id}`}, ${t.id}, ${name}, ${type}, ${dk.link || null}, ${tx.json({ kilde: "tmdb-discover" })})
               on conflict (platform, external_id) do update set last_seen=current_date, active=true, title_id=excluded.title_id`;
@@ -138,7 +142,7 @@ Deno.serve(async (req) => {
         if (!["movie", "tv"].includes(type) || !+id) continue;
         const known = await sql`select 1 from v2.titles where tmdb_type=${type} and tmdb_id=${+id}`;
         if (known.length) { skipped.push(`${x} (findes)`); continue; }
-        const r = await addTitle(sql, type, +id, true);
+        const r = await addTitle(sql, type, +id, true, q.get("uden_tjeneste") === "1");
         if (r === "ok") added.push(x); else skipped.push(`${x} (${whySkip})`);
       }
       await sql`update v2.sync_runs set job='tmdb-ids', finished_at=now(), status='ok', items_seen=${added.length + skipped.length}, new_items=${added.length}, message=${`Tilføjet: ${added.join(", ") || "ingen"}; sprunget over: ${skipped.join(", ") || "ingen"}`} where id=${run.id}`;
