@@ -129,7 +129,7 @@ try {
 <meta property="og:title" content="${esc(v.t)} – skærmtjek">
 <meta property="og:description" content="${esc(d)}">
 <meta property="og:image" content="${SITE}/beta/og.png">`;
-    const art = `<article class="seo"><p><a href="/beta/">skærmtjek</a> › Godt at vide</p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`).join('')}</article>`;
+    const art = `<article class="seo"><p><a href="/beta/">skærmtjek</a> › Godt at vide</p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}</article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/viden/${v.k}`, { recursive: true });
