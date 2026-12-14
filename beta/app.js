@@ -20,10 +20,13 @@ const hash = s => [...s].reduce((h,c) => (h*31 + c.charCodeAt(0)) >>> 0, 7);
 const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 // Laveste alder er 2 år: vi vurderer ikke indhold til de helt små (Sundhedsstyrelsen fraråder skærm før 2 år).
 const MIN_AGE = 2;
-const getAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
-const hasAge = () => { try { return !!localStorage.getItem('alder'); } catch { return false; } };
+// Delt udvalg: et delt link bærer alder, filtre og sortering i adressen. Det vises uden at røre modtagerens egne gemte valg.
+let SHARED = null;
+const getAge = () => SHARED?.alder ? SHARED.alder : getOwnAge();
+const getOwnAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
+const hasAge = () => { if (SHARED?.alder) return true; try { return !!localStorage.getItem('alder'); } catch { return false; } };
 const clearAge = () => { try { localStorage.removeItem('alder'); } catch {} };
-const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
+const setAge = a => { if (SHARED) { SHARED.alder = a; return; } try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
 const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder) : null; return r ? [Math.max(MIN_AGE, r[0]), Math.max(MIN_AGE, r[1])] : null; };
@@ -81,7 +84,7 @@ function art(it, extra = '') {
   if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
-const href = it => it.sl ? `/beta/titel/${it.sl}/` : `/beta/#/t/${it.id}`;
+const href = it => it.sl ? `/beta/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/beta/#/t/${it.id}`;
 const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
 const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b>${voksen(it) ? `<span class="adult">Ikke til børn · ${esc(maerke(it))}</span>` : `<span>${esc(ageText(it))} · ${esc(tagline(it))}</span>`}</div></a>`;
 
@@ -111,7 +114,7 @@ const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾' };
 const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skyshowtime','hbomax','appletv','nordiskfilmplus','filmstriben'];
 const svc = k => (PLATFORM[k] || k).split(' · ')[0];
 const pref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const savePref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const savePref = (k, v) => { if (SHARED) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let MINE = pref('tjenester', []), GRATIS = pref('gratis', false), UKOEB = pref('udenkoeb', false);
 const isSee = it => it.k === 'film' || it.k === 'serie';
 const isFree = it => isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
@@ -144,6 +147,26 @@ function openSort(rerender) {
   d.addEventListener('close', () => d.remove());
 }
 const sortChip = () => `<button class="chip" data-sort aria-haspopup="dialog" aria-label="Sortering: ${SORTS[SORT]}. Skift"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>${SORTS[SORT]}</button>`;
+function applyShared(sp) {
+  const n = +sp.get('alder');
+  SHARED = { alder: n >= MIN_AGE && n <= 12 ? n : null };
+  MINE = (sp.get('tj') || '').split(',').filter(k => STREAM.includes(k)); GRATIS = sp.get('gratis') === '1'; UKOEB = sp.get('udenkoeb') === '1';
+  SORT = SORTS[sp.get('sort')] ? sp.get('sort') : 'kendte';
+}
+function ownChoices() { SHARED = null; MINE = pref('tjenester', []); GRATIS = pref('gratis', false); UKOEB = pref('udenkoeb', false); SORT = pref('sortering', 'kendte'); if (!SORTS[SORT]) SORT = 'kendte'; }
+const sharedBar = () => SHARED ? `<p class="sharedbar">Du ser et delt udvalg. Dine egne valg er ikke ændret. <button class="linkbtn" data-own>Brug mine egne valg</button></p>` : '';
+function shareQs() {
+  const q = new URLSearchParams();
+  if (SORT !== 'kendte') q.set('sort', SORT); if (GRATIS) q.set('gratis', '1'); if (UKOEB) q.set('udenkoeb', '1'); if (MINE.length) q.set('tj', MINE.join(',')); if (GODT) q.set('godt', GODT);
+  return q.toString() ? '?' + q : '';
+}
+const shareSvg = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+const shareBtn = (label = 'Del') => `<button class="chip sharebtn" data-share aria-label="${label}">${shareSvg}<span>Del</span></button>`;
+async function doShare(data) {
+  try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(data.url); toast('Link kopieret'); } catch { toast('Kopiér linket: ' + data.url); }
+}
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
 const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0);
 // Én række: "Tilpas" (jeres tjenester, gratis, uden køb) og de tre "Godt til"-valg.
 function filterRow(items) {
@@ -169,6 +192,7 @@ function openMine(rerender) {
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
 function bindGodt(rerender) {
   bindAge(rerender);
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/beta/#/'; });
   app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => openSort(rerender));
   app.querySelectorAll('[data-clearall]').forEach(b => b.onclick = () => { MINE = []; GRATIS = false; UKOEB = false; savePref('tjenester', MINE); savePref('gratis', false); savePref('udenkoeb', false); rerender(); });
   app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
@@ -203,7 +227,7 @@ function home() {
   <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><span class="display" style="font-size:22px">skærmtjek</span>${first ? '' : agePill(age)}</header>
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
-  ${first ? '' : filterRow(visKun(all)) + filterSummary()}
+  ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
   ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
   ${aktuelt.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
   ${start.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
@@ -216,8 +240,9 @@ function home() {
 function listView(key) {
   const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = sortBy(byGodt(all));
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${r.name} til ${age} år</h1>${agePill(age)}</header>
-  ${filterRow(visKun(all))}${filterSummary()}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} ${r.name.toLowerCase()} til ${age} år`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
+  app.querySelector('[data-share]').onclick = () => doShare({ title: `${r.name} til ${age} år – skærmtjek`, text: `${items.length} ${r.name.toLowerCase()} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${r.key}/${age}/${shareQs()}` });
 }
 function searchView(q = '') {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier, apps og spil</p></header>
@@ -322,7 +347,7 @@ function titleView(id) {
   app.innerHTML = `${hero}
   <a href="/beta/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back">${backSvg}</a></section>
   <div class="tgrid"><div class="tmain">
-  <section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
+  ${sharedBar() ? `<div style="position:relative;margin:-30px 0 40px">${sharedBar()}</div>` : ''}<section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
   <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div></div></div>
   ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 2) / 10 * 100}%;right:${100 - (r[1] - 2) / 10 * 100}%"></i>${known ? `<b style="left:${(Math.min(age, 12) - 2) / 10 * 100}%"></b>` : ''}</div><div style="display:flex;justify-content:space-between" class="muted"><span>2 år</span><span>12 år</span></div></div>` : ''}
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
@@ -334,6 +359,7 @@ function titleView(id) {
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
+  <div>${shareBtn('Del siden')}</div>
   ${guidesFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser appen ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
@@ -356,6 +382,8 @@ function titleView(id) {
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Lignende til ${age} år</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
   ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
+  app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/beta/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/beta/#/t/${it.id}` });
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/beta/#/'; });
   app.classList.add('page-title');
   window.scrollTo(0, 0);
 }
@@ -430,8 +458,10 @@ function a11y() {
   <p class="muted">Senest opdateret 14. december 2026.</p>`);
   document.title = 'Tilgængelighed – skærmtjek';
 }
+let firstRoute = true;
 function route() {
   app.classList.remove('page-title'); document.title = 'skærmtjek';
+  if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/beta\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/beta\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
   const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');

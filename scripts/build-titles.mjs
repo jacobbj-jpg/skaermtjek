@@ -48,12 +48,29 @@ try {
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(it.t)} – skærmtjek">
 <meta property="og:description" content="${esc(desc)}">
-${it.hero || it.img ? `<meta property="og:image" content="${esc(it.hero || it.img)}">` : ''}`;
-    let html = tpl.replace(/<title>[^<]*<\/title>/, head)
+<meta property="og:image" content="${esc(it.hero || it.img || SITE + '/beta/og.png')}">
+<meta name="twitter:card" content="summary_large_image">`;
+    let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head)
       .replace('<p class="loading">Henter udvalg …</p>', body(it));
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/titel/${it.sl}`, { recursive: true });
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
+  }
+  // Delbare lister: /beta/liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
+  const ROWS = { se: 'Film og serier', apps: 'Apps', spil: 'Spil' };
+  await rm('beta/liste', { recursive: true, force: true });
+  for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 12; a++) {
+    const t = `${name} til ${a}-årige`, d = `${name}, der passer til ${a} år, med officielle aldersmærkninger og kilder.`;
+    const head = `<title>${esc(t)} | skærmtjek</title>
+<meta name="description" content="${esc(d)}">
+<meta property="og:title" content="${esc(t)} – skærmtjek">
+<meta property="og:description" content="${esc(d)}">
+<meta property="og:image" content="${SITE}/beta/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">`;
+    const html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head);
+    await mkdir(`beta/liste/${k}/${a}`, { recursive: true });
+    await writeFile(`beta/liste/${k}/${a}/index.html`, html);
   }
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/beta/titel/${i.sl}/</loc></url>`).join('');
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
