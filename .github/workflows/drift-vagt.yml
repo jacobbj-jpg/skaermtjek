@@ -1,0 +1,58 @@
+# Fejlvagt: tjekker hver mandag (efter eksport og udgivelse) og den 11. i måneden (efter
+# månedens kørsler), at siden svarer, og at kataloget er blevet opdateret. Hvis noget er galt,
+# opretter den et issue her i repoet, så GitHub sender en mail til ejeren.
+name: Drift-vagt
+on:
+  schedule:
+    - cron: '30 9 * * 1'
+    - cron: '0 7 11 * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  tjek:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tjek side og katalog
+        id: tjek
+        run: |
+          PROBLEMER=""
+          KODE=$(curl -s -o side.html -w '%{http_code}' -L https://skaermtjek.dk/beta/ || echo 000)
+          if [ "$KODE" != "200" ] || ! grep -qi 'skærmtjek' side.html; then
+            PROBLEMER="$PROBLEMER\n- Forsiden svarer ikke normalt (HTTP $KODE). Er Netlify-kvoten brugt op, eller er siden nede?"
+          fi
+          if curl -sf https://numlafmwxgffshqcjxuc.supabase.co/storage/v1/object/public/site/katalog.json -o katalog.json; then
+            RES=$(python3 -c "
+          import json, datetime
+          d = json.load(open('katalog.json'))
+          u = datetime.datetime.fromisoformat(d['updated'].replace('Z', '+00:00'))
+          dage = (datetime.datetime.now(datetime.timezone.utc) - u).days
+          n = len(d.get('items', []))
+          out = []
+          if dage > 8: out.append(f'- Kataloget er {dage} dage gammelt (eksporten skulle køre hver mandag). Tjek v2.sync_runs og cron-jobbet v2-export-site-weekly i Supabase.')
+          if n < 800: out.append(f'- Kataloget har kun {n} titler (forventet omkring 1000). Tjek export-site og v2.qa_run.')
+          print('\\\\n'.join(out))
+          ")
+            [ -n "$RES" ] && PROBLEMER="$PROBLEMER\n$RES"
+          else
+            PROBLEMER="$PROBLEMER\n- Kataloget kan ikke hentes fra Supabase. Er projektet sat på pause?"
+          fi
+          printf '%b' "$PROBLEMER" > problemer.txt
+          cat problemer.txt
+      - name: Opret issue ved problemer
+        if: hashFiles('problemer.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -s problemer.txt ] || exit 0
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Drift-vagt in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Der er allerede et åbent drift-issue."; exit 0
+          fi
+          {
+            echo "@jacobbj-jpg Drift-vagten fandt et problem med skærmtjek.dk:"
+            echo
+            cat problemer.txt
+            echo
+            echo "Bed Claude i projektet om at se på det. Luk dette issue, når det er løst."
+          } > krop.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Drift-vagt: problem med skærmtjek.dk" --body-file krop.md

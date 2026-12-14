@@ -1,8 +1,5 @@
 User-agent: *
 Allow: /beta/
 Disallow: /vurdering
-Disallow: /admin_enrich.html
-Disallow: /admin_qa.html
-Disallow: /test_enrich.html
 
 Sitemap: https://skaermtjek.dk/beta/sitemap.xml
