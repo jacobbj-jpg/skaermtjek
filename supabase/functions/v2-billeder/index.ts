@@ -1,0 +1,78 @@
+// v2-billeder: billeder til titler fra officielle kilder, gemt som fact 'billede' med kilde og link.
+// - Film og serier: plakat og baggrund fra TMDB (dansk plakat, hvis den findes, ellers engelsk/uden tekst). TMDB kræver kildeangivelse.
+// - Spil uden App Store-side: forsidebillede fra Steam-butikken (udgiverens eget butiksbillede), kun ved præcist navnematch.
+// - YouTube-kanaler: kanalens profilbillede (fra fact youtube_kanal). Apps: App Store-ikonet.
+// value: { url, type: 'plakat'|'cover'|'avatar'|'ikon', baggrund?, kilde }. ?max=N titler fra TMDB pr. kørsel (standard 250).
+import postgres from "npm:postgres@3.4.5";
+
+const KEY = Deno.env.get("TMDB_API_KEY") || "";
+const norm = (s: string) => (s || "").replace(/[®™️]/g, "").toLowerCase().replace(/[^a-z0-9æøå]+/g, " ").trim();
+
+async function tmdb(path: string, params: Record<string, string> = {}) {
+  const u = new URL(`https://api.themoviedb.org/3${path}`);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (KEY.length > 40) headers.Authorization = `Bearer ${KEY}`; else u.searchParams.set("api_key", KEY);
+  const r = await fetch(u, { headers });
+  if (!r.ok) throw new Error(`TMDB ${r.status} ${path}`);
+  return await r.json();
+}
+
+Deno.serve(async (req) => {
+  const q = new URL(req.url).searchParams;
+  const max = Math.min(+(q.get("max") || 250), 600);
+  const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
+  const [run] = await sql`insert into v2.sync_runs(job) values ('billeder') returning id`;
+  const n = { tmdb: 0, steam: 0, youtube: 0, appstore: 0, uden: 0 };
+  try {
+    const save = (id: string, v: any, source: string, url: string | null) =>
+      sql`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'billede', ${sql.json(v)}, ${source}, ${url})`;
+
+    // YouTube og App Store: billedet findes allerede i egne data.
+    n.youtube = (await sql`insert into v2.facts(title_id, field, value, source, source_url)
+      select f.title_id, 'billede', jsonb_build_object('url', f.value->>'billede', 'type', 'avatar', 'kilde', 'YouTube'), 'YouTube', f.source_url
+      from v2.facts f where f.field='youtube_kanal' and f.value->>'billede' is not null
+        and not exists (select 1 from v2.facts b where b.title_id=f.title_id and b.field='billede') returning 1`).length;
+    n.appstore = (await sql`insert into v2.facts(title_id, field, value, source, source_url)
+      select distinct on (p.title_id) p.title_id, 'billede', jsonb_build_object('url', p.raw->>'icon', 'type', 'ikon', 'kilde', 'App Store'), 'App Store', p.url
+      from v2.platform_items p where p.platform='appstore' and p.title_id is not null and p.raw->>'icon' is not null
+        and not exists (select 1 from v2.facts b where b.title_id=p.title_id and b.field='billede') returning 1`).length;
+
+    // TMDB: plakat og baggrund.
+    if (KEY) {
+      const rows = await sql`select t.id, t.tmdb_id, t.tmdb_type from v2.titles t where t.tmdb_id is not null and t.status<>'skjult'
+        and not exists (select 1 from v2.facts b where b.title_id=t.id and b.field='billede') limit ${max}`;
+      for (const r of rows) {
+        const im = await tmdb(`/${r.tmdb_type}/${r.tmdb_id}/images`, { include_image_language: "da,en,null" });
+        const pick = (arr: any[]) => ["da", "en", null].map((l) => (arr || []).filter((p: any) => p.iso_639_1 === l)
+          .sort((a: any, b: any) => (b.vote_average || 0) - (a.vote_average || 0))[0]).find(Boolean);
+        const p = pick(im.posters), b = (im.backdrops || []).filter((x: any) => x.iso_639_1 === null)[0] || pick(im.backdrops);
+        if (!p) { n.uden++; continue; }
+        await save(r.id, { url: `https://image.tmdb.org/t/p/w500${p.file_path}`, type: "plakat",
+          baggrund: b ? `https://image.tmdb.org/t/p/w1280${b.file_path}` : null, kilde: "TMDB" }, "TMDB", `https://www.themoviedb.org/${r.tmdb_type}/${r.tmdb_id}`);
+        n.tmdb++;
+      }
+    }
+
+    // Spil uden App Store: Steam-butikkens billede ved præcist navnematch (titel eller alias).
+    const games = await sql`select t.id, t.title_da, array_agg(a.alias) filter (where a.alias is not null) aliases from v2.titles t
+      left join v2.title_aliases a on a.title_id=t.id where t.kind='spil' and t.appstore_id is null and t.status<>'skjult'
+        and not exists (select 1 from v2.facts b where b.title_id=t.id and b.field='billede') group by t.id, t.title_da`;
+    for (const g of games) {
+      const names = new Set([g.title_da, ...(g.aliases || [])].map(norm));
+      const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(g.title_da)}&cc=DK&l=danish`);
+      if (!r.ok) continue;
+      const hit = ((await r.json()).items || []).find((i: any) => names.has(norm(i.name)));
+      if (!hit) { n.uden++; continue; }
+      await save(g.id, { url: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${hit.id}/header.jpg`, type: "cover", kilde: "Steam" },
+        "Steam", `https://store.steampowered.com/app/${hit.id}/`);
+      n.steam++;
+    }
+    await sql`update v2.sync_runs set finished_at=now(), status='ok', new_items=${n.tmdb + n.steam + n.youtube + n.appstore},
+      message=${`Billeder: TMDB ${n.tmdb}, Steam ${n.steam}, YouTube ${n.youtube}, App Store ${n.appstore}; uden billede ${n.uden}`} where id=${run.id}`;
+    return Response.json({ ok: true, ...n });
+  } catch (e) {
+    await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e)} where id=${run.id}`;
+    return Response.json({ error: String(e) }, { status: 500 });
+  } finally { await sql.end(); }
+});

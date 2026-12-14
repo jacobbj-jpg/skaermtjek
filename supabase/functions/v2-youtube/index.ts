@@ -3,15 +3,30 @@
 // For hver kanal: beskrivelse, land, abonnenter, emner, YouTubes "lavet til børn"-mærke for kanalen og for de seneste 25 videoer,
 // samt titlerne på de seneste videoer (så en forælder kan se, hvad kanalen laver lige nu). Ingen vurdering her: kun kildedata.
 // Alder: lavet til børn → 0 (YouTube Kids-egnet ifølge YouTube); ellers 13 (YouTubes vilkår; yngre kun via forældrestyret konto).
-// Nøglen ligger i vault som 'skaermtjek_youtube_api_key'. ?max=N begrænser antal kanaler pr. kørsel (standard 60).
+// Kategori ud fra YouTubes egne emner (topicCategories) og "lavet til børn": småbørn, leg og legetøj, gaming, sport og udfordringer, underholdning.
+// ?opdag=1 finder først flere danske kanaler via YouTube-søgning (land DK, mindst 50.000 abonnenter) og føjer dem til listen.
+// Nøglen ligger i vault som 'skaermtjek_youtube_api_key'. ?max=N begrænser antal kanaler pr. kørsel (standard 40; ældst opdaterede først).
 import postgres from "npm:postgres@3.4.5";
 
 const API = "https://www.googleapis.com/youtube/v3";
+const SOEG = ["dansk roblox", "minecraft dansk", "fortnite dansk", "dansk gaming", "danske youtubere", "børnesange på dansk",
+  "dansk tegnefilm for børn", "legetøj dansk", "dansk vlog familie", "dansk fodbold udfordring", "dansk challenge", "dansk tiktok youtuber"];
+
+function kategori(emner: string[], forKids: boolean) {
+  const has = (re: RegExp) => emner.filter((e) => re.test(e)).length;
+  if (forKids && has(/Music|Television program|Film/)) return "Småbørn: sange, tegnefilm og læring";
+  if (forKids) return "Leg og legetøj";
+  if (has(/video game|Video game culture/i) >= 2) return "Gaming";
+  if (has(/Sport|Boxing|football/i)) return "Sport og udfordringer";
+  if (has(/Television program|Film/) && has(/Humour|Television program/)) return "Tv og humor";
+  return "Underholdning og vlogs";
+}
+
 const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9æøå]+/g, "");
 
 Deno.serve(async (req) => {
   const q = new URL(req.url).searchParams;
-  const max = Math.min(+(q.get("max") || 60), 200);
+  const max = Math.min(+(q.get("max") || 40), 200);
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
   const [run] = await sql`insert into v2.sync_runs(job) values ('youtube') returning id`;
   try {
@@ -24,16 +39,40 @@ Deno.serve(async (req) => {
       if (!r.ok) throw new Error(`YouTube ${r.status} ${path}: ${(await r.text()).slice(0, 200)}`);
       return await r.json();
     };
-    const list = await sql`select navn, soeg, gruppe from v2.daekningsliste where kind='kanal' order by navn limit ${max}`;
+    if (q.get("opdag") === "1") {
+      const known = new Set((await sql`select lower(unnest(soeg)) s from v2.daekningsliste where kind='kanal' union select lower(youtube_id) from v2.titles where youtube_id is not null`).map((r: any) => r.s));
+      const ids = new Set<string>();
+      for (const term of SOEG) {
+        const r = await yt("search", { part: "snippet", type: "channel", q: term, maxResults: "25", regionCode: "DK", relevanceLanguage: "da" });
+        for (const h of r.items || []) if (!known.has(h.snippet.channelId.toLowerCase())) ids.add(h.snippet.channelId);
+      }
+      const all = [...ids];
+      for (let i = 0; i < all.length; i += 50) {
+        const r = await yt("channels", { part: "snippet,statistics", id: all.slice(i, i + 50).join(",") });
+        for (const c of r.items || []) {
+          const handle = c.snippet.customUrl;
+          if (c.snippet.country !== "DK" || +(c.statistics?.subscriberCount || 0) < 50000 || !handle || known.has(handle.toLowerCase())) continue;
+          await sql`insert into v2.daekningsliste(navn, kind, gruppe, soeg) select ${c.snippet.title}, 'kanal', 'Kanaler dansk (fundet via YouTube)', ${[handle]}::text[]
+            where not exists (select 1 from v2.daekningsliste where kind='kanal' and lower(navn)=lower(${c.snippet.title}))`;
+          known.add(handle.toLowerCase());
+        }
+      }
+    }
+    // Ældst opdaterede (eller aldrig hentede) kanaler først, så flere kørsler tilsammen dækker hele listen.
+    const list = await sql`select l.navn, l.soeg, l.gruppe from v2.daekningsliste l
+      left join lateral (select max(f.fetched_at) t from v2.title_aliases a join v2.facts f on f.title_id=a.title_id and f.field='youtube_kanal'
+        where lower(a.alias)=lower(l.navn)) x on true
+      where l.kind='kanal' order by x.t nulls first, l.navn limit ${max}`;
+    // (Med ?opdag=1 bliver de nye kanaler hentet i samme kørsel.)
     const done: string[] = [], missing: string[] = [];
     for (const l of list) {
       let ch: any = null;
       for (const s of l.soeg) {
-        if (s.startsWith("@")) ch = (await yt("channels", { part: "snippet,status,statistics,topicDetails,contentDetails", forHandle: s })).items?.[0];
+        if (s.startsWith("@")) ch = (await yt("channels", { part: "snippet,status,statistics,topicDetails,contentDetails,brandingSettings", forHandle: s })).items?.[0];
         else {
           const hit = (await yt("search", { part: "snippet", type: "channel", q: s, maxResults: "5", regionCode: "DK" })).items
             ?.find((h: any) => norm(h.snippet.channelTitle) === norm(s));
-          if (hit) ch = (await yt("channels", { part: "snippet,status,statistics,topicDetails,contentDetails", id: hit.snippet.channelId })).items?.[0];
+          if (hit) ch = (await yt("channels", { part: "snippet,status,statistics,topicDetails,contentDetails,brandingSettings", id: hit.snippet.channelId })).items?.[0];
         }
         if (ch) break;
       }
@@ -52,8 +91,12 @@ Deno.serve(async (req) => {
       const forKids = !!ch.status?.madeForKids || kidsShare;
       const url = `https://www.youtube.com/${ch.snippet.customUrl || "channel/" + ch.id}`;
       const fakta = {
+        // Kanalens eget profilbillede fra YouTube (vises med kilde og link til kanalen).
+        billede: ch.snippet.thumbnails?.high?.url || ch.snippet.thumbnails?.medium?.url || null,
         kanal_id: ch.id, handle: ch.snippet.customUrl || null, land: ch.snippet.country || null, oprettet: ch.snippet.publishedAt?.slice(0, 10),
         abonnenter: +(ch.statistics?.subscriberCount || 0) || null, videoer: +(ch.statistics?.videoCount || 0), visninger: +(ch.statistics?.viewCount || 0),
+        kategori: kategori((ch.topicDetails?.topicCategories || []).map((u: string) => decodeURIComponent(u.split("/").pop() || "").replace(/_/g, " ")), forKids),
+        sprog: ch.snippet.country === "DK" || /\b(dansk|danske)\b/i.test(ch.brandingSettings?.channel?.keywords || "") ? "dansk" : (ch.snippet.defaultLanguage || null),
         lavet_til_boern: forKids, kanal_maerket_til_boern: !!ch.status?.madeForKids, seneste_lavet_til_boern: `${kids} af ${vids.length}`,
         emner: (ch.topicDetails?.topicCategories || []).map((u: string) => decodeURIComponent(u.split("/").pop() || "").replace(/_/g, " ")),
         reklame_i_seneste: seneste.filter((s: any) => /#reklame|#ad\b|sponsored|reklame/i.test(s.titel)).length,
