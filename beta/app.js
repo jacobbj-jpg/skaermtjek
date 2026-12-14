@@ -41,6 +41,8 @@ const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` 
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, aldrig i børneudvalget (fits stopper ved 12 år).
 const voksen = it => it.a != null && it.a >= 15;
 const maerke = it => /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : `${it.a}+`;
+// Intern betegnelse for berigelseslaget vises ikke; kilderne står nederst på siden.
+const clean = t => String(t ?? '').replace(/\s*\(Berigelse\)/g, '').replace(/^Berigelse$/, 'Egen gennemgang af kilderne');
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
 // Uden valgt alder: vis kun den officielle mærkning, uden at sammenligne med et barn.
@@ -74,7 +76,7 @@ function picks(kinds, age) {
 }
 function tagline(it) {
   const bits = [];
-  if (it.k === 'app') { if (it.da) bits.push('Dansk'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
+  if (it.k === 'app') { if (it.da) bits.push('Dansk tale'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
   else { const p = (it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
   if (it.p[0]) bits.unshift(POS[it.p[0]]);
   return bits.slice(0, 2).join(' · ');
@@ -85,8 +87,19 @@ function art(it, extra = '') {
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
 const href = it => it.sl ? `/beta/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/beta/#/t/${it.id}`;
-const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
-const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b>${voksen(it) ? `<span class="adult">Ikke til børn · ${esc(maerke(it))}</span>` : `<span>${esc(ageText(it))} · ${esc(tagline(it))}</span>`}</div></a>`;
+// Kort dom i barnets alder på kort og i lister (samme farver som titelsiden). Uden alder: den officielle mærkning.
+function shortV(it) {
+  if (!hasAge()) return { t: ageText(it), c: '' };
+  const age = getAge(), v = verdict(it, age);
+  if (v.icon === '✋') return { t: voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Ikke til ${age} år`, c: 'no' };
+  if (v.icon === '♥') return { t: 'Se sammen', c: 'mid' };
+  if (v.icon === '✓') return { t: `Passer til ${age} år`, c: 'ok' };
+  if (v.icon === '↓') return { t: 'Til yngre børn', c: '' };
+  if (v.icon === '↑') return { t: 'Til større børn', c: '' };
+  return { t: 'Ingen mærkning', c: '' };
+}
+const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age ${shortV(it).c}">${esc(shortV(it).t)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
+const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b><span class="vpill ${sv.c}">${esc(sv.t)}</span><span>${esc(tagline(it))}</span></div></a>`; };
 
 // Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
 const AGES = [2,3,4,5,6,7,8,9,10,11,12];
@@ -115,6 +128,7 @@ const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skys
 const svc = k => (PLATFORM[k] || k).split(' · ')[0];
 const pref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const savePref = (k, v) => { if (SHARED) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let CUR_ALL = [];
 let MINE = pref('tjenester', []), GRATIS = pref('gratis', false), UKOEB = pref('udenkoeb', false);
 const isSee = it => it.k === 'film' || it.k === 'serie';
 const isFree = it => isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
@@ -185,7 +199,12 @@ function openMine(rerender) {
   <div class="opts" style="grid-template-columns:1fr;margin-bottom:14px"><label><input type="checkbox" name="gratis"${GRATIS ? ' checked' : ''}><span>Kun gratis</span></label><label><input type="checkbox" name="udenkoeb"${UKOEB ? ' checked' : ''}><span>Apps uden køb i appen</span></label></div>
   <h3 style="margin:0 0 4px;font-size:16px">Jeres tjenester</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">Film og serier vises kun, hvis de findes på noget, I har. Vælg ingen for at se alt.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" name="svc" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Vis udvalg</button></div></form>`;
   document.body.append(d); d.showModal();
-  d.querySelector('[data-clear]').onclick = () => d.querySelectorAll('input').forEach(i => i.checked = false);
+  // Vis, hvor mange titler valget giver, før man trykker.
+  const ok = d.querySelector('button[value=ok]');
+  const count = () => { const keep = [MINE, GRATIS, UKOEB]; MINE = [...d.querySelectorAll('input[name=svc]:checked')].map(i => i.value); GRATIS = d.querySelector('[name=gratis]').checked; UKOEB = d.querySelector('[name=udenkoeb]').checked;
+    const n = visKun(CUR_ALL).length; [MINE, GRATIS, UKOEB] = keep; ok.textContent = n ? `Vis ${n} ${n === 1 ? 'titel' : 'titler'}` : 'Ingen titler med de valg'; };
+  d.addEventListener('change', count); count();
+  d.querySelector('[data-clear]').onclick = () => { d.querySelectorAll('input').forEach(i => i.checked = false); count(); };
   d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
   d.addEventListener('close', () => { if (d.returnValue === 'ok') { MINE = [...d.querySelectorAll('input[name=svc]:checked')].map(i => i.value); GRATIS = d.querySelector('[name=gratis]').checked; UKOEB = d.querySelector('[name=udenkoeb]').checked; savePref('tjenester', MINE); savePref('gratis', GRATIS); savePref('udenkoeb', UKOEB); rerender(); } d.remove(); });
 }
@@ -204,7 +223,7 @@ function bindGodt(rerender) {
 }
 function home() {
   const age = getAge(), first = !hasAge();
-  const all = ROWS.flatMap(r => picks(r.kinds, age));
+  const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const rows = ROWS.map(r => ({ ...r, items: sortBy(byGodt(picks(r.kinds, age))).slice(0, 12) })).filter(r => r.items.length);
   // Nyt denne måned: titler, der er kommet til inden for 31 dage. Den første import tæller ikke som nyt.
   const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
@@ -228,17 +247,17 @@ function home() {
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
-  ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
-  ${aktuelt.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
-  ${start.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
-  ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
+  ${jul.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
+  ${aktuelt.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
+  ${!first && start.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
+  ${fresh.length >= 4 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/beta/#/om">Om</a> · <a href="/beta/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
   bindGodt(home);
 }
 function listView(key) {
-  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = sortBy(byGodt(all));
+  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); CUR_ALL = all; const items = sortBy(byGodt(all));
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${r.name} til ${age} år</h1>${agePill(age)}</header>
   ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} ${r.name.toLowerCase()} til ${age} år`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
@@ -249,12 +268,39 @@ function searchView(q = '') {
   <div class="search"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q2" style="position:absolute;left:-9999px">Søg</label><input id="q2" placeholder="Fx Bluey, LEGO, Pokémon" value="${esc(q)}" autocomplete="off"></div>
   <div id="res" class="list" style="margin-top:16px"></div>`;
   const inp = document.getElementById('q2'), res = document.getElementById('res');
-  const run = () => { const n = norm(inp.value), l = loose(inp.value); if (n.length < 2) { res.innerHTML = '<p class="empty">Skriv mindst to bogstaver.</p>'; return; }
-    // Forkortelser: "gta" finder Grand Theft Auto (forbogstaverne i titlen).
-    const ini = t => norm(t).split(' ').map(w => w[0]).join('');
-    const hits = DB.items.filter(it => norm(it.t).includes(n) || (n.length >= 2 && !n.includes(' ') && ini(it.t).startsWith(n)) || loose(it.t).includes(l) || (it.al || []).some(a => norm(a).includes(n) || loose(a).includes(l))).sort((a,b) => (norm(a.t).startsWith(n) ? -1 : 0) - (norm(b.t).startsWith(n) ? -1 : 0)).slice(0, 40);
-    res.innerHTML = hits.length ? hits.map(li).join('') : noHits(inp.value.trim()); };
+  const run = () => { const q0 = inp.value.trim(), n = norm(q0); if (n.length < 2) { res.innerHTML = '<p class="empty">Skriv mindst to bogstaver.</p>'; return; }
+    const r = searchAll(q0), sec = (h, xs) => xs.length ? `<p class="muted" style="margin:14px 0 6px;font-weight:600;font-size:13px">${h}</p>${xs.map(li).join('')}` : '';
+    res.innerHTML = r.titles.length || r.fuzzy.length || r.about.length
+      ? r.titles.map(li).join('') + (r.fuzzy.length ? sec(r.titles.length ? 'Lignende stavning' : `Mente du ${esc(r.fuzzy[0].t)}?`, r.fuzzy) : '') + sec(`Handler om "${esc(q0)}"`, r.about)
+      : noHits(q0); };
   inp.oninput = run; run(); if (!q) inp.focus();
+}
+// Søgning: titler og andre navne (også uden mellemrum og forkortelser), så stavefejl (1–2 bogstaver),
+// og til sidst titler, hvis resumé, temaer, genrer eller "Godt til" handler om ordet (fx "dinosaur", "godnat").
+const SYN = { godnat:['godnat','sengetid','putte','sove','sovetid','rolig'], dinosaur:['dinosaur','dino'], bil:['bil','biler'], jul:['jul'], heste:['hest'], hest:['hest'] };
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); best = Math.min(best, cur[j]); }
+    if (best > max) return max + 1; prev = cur; }
+  return prev[b.length];
+}
+function searchAll(q) {
+  const n = norm(q), l = loose(q), ns = l.replace(/ /g, '');
+  const names = it => [it.t, ...(it.al || [])];
+  const ini = t => norm(t).split(' ').map(w => w[0]).join('');
+  const exact = it => names(it).some(a => norm(a).includes(n) || loose(a).includes(l) || loose(a).replace(/ /g, '').includes(ns)) || (n.length >= 2 && !n.includes(' ') && ini(it.t).startsWith(n));
+  const titles = DB.items.filter(exact).sort((a, b) => (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
+  const seen = new Set(titles.map(x => x.id)), max = ns.length >= 7 ? 2 : ns.length >= 4 ? 1 : 0;
+  const dist = it => Math.min(...names(it).flatMap(a => { const w = loose(a), c = w.replace(/ /g, ''); return [lev(ns, c.slice(0, ns.length), max), lev(ns, c, max), ...w.split(' ').map(x => lev(ns, x, max))]; }));
+  const fuzzy = max ? DB.items.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
+  fuzzy.forEach(x => seen.add(x.id));
+  const words = l.split(' ').filter(w => w.length >= 3);
+  const txt = it => loose([it.s, it.e?.kort, ...(it.e?.temaer || []), ...(it.g || []), ...(it.e?.situationer || []), ...it.p.map(k => POS[k]), it.d].filter(Boolean).join(' '));
+  const about = words.length ? DB.items.filter(it => !seen.has(it.id) && !voksen(it)).filter(it => { const t = txt(it); return words.every(w => (SYN[w] || [w]).some(x => t.includes(loose(x)))); })
+    .sort((a, b) => (hasAge() ? (fits(b, getAge()) ? 1 : 0) - (fits(a, getAge()) ? 1 : 0) : 0) || kendt(b) - kendt(a)).slice(0, 30) : [];
+  return { titles, fuzzy, about };
 }
 // Ingen resultater: sig det ærligt, og vis hvor man selv kan slå alderen op. Appen gemmer ikke søgninger; "Meld titlen" åbner en mail.
 function noHits(q) {
@@ -287,7 +333,8 @@ const WHY = [
 ];
 const SOME = { snapchat:'snap', tiktok:'tiktok', instagram:'insta' };
 const someKey = it => Object.keys(SOME).find(k => norm(it.t).replace(/ /g, '').includes(k));
-function talk(it, age, lim) {
+// Grundene til en aldersgrænse ud fra kilderne. PEGI-forklaringer kun for spil og apps med PEGI-mærke.
+function reasons(it) {
   const sm = someKey(it), why = [], used = new Set();
   const add = (t, k) => { if (!used.has(t)) { used.add(t); why.push([t, k]); } };
   if (sm) {
@@ -295,24 +342,35 @@ function talk(it, age, lim) {
     add('Man kan skrive og dele billeder med folk, man ikke kender.', SOME[sm]);
     if (sm === 'snapchat') add('Venner kan se på kortet (Snap Map), hvor man er, hvis man deler sin placering.', 'ghost');
   }
-  WHY.forEach(([re, t, k]) => { if (re.test(it.as || '')) add(t, k); });
-  (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${it.wg[i]}`, null); });
-  const ideas = [
+  if (/PEGI/i.test(it.as || '')) WHY.forEach(([re, t, k]) => { if (re.test(it.as || '')) add(t, k); });
+  (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${clean(it.wg[i])}`, null); });
+  return { sm, why };
+}
+const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '').replace(/^./, c => c.toLowerCase())).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
+const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning');
+function talk(it, age, lim) {
+  const { sm, why } = reasons(it), game = it.k === 'spil' || it.k === 'app', small = age <= 5, hasWhy = why.length > 0;
+  // Siger kilderne ikke hvorfor, så sig det ærligt.
+  if (!why.length) why.push([`${labelSrc(it)} har mærket den ${lim}+, men oplyser ikke hvorfor.`, null]);
+  const say = [`Sig fx: "${it.k === 'film' || it.k === 'serie' ? 'Den' : 'Det'} er lavet til større børn. ${it.k === 'film' || it.k === 'serie' ? 'Vi ser den' : 'Du kan prøve det'}, når du er ${lim}."`, null];
+  // Medierådets råd ("Børn gamer") gælder spil og apps. For film og serier holder vi os til mærkningen.
+  const ideas = game ? [
+    ...(small ? [say] : []),
     ['Spørg, hvad der er sjovt ved det, og hvem der ellers bruger det.', 'mr'],
-    [it.k === 'spil' ? 'Se en video af spillet sammen, før I beslutter noget.' : it.k === 'app' ? 'Se en video af, hvordan appen virker, sammen, før I beslutter noget.' : 'Læs beskrivelsen sammen, før I beslutter noget.', 'mr'],
+    [it.k === 'spil' ? 'Se en video af spillet sammen, før I beslutter noget.' : 'Se en video af, hvordan appen virker, sammen, før I beslutter noget.', 'mr'],
     ['Forklar grundene herover, så barnet ved, hvorfor grænsen er der. Aftal det sammen.', 'mr'],
-    ['Tal med de andre forældre i klassen om, hvad I gør.', 'mr'],
-  ];
-  const deals = [[`Vi kigger på det igen, når du er ${lim} år.`, sm ? SOME[sm] : 'pegi']];
+    ...(age >= 6 ? [['Tal med de andre forældre i klassen om, hvad I gør.', 'mr']] : []),
+  ] : [say, ...(hasWhy ? [['Forklar kort, hvad der står herover, med jeres egne ord.', null]] : [])];
+  const deals = [[`Vi kigger på det igen, når du er ${lim} år.`, sm ? SOME[sm] : /PEGI/i.test(it.as || '') ? 'pegi' : null]];
   if (sm === 'snapchat') deals.push(['Når du får Snapchat, slår vi deling af placering fra (spøgelsestilstand).', 'ghost']);
   const ref = k => k ? ` <a class="srcref" href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0].split(':')[0])}</a>` : '';
   const keys = [...new Set([...why, ...ideas, ...deals].map(x => x[1]).filter(Boolean))];
   return `<section class="sec talk2"><h2 class="display">Tag snakken med barnet</h2>
   <p class="muted" style="margin:-4px 0 12px;font-size:13.5px;line-height:1.5">Mærket er en vejledning. I bestemmer selv, men det hjælper at kunne forklare hvorfor.</p>
-  ${why.length ? `<h3>Derfor er grænsen ${lim} år</h3><ul>${why.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>` : ''}
+  <h3>Derfor er grænsen ${lim} år</h3><ul>${why.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>
   <h3>Sådan kan I tage snakken</h3><ul>${ideas.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>
   <h3>Mulige aftaler</h3><ul>${deals.map(([t, k]) => `<li>${esc(t)}${ref(k)}</li>`).join('')}</ul>
-  <p class="muted" style="margin:10px 0 0;font-size:12px">Kilder: ${keys.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`).join(' · ')}</p></section>`;
+  <p class="muted" style="margin:10px 0 0;font-size:12px">Kilder: ${[`Aldersmærkning: ${esc(it.as || 'kilden')}`, ...keys.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`)].join(' · ')}</p></section>`;
 }
 const backSvg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen':'♥', 'Lære noget':'✎', 'Når I har god tid':'◎' };
@@ -326,7 +384,7 @@ function titleView(id) {
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
-  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk' : null, it.pr].filter(Boolean);
+  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk tale' : null, it.pr].filter(Boolean);
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
@@ -336,19 +394,24 @@ function titleView(id) {
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
   const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it)), over = known && v.icon === '✋';
-  const alike = over ? sortBy(picks(it.k === 'spil' ? ['spil', 'app'] : kinds, age).filter(x => x.id !== it.id && (!(it.g || []).length || (x.g || []).some(g => it.g.includes(g)) || x.k === it.k))).slice(0, 10) : [];
-  const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
+  // Lignende: samme slags med fælles genre eller tema. Er der for få, hedder rækken "Andet til N år".
+  const tags = x => new Set([...(x.g || []), ...(x.e?.temaer || []), ...String(x.c || '').split(', ').filter(Boolean)].map(norm));
+  const mine = tags(it), pool = picks(it.k === 'spil' ? ['spil', 'app'] : kinds, age).filter(x => x.id !== it.id);
+  const close = sortBy(pool.filter(x => [...tags(x)].some(t => mine.has(t))));
+  const simTitle = close.length >= 3 ? `Lignende til ${age} år` : `Andet til ${age} år`;
+  const similar = (close.length >= 3 ? close : sortBy(pool.filter(x => x.k === it.k))).slice(0, 10);
+  const alike = over ? similar : [];
   const hero = it.k === 'app' && it.img
     ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
     : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt="" onerror="this.remove()"><div class="shade"></div>`
     : `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>`;
-  const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(n.titel)}</b>${n.tekst ? `<p>${esc(n.tekst)}</p>` : ''}</div></div>`;
+  const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(clean(n.titel))}</b>${n.tekst ? `<p>${esc(clean(n.tekst))}</p>` : ''}</div></div>`;
   const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
   app.innerHTML = `${hero}
   <a href="/beta/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back">${backSvg}</a></section>
   <div class="tgrid"><div class="tmain">
   ${sharedBar() ? `<div style="position:relative;margin:-30px 0 40px">${sharedBar()}</div>` : ''}<section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
-  <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div></div></div>
+  <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div>${over ? `<div style="font-size:13px;color:${v.ink};margin-top:4px">${esc(whyLine(it, lim))}</div>` : ''}</div></div>
   ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 2) / 10 * 100}%;right:${100 - (r[1] - 2) / 10 * 100}%"></i>${known ? `<b style="left:${(Math.min(age, 12) - 2) / 10 * 100}%"></b>` : ''}</div><div style="display:flex;justify-content:space-between" class="muted"><span>2 år</span><span>12 år</span></div></div>` : ''}
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
@@ -368,9 +431,9 @@ function titleView(id) {
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
   ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
-    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note({ ...n, titel: (WKEY.indexOf(n.kategori) >= 0 ? WATCH[WKEY.indexOf(n.kategori)] + ': ' : '') + n.titel }, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
-    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(g)}</small>` : ''}</div>`).join('')}</div>` : ''}
-    ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Ikke vurderet, fordi kilderne ikke siger noget om det: ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ')}.</p>` : ''}
+    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note({ ...n, titel: (WKEY.indexOf(n.kategori) >= 0 && !norm(n.titel).startsWith(norm(WATCH[WKEY.indexOf(n.kategori)])) ? WATCH[WKEY.indexOf(n.kategori)] + ': ' : '') + n.titel }, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
+    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(clean(g))}</small>` : ''}</div>`).join('')}</div>` : ''}
+    ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Kilderne nævner ikke ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' eller $1')}.</p>` : ''}
   </section>` : ''}
   </div></div><div class="tpair">
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}
@@ -378,9 +441,9 @@ function titleView(id) {
   ${!over && (e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
-  ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Lignende til ${age} år</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
-  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
+  ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
+  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
   app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/beta/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/beta/#/t/${it.id}` });
   app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/beta/#/'; });
