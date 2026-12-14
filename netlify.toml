@@ -11,6 +11,12 @@
   included_files = ["netlify/functions/**/*.ttf"]
 
 [[redirects]]
+  from = "/"
+  to = "/beta/"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/beta"
   to = "/beta/"
   status = 301
@@ -25,7 +31,8 @@
   to = "/vurdering.html"
   status = 200
 
+# Forsiden peger på den nye app (PO 14/12-2026). Gamle ukendte adresser sendes også dertil.
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/beta/"
+  status = 301
