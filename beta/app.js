@@ -236,7 +236,7 @@ function titleView(id) {
   ${(e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.mail}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
   app.classList.add('page-title');
@@ -271,8 +271,8 @@ function guideView(key) {
   window.scrollTo(0, 0);
 }
 // Hvem står bag (vises i Om og Privatliv). Udfyldes med navn, når PO har bekræftet det.
-const ANSVARLIG = { navn: 'Jacob Benedictus Jørgensen', mail: 'kontakt@skaermtjek.dk' };
-const bag = () => `${ANSVARLIG.navn ? esc(ANSVARLIG.navn) + ', ' : ''}<a href="mailto:${ANSVARLIG.mail}">${ANSVARLIG.mail}</a>`;
+const ANSVARLIG = { navn: 'Jacob Benedictus Jørgensen', mail: 'hej@skærmtjek.dk', href: 'hej@xn--skrmtjek-k0a.dk' };
+const bag = () => `${ANSVARLIG.navn ? esc(ANSVARLIG.navn) + ', ' : ''}<a href="mailto:${ANSVARLIG.href}">${ANSVARLIG.mail}</a>`;
 const page = (title, body) => { app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">${title}</h1></header><section class="sec prose">${body}</section>`; window.scrollTo(0, 0); };
 function about() {
   page('Om skærmtjek', `<p>En gratis guide til forældre om film, serier og apps til børn. Ingen konto, ingen reklamer og ingen sporing.</p>
