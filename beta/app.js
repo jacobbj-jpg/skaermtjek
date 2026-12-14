@@ -282,7 +282,7 @@ function home() {
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
-  <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><span class="display" style="font-size:22px">skærmtjek</span>${first ? '' : agePill(age)}</header>
+  <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/beta/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
@@ -764,6 +764,16 @@ function a11y() {
   document.title = 'Tilgængelighed – skærmtjek';
 }
 let firstRoute = true;
+// Logo og "Udvalg": start forfra på forsiden (alder og Tilpas-valg bevares; delte links, Godt til-filter og søgning nulstilles).
+function goHome(e) {
+  if (e) e.preventDefault();
+  if (location.pathname !== '/beta/' || location.search) { location.href = '/beta/#/'; return false; }
+  if (SHARED) ownChoices(); GODT = '';
+  if (location.hash && location.hash !== '#/') history.pushState(null, '', '/beta/#/');
+  route(); window.scrollTo(0, 0); document.getElementById('q')?.blur();
+  return false;
+}
+window.goHome = goHome;
 function route() {
   app.classList.remove('page-title'); document.title = 'skærmtjek';
   if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/beta\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/beta\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
