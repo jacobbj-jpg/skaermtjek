@@ -28,8 +28,10 @@ const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder)
 // Øvre alder for DR-titler ud fra DR's egen kanal: Minisjang (de mindste), Ramasjang (yngre børn), Ultra (7–12 år).
 // Ramasjang-titler mærket fra 7 år hører til de lidt ældre. Uden kanal (fx DR1) er der ingen øvre grænse.
 const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisjang:3, Ramasjang: it.a >= 7 ? 11 : 8, Ultra:12 }[it.u] ?? null; };
-const eff = it => { const r = range(it); return r ? r[0] : it.a; };
-const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && it.a <= age && (m == null || age <= m + 1); };
+// Nedre alder ud fra DR-kanal: DR Ultra er lavet til større børn (7–12 år), også når titlen er mærket "til alle".
+const minU = it => ({ Ultra:7 }[it.u] ?? 0);
+const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it)); };
+const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : it.k !== 'app' && it.a === 0 ? 'For alle' : `${it.a}+`; };
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
@@ -40,6 +42,7 @@ function verdict(it, age) {
   if (r) return { t:`Passer til ${age} år`, sub:made, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
+  if (it.a < minU(it) && age < minU(it)) return { t:'Mest til større børn', sub:`Fra DR ${it.u}, der er lavet til ${minU(it)}–12 år`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
