@@ -40,6 +40,7 @@ const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null :
 const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, aldrig i børneudvalget (fits stopper ved 12 år).
+const sammenVerb = it => it.k === 'spil' ? 'Spil' : it.k === 'app' ? 'Brug' : 'Se';
 const voksen = it => it.a != null && it.a >= 15;
 const maerke = it => /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : `${it.a}+`;
 // Intern betegnelse for berigelseslaget vises ikke; kilderne står nederst på siden.
@@ -63,13 +64,13 @@ function verdict(it, age) {
   if (it.a < minU(it) && age < minU(it)) return { t:'Mest til større børn', sub:`Fra DR ${it.u}, der er lavet til ${minU(it)}–12 år`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
   // YouTube-kanaler: YouTubes eget mærke "lavet til børn" og YouTubes 13-årsgrænse for alt andet.
   if (it.k === 'kanal' && it.a >= 13 && age < 13) return { t:'Vent til 13 år', sub:'Ikke lavet til børn ifølge YouTube · YouTube kræver selv 13 år', bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
-  if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`Se sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : { t:'Lavet til børn', sub:`Mærket som lavet til børn af YouTube${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
+  if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : { t:'Lavet til børn', sub:`Mærket som lavet til børn af YouTube${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   if (it.sm && it.sm[0] > age && it.sm[0] > (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
-  if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
+  if ((it.w || []).some(l => l === 2)) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
-  if (age <= 5 && it.nm && it.nm[0] > age) return { t:`Se sammen med ${age}-årige`, sub:`${it.a ? `Mærket fra ${it.a} år i Danmark` : "Tilladt for alle i Danmark"}, men ${it.nm[1]} mærker den fra ${it.nm[0]} år`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
-  if (age <= 4 && smaaFlag(it)) return { t:`Se sammen med ${age}-årige`, sub:`Lidt ${[(it.w || [])[0] >= 1 && 'uhygge', (it.w || [])[1] >= 1 && 'vold'].filter(Boolean).join(' og ')} ifølge kilderne`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
+  if (age <= 5 && it.nm && it.nm[0] > age) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`${it.a ? `Mærket fra ${it.a} år i Danmark` : "Tilladt for alle i Danmark"}, men ${it.nm[1]} mærker den fra ${it.nm[0]} år`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
+  if (age <= 4 && smaaFlag(it)) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`Lidt ${[(it.w || [])[0] >= 1 && 'uhygge', (it.w || [])[1] >= 1 && 'vold'].filter(Boolean).join(' og ')} ifølge kilderne`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
   if (it.k !== 'app' && it.a === 0) return { t:'Til alle aldre', sub:'Mærket til alle af DR', bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+ · ingen målalder oplyst` : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
@@ -98,7 +99,7 @@ function shortV(it) {
   if (!hasAge()) return { t: ageText(it), c: '' };
   const age = getAge(), v = verdict(it, age);
   if (v.icon === '✋') return { t: voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Ikke til ${age} år`, c: 'no' };
-  if (v.icon === '♥') return { t: 'Se sammen', c: 'mid' };
+  if (v.icon === '♥') return { t: `${sammenVerb(it)} sammen`, c: 'mid' };
   if (v.icon === '✓') return { t: `Passer til ${age} år`, c: 'ok' };
   if (v.icon === '↓') return { t: 'Til yngre børn', c: '' };
   if (v.icon === '↑') return { t: 'Til større børn', c: '' };
@@ -459,6 +460,16 @@ const backSvg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 
 const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen':'♥', 'Lære noget':'✎', 'Når I har god tid':'◎' };
 const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// Profilens "Værd at vide"-punkter og niveau-søjlerne skal sige det samme: et punkt i en kategori løfter niveauet.
+const STAERK = [/skræm|mareridt|gys|uhyggelig/i, /grov|grafisk|realistisk|blod|lemlæst|tortur/i, /grov|fuck|racist/i, /tilfældig|lootboks|kasino|gambling|pakker|spilleautomat/i, /stemme|tale med|taler med|skrive med|skriver med|chat med fremmede|tekstchat/i];
+function mergeW(it) {
+  const op = it.e?.opmaerksom || []; if (!op.length) return;
+  const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
+  op.forEach(n => { const i = WKEY.indexOf(n.kategori); if (i < 0) return;
+    const lv = STAERK[i].test(`${n.titel} ${n.tekst || ''}`) ? 2 : 1;
+    if (w[i] == null || w[i] < lv) { w[i] = lv; if (!wg[i]) wg[i] = n.titel; } });
+  it.w = w; it.wg = wg;
+}
 function titleView(id) {
   const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
   const known = hasAge(), age = getAge(), v = known ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
@@ -467,6 +478,7 @@ function titleView(id) {
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
+  const perKat = WKEY.map(k => (e.opmaerksom || []).filter(n => n.kategori === k)), andre = (e.opmaerksom || []).filter(n => WKEY.indexOf(n.kategori) < 0);
   const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk tale' : null, it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
@@ -488,6 +500,7 @@ function titleView(id) {
   const hero = (it.k === 'app' || (it.it && !it.hero)) && it.img
     ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
     : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt="" onerror="this.remove()"><div class="shade"></div>`
+    : it.img ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="poster" src="${esc(it.img)}" alt="" onerror="this.remove()">`
     : `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>`;
   const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(clean(n.titel))}</b>${n.tekst ? `<p>${esc(clean(n.tekst))}</p>` : ''}</div></div>`;
   const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
@@ -500,7 +513,7 @@ function titleView(id) {
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
-  ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div>${e.tempo.grund ? `<span class="muted" style="margin-top:-8px">${esc(e.tempo.grund)}</span>` : ''}` : ''}
+  ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div><span class="muted" style="margin-top:-8px">${e.tempo.grund ? esc(e.tempo.grund) + ' · ' : ''}Skærmtjeks vurdering ud fra kilderne</span>` : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
@@ -509,15 +522,16 @@ function titleView(id) {
   <div>${shareBtn('Del siden')}</div>
   ${guidesFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}</div>` : ''}
   </section>
-  ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser appen ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
+  ${(e.om || []).length ? `<section class="sec om"><h2 class="display">${OM_ORD[it.k] || 'Om titlen'}</h2>${e.om.map(x => `<p>${esc(clean(x))}</p>`).join('')}${seOgsaa(e).length ? `<p class="seog">Se også: ${seOgsaa(e).map(x => `<a href="${href(x)}">${esc(x.t)}</a> (${esc(maerke(x))})`).join(', ')}</p>` : ''}</section>` : ''}
+  ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser ${it.k === 'spil' ? 'spillet' : 'appen'} ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
   ${kanalSec(it)}${appSec(it)}
   ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   </div><div class="tside">
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
   ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
-    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note({ ...n, titel: (WKEY.indexOf(n.kategori) >= 0 && !norm(n.titel).startsWith(norm(WATCH[WKEY.indexOf(n.kategori)])) ? WATCH[WKEY.indexOf(n.kategori)] + ': ' : '') + n.titel }, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
-    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(clean(g))}</small>` : ''}</div>`).join('')}</div>` : ''}
+    ${andre.length ? `<div class="stack" style="margin-bottom:10px">${andre.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
+    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${perKat[i].length ? perKat[i].map(n => `<p class="wn"><b>${esc(clean(n.titel))}</b>${n.tekst ? ' ' + esc(clean(n.tekst)) : ''}</p>`).join('') : g && l ? `<small>${esc(clean(g))}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Kilderne nævner ikke ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' eller $1')}.</p>` : ''}
   </section>` : ''}
   </div></div><div class="tpair">
@@ -545,12 +559,24 @@ const GUIDES = [
   { k:'youtubekids', t:'YouTube Kids', kort:'Vælg indholdsniveau og slå søgning fra', ikon:'▶', kilde:'Hjælp til YouTube Kids', url:'https://support.google.com/youtubekids/answer/7554371?hl=da',
     trin:['Opret en profil til barnet i YouTube Kids med din egen Google-konto.', 'Vælg indholdsniveau: De mindste børn, Mindre børn, Større børn eller Godkend indholdet selv.', 'Slå søgning fra i profilens indstillinger, hvis barnet kun skal se det, appen viser.'],
     ekstra:{ navn:'Om indholdsniveauerne', url:'https://support.google.com/youtubekids/answer/6172308?hl=da' } },
+  { k:'switch', t:'Nintendo Switch: forældrekontrol', kort:'Alder, chat, spilletid og køb på Switch', ikon:'N', kilde:'Nintendo Support (engelsk)', url:'https://www.nintendo.com/en-gb/Support/Nintendo-Switch/How-to-Set-Up-Adjust-or-Remove-Parental-Controls-on-Nintendo-Switch-1494771.html',
+    trin:['Hent appen Nintendo Switch Parental Controls på din egen telefon, og forbind den med barnets Switch.', 'Tryk på Parental Controls i appen, og vælg barnets niveau: Young Child, Child, Teen eller Custom (vælg selv aldersgrænsen).', 'Slå fri kommunikation med andre fra, og vælg om barnet må dele billeder og videoer.', 'Sæt en daglig spilletid (højst 6 timer) og evt. sengetid. Vælg om spillet skal stoppe, når tiden er brugt.', 'Tryk på Save efter hver ændring. Grænsen for køb i eShop sætter du i stedet i din egen Nintendo-konto under familiegruppe.'] },
+  { k:'playstation', t:'PlayStation: PlayStation Family', kort:'Alder, chat, beløbsgrænse og spilletid på PS4 og PS5', ikon:'P', kilde:'PlayStation Support', url:'https://www.playstation.com/da-dk/support/account/ps-family-app/',
+    trin:['Hent appen PlayStation Family, og log på med din egen konto (eller opret en).', 'Tryk på Konfigurer din familie, og opret en børnekonto til barnet.', 'Vælg barnet øverst, og tryk på indstillinger. Vælg aldersniveau for spil og apps under Forældrekontrol.', 'Begræns kommunikation og indhold fra andre brugere under Onlinekommunikation.', 'Den månedlige beløbsgrænse står som standard på 0 kr. Lad den stå, eller sæt et beløb.', 'Sæt hvor længe og hvornår barnet må spille under Spilletid. Barnet kan bede om mere tid, og du kan sige ja eller nej.'],
+    ekstra:{ navn:'Sådan undgår du, at barnet ændrer forældrekontrollen', url:'https://www.playstation.com/da-dk/support/account/prevent-parental-control-change/' } },
+  { k:'xbox', t:'Xbox: Xbox Family Settings', kort:'Skærmtid, venner, onlinespil og køb på Xbox', ikon:'X', kilde:'Xbox (engelsk)', url:'https://www.xbox.com/en-US/apps/family-settings-app',
+    trin:['Hent appen Xbox Family Settings på din egen telefon, og log på med din Microsoft-konto.', 'Tilføj barnet til familien. Barnet skal logge på Xbox med netop den Microsoft-konto.', 'Lav en skærmtidsplan for hver dag. Du kan også sætte spilletiden på pause.', 'Godkend barnets venneanmodninger, og vælg om barnet må spille online med andre.', 'Slå Spørg om at købe til, så barnet skal have lov, før det køber.'] },
+  { k:'epic', t:'Fortnite og Epic Games: forældrekontrol', kort:'PIN, chat, køb, aldersgrænse og spilletid i Epic-kontoen', ikon:'E', kilde:'Epic Games Sikkerhed (engelsk)', url:'https://safety.epicgames.com/parental-controls',
+    trin:['Log ind på barnets Epic-konto, og åbn Forældrekontrol. Det kan også gøres inde i Fortnite.', 'Lav en forældre-PIN. Den skal bruges til køb for rigtige penge, nye venner og spil med højere aldersgrænse.', 'Slå PIN til for køb, og vælg om barnet må bruge V-Bucks på tilfældige genstande.', 'Vælg hvem barnet må tale og skrive med. Under 10 år er det kun venner.', 'Sæt en ugentlig grænse for spilletid, og få en ugentlig rapport på mail.', 'Epic styrer ikke chatten på selve konsollen. Sæt også forældrekontrol på PlayStation, Xbox, Switch eller telefonen.'] },
   { k:'netflix', t:'Netflix: børneprofil', kort:'En profil, der kun viser børneindhold', ikon:'N', kilde:'Netflix Hjælpecenter', url:'https://help.netflix.com/da/node/114275',
     trin:['Gå til Administrer profiler. På tv finder du det på skærmen, hvor man vælger profil.', 'Vælg Tilføj profil.', 'Giv profilen et navn, og vælg indstillingen, der gør den til en børneprofil.', 'Vælg Fortsæt.'] },
   { k:'disney', t:'Disney+: junior-tilstand', kort:'En profil med kun børnevenligt indhold', ikon:'D', kilde:'Disney+ Hjælp', url:'https://help.disneyplus.com/da/article/disneyplus-kids-profiles',
     trin:['Åbn Disney+ i mobilappen eller en browser, og gå til din profil.', 'Åbn redigering af profiler, og vælg barnets profil. Den primære profil kan ikke bruges.', 'Slå junior-tilstand til under forældrekontrol, og tryk på Færdig.'] },
 ];
-const guidesFor = it => [...(it.k === 'app' || it.k === 'spil' ? ['ipad', 'koeb'] : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
+const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.items.find(x => x.id === id)).filter(Boolean);
+const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om serien', kanal:'Om kanalen' };
+const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
+const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
 const guideCard = g => `<a class="gcard" href="/beta/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
 function guideView(key) {
   const one = GUIDES.find(g => g.k === key);
@@ -618,6 +644,6 @@ function route() {
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
   if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else home();
 }
-fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; route(); window.addEventListener('hashchange', route); })
+fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(mergeW); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});
