@@ -109,12 +109,35 @@ const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.
 const noBuy = it => isSee(it) || it.kb === false;
 const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)));
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
+// Sortering. Standard er "Mest kendte": hvor mange der kender titlen ifølge kilderne (stemmer på TMDB, DR's liste over populære serier).
+// Det er ikke en vurdering af kvalitet. Titler uden tal fra kilderne kommer bagefter i udvalgets rækkefølge.
+const SORTS = { kendte:'Mest kendte', nyeste:'Nyeste', forsvinder:'Forsvinder snart', korteste:'Korteste først', az:'A–Å' };
+let SORT = pref('sortering', 'kendte'); if (!SORTS[SORT]) SORT = 'kendte';
+const kendt = it => Math.log10(1 + (it.pop || 0)) + ((it.ak || []).some(a => /popul/i.test(a.l)) ? 2.5 : 0);
+function sortBy(items) {
+  const a = [...items], idx = new Map(items.map((x, i) => [x.id, i])), keep = (x, y) => idx.get(x.id) - idx.get(y.id);
+  if (SORT === 'kendte') return a.sort((x, y) => kendt(y) - kendt(x) || keep(x, y));
+  if (SORT === 'nyeste') return a.sort((x, y) => (y.y || 0) - (x.y || 0) || +new Date(y.nu || 0) - +new Date(x.nu || 0) || keep(x, y));
+  if (SORT === 'forsvinder') return a.sort((x, y) => (x.fv || '9999') .localeCompare(y.fv || '9999') || keep(x, y));
+  if (SORT === 'korteste') return a.sort((x, y) => (x.vm || 1e4) - (y.vm || 1e4) || keep(x, y));
+  return a.sort((x, y) => x.t.localeCompare(y.t, 'da'));
+}
+function openSort(rerender) {
+  document.getElementById('sortsheet')?.remove();
+  const d = document.createElement('dialog'); d.id = 'sortsheet'; d.className = 'sheet';
+  d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Sortér</h2><p class="muted" style="margin:0 0 14px;font-size:13px;line-height:1.45">"Mest kendte" bygger på, hvor mange der kender titlen ifølge kilderne. Det siger ikke noget om kvalitet.</p><div class="opts" style="grid-template-columns:1fr">${Object.entries(SORTS).map(([k, v]) => `<label><input type="radio" name="sort" value="${k}"${k === SORT ? ' checked' : ''}><span>${v}</span></label>`).join('')}</div></form>`;
+  document.body.append(d); d.showModal();
+  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+  d.querySelectorAll('input').forEach(i => i.onchange = () => { SORT = i.value; savePref('sortering', SORT); d.close(); rerender(); });
+  d.addEventListener('close', () => d.remove());
+}
+const sortChip = () => `<button class="chip" data-sort aria-haspopup="dialog" aria-label="Sortering: ${SORTS[SORT]}. Skift"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>${SORTS[SORT]}</button>`;
 const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0);
 // Én række: "Tilpas" (jeres tjenester, gratis, uden køb) og de tre "Godt til"-valg.
 function filterRow(items) {
   const n = nFilter();
   const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
-  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]}</button>`).join('')}</div>`;
+  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]}</button>`).join('')}</div>`;
 }
 function filterSummary() {
   const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps uden køb'].filter(Boolean);
@@ -134,6 +157,7 @@ function openMine(rerender) {
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
 function bindGodt(rerender) {
   bindAge(rerender);
+  app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => openSort(rerender));
   app.querySelectorAll('[data-clearall]').forEach(b => b.onclick = () => { MINE = []; GRATIS = false; UKOEB = false; savePref('tjenester', MINE); savePref('gratis', false); savePref('udenkoeb', false); rerender(); });
   app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
   app.querySelectorAll('[data-godt]').forEach(b => b.onclick = () => {
@@ -145,7 +169,7 @@ function bindGodt(rerender) {
 function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age));
-  const rows = ROWS.map(r => ({ ...r, items: byGodt(picks(r.kinds, age)).slice(0, 12) })).filter(r => r.items.length);
+  const rows = ROWS.map(r => ({ ...r, items: sortBy(byGodt(picks(r.kinds, age))).slice(0, 12) })).filter(r => r.items.length);
   // Nyt denne måned: titler, der er kommet til inden for 31 dage. Den første import tæller ikke som nyt.
   const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
   // Sæsonhylde: "Jul på skærmen" fra 15. november til 6. januar. Titler med jul i titel eller beskrivelse.
@@ -178,7 +202,7 @@ function home() {
   bindGodt(home);
 }
 function listView(key) {
-  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = byGodt(all);
+  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = sortBy(byGodt(all));
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${r.name} til ${age} år</h1>${agePill(age)}</header>
   ${filterRow(visKun(all))}${filterSummary()}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
