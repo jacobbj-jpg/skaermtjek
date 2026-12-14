@@ -1,6 +1,6 @@
 // v2-tmdb-certs: henter aldersmærkninger (DK, SE, NO, FI, US m.fl.) fra TMDB for titler, hvis tmdb_detaljer mangler 'certificeringer',
-// og lægger dem ind i tmdb_detaljer, så v2.nordisk_alder/v2.nabo_max kan bruges. Sætter dansk alder (Medierådet A/7/11/15) på titler uden alder.
-// ?max=N (standard 60). Kører også månedligt efter v2-tmdb-discover.
+// og lægger dem ind i tmdb_detaljer, så v2.nordisk_alder/v2.nabo_max kan bruges. Titler uden alder får dansk alder (Medierådet A/7/11/15), ellers nabolandenes (v2.nordisk_alder), ellers europæisk reserve (v2.eu_alder).
+// Kandidater uden alder tages med igen hver gang (nye titler fra v2-tmdb-discover har mærkninger, men ingen alder). ?max=N (standard 60). Kører også månedligt efter v2-tmdb-discover.
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
   try {
     const todo = await sql`select t.id, t.tmdb_id, t.tmdb_type, t.min_age, f.title_id as har from v2.titles t
       left join v2.facts f on f.title_id=t.id and f.field='tmdb_detaljer'
-      where t.tmdb_id is not null and t.status <> 'skjult' and (f.title_id is null or not (f.value ? 'certificeringer'))
+      where t.tmdb_id is not null and t.status <> 'skjult' and (f.title_id is null or not (f.value ? 'certificeringer') or (t.min_age is null and t.status='kandidat'))
       order by (t.status='kandidat') desc, t.created_at limit ${max}`;
     for (const t of todo) {
       const type = t.tmdb_type;
@@ -41,11 +41,24 @@ Deno.serve(async (req) => {
       if (t.min_age === null && dk !== undefined) {
         await sql`update v2.titles set min_age=${dk}, age_source=${`Medierådet via TMDB: ${out.DK}`}, updated_at=now() where id=${t.id}`;
         alder++;
+      } else if (t.min_age === null) {
+        // Uden dansk mærkning: nabolandene (v2.nordisk_alder, uden loft), ellers europæisk reserve (v2.eu_alder, mindst to lande).
+        const [no] = await sql`select alder, tekst from v2.nordisk_alder(${t.id})`;
+        if (no?.alder != null) {
+          await sql`update v2.titles set min_age=${no.alder}, age_source=${`Ingen dansk mærkning · nabolandene (via TMDB): ${no.tekst}`}, updated_at=now() where id=${t.id}`;
+          alder++;
+        } else {
+          const [eu] = await sql`select v2.eu_alder(${sql.json(out)}) a`;
+          if (eu?.a != null) {
+            await sql`update v2.titles set min_age=${eu.a}, age_source='Europæiske aldersmærkninger via TMDB (ingen dansk eller nordisk)', updated_at=now() where id=${t.id}`;
+            alder++;
+          }
+        }
       }
       n++;
     }
-    await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${todo.length}, new_items=${n}, message=${`${n} titler fik mærkninger, ${alder} fik dansk alder`} where id=${run.id}`;
-    return Response.json({ ok: true, opdateret: n, dansk_alder: alder });
+    await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${todo.length}, new_items=${n}, message=${`${n} titler fik mærkninger, ${alder} fik alder`} where id=${run.id}`;
+    return Response.json({ ok: true, opdateret: n, alder });
   } catch (e) {
     await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e)} where id=${run.id}`;
     return Response.json({ error: String(e) }, { status: 500 });
