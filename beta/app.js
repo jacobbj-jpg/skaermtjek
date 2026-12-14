@@ -461,7 +461,7 @@ const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen
 const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Profilens "Værd at vide"-punkter og niveau-søjlerne skal sige det samme: et punkt i en kategori løfter niveauet.
-const STAERK = [/skræm|mareridt|gys|uhyggelig/i, /grov|grafisk|realistisk|blod|lemlæst|tortur/i, /grov|fuck|racist/i, /tilfældig|lootboks|kasino|gambling|pakker|spilleautomat/i, /stemme|tale med|taler med|skrive med|skriver med|chat med fremmede|tekstchat/i];
+const STAERK = [/mareridt|\bgys|meget uhyggelig/i, /grov|grafisk|(?<!u)realistisk|(?<!uden |ingen )blod|lemlæst|tortur/i, /grov|fuck|racist/i, /tilfældig|lootboks|kasino|gambling|pakker|spilleautomat/i, /stemme|tale med|taler med|skrive med|skriver med|chat med fremmede|tekstchat/i];
 function mergeW(it) {
   const op = it.e?.opmaerksom || []; if (!op.length) return;
   const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
@@ -573,7 +573,7 @@ const GUIDES = [
   { k:'disney', t:'Disney+: junior-tilstand', kort:'En profil med kun børnevenligt indhold', ikon:'D', kilde:'Disney+ Hjælp', url:'https://help.disneyplus.com/da/article/disneyplus-kids-profiles',
     trin:['Åbn Disney+ i mobilappen eller en browser, og gå til din profil.', 'Åbn redigering af profiler, og vælg barnets profil. Den primære profil kan ikke bruges.', 'Slå junior-tilstand til under forældrekontrol, og tryk på Færdig.'] },
 ];
-const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.items.find(x => x.id === id)).filter(Boolean);
+const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.items.find(x => x.id === id || x.id === String(id).slice(0, 8))).filter(Boolean);
 const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om serien', kanal:'Om kanalen' };
 const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
 const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
