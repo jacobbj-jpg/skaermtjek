@@ -141,6 +141,7 @@ function home() {
   ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
   ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
+  <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
   <p class="muted" style="margin:28px 20px 0">Opdateret ${fmtDate(DB.updated)}</p>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); home(); });
   bindGodt(home);
@@ -203,6 +204,7 @@ function titleView(id) {
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
+  ${guidesFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser appen ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
   ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
@@ -225,6 +227,34 @@ function titleView(id) {
   app.classList.add('page-title');
   window.scrollTo(0, 0);
 }
+// Opsætningsguides: korte trin, der hver bygger på producentens egen hjælpeside (link ved hvert trin).
+// Ingen egne råd: trinnene gengiver kun, hvad hjælpesiden siger. Links tjekkes månedligt (scripts/check-guides.mjs).
+const GUIDES = [
+  { k:'ipad', t:'iPad og iPhone: Skærmtid', kort:'Begræns apps, indhold og tid på barnets enhed', ikon:'▢', kilde:'Apple Support', url:'https://support.apple.com/da-dk/108806',
+    trin:['Sæt Familiedeling op, og opret en børnekonto til barnet.', 'Åbn Indstillinger på din egen enhed, tryk på Familie og derefter på barnets navn.', 'Tryk på Skærmtid, og følg vejledningen på skærmen.'] },
+  { k:'koeb', t:'iPad og iPhone: Spørg før køb', kort:'Barnet skal spørge dig, før det henter eller køber', ikon:'kr', kilde:'Apple Support', url:'https://support.apple.com/da-dk/105055',
+    trin:['Åbn Indstillinger på din egen enhed, og tryk på Familie.', 'Tryk på barnets navn.', 'Find Spørg før køb, og slå godkendelse af køb til.'] },
+  { k:'youtubekids', t:'YouTube Kids', kort:'Vælg indholdsniveau og slå søgning fra', ikon:'▶', kilde:'Hjælp til YouTube Kids', url:'https://support.google.com/youtubekids/answer/7554371?hl=da',
+    trin:['Opret en profil til barnet i YouTube Kids med din egen Google-konto.', 'Vælg indholdsniveau: De mindste børn, Mindre børn, Større børn eller Godkend indholdet selv.', 'Slå søgning fra i profilens indstillinger, hvis barnet kun skal se det, appen viser.'],
+    ekstra:{ navn:'Om indholdsniveauerne', url:'https://support.google.com/youtubekids/answer/6172308?hl=da' } },
+  { k:'netflix', t:'Netflix: børneprofil', kort:'En profil, der kun viser børneindhold', ikon:'N', kilde:'Netflix Hjælpecenter', url:'https://help.netflix.com/da/node/114275',
+    trin:['Gå til Administrer profiler. På tv finder du det på skærmen, hvor man vælger profil.', 'Vælg Tilføj profil.', 'Giv profilen et navn, og vælg indstillingen, der gør den til en børneprofil.', 'Vælg Fortsæt.'] },
+  { k:'disney', t:'Disney+: junior-tilstand', kort:'En profil med kun børnevenligt indhold', ikon:'D', kilde:'Disney+ Hjælp', url:'https://help.disneyplus.com/da/article/disneyplus-kids-profiles',
+    trin:['Åbn Disney+ i mobilappen eller en browser, og gå til din profil.', 'Åbn redigering af profiler, og vælg barnets profil. Den primære profil kan ikke bruges.', 'Slå junior-tilstand til under forældrekontrol, og tryk på Færdig.'] },
+];
+const guidesFor = it => [...(it.k === 'app' || it.k === 'spil' ? ['ipad', 'koeb'] : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/youtube/i.test(it.t) ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
+const guideCard = g => `<a class="gcard" href="/beta/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
+function guideView(key) {
+  const one = GUIDES.find(g => g.k === key);
+  const list = one ? [one] : GUIDES;
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/guide" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Sæt enheden trygt op'}</h1></header>
+  <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte trin for de mest brugte enheder og tjenester.'} Trinnene bygger på producentens egen hjælpeside, som der linkes til.</p>
+  ${one ? list.map(g => `<section class="sec"><ol class="steps">${g.trin.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol>
+    <p class="src" style="margin:12px 0 0">Kilde: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.kilde)}</a>${g.ekstra ? ` · <a href="${esc(g.ekstra.url)}" target="_blank" rel="noopener">${esc(g.ekstra.navn)}</a>` : ''}. Menuernes navne kan variere lidt efter version.</p></section>`).join('')
+  : `<div class="glist">${GUIDES.map(guideCard).join('')}</div>`}`;
+  document.title = `${one ? one.t : 'Sæt enheden trygt op'} – skærmtjek`;
+  window.scrollTo(0, 0);
+}
 function about() {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Om skærmtjek</h1></header>
   <section class="sec" style="font-size:15px;line-height:1.6"><p style="margin:0 0 12px">En gratis guide til forældre om film, serier og apps til børn.</p>
@@ -241,7 +271,7 @@ function route() {
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else home();
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'guide') guideView(b); else home();
 }
 fetch(DATA_URL).then(r => r.json()).then(d => { DB = d; route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
