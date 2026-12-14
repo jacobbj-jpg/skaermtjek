@@ -397,16 +397,16 @@ function kanalSec(it) {
   if (it.k !== 'kanal') return '';
   const yb = it.yb || [], off = yb.filter(x => x[5]), uoff = yb.filter(x => !x[5]), y = it.yt || {};
   const ch = (it.pl || []).find(p => p.p === 'youtube');
-  const item = x => `<li><b>${esc(YB_EMNE[x[0]] || x[0])}:</b> ${esc(clean(x[1]))} <span class="muted" style="font-size:12px">(${x[3] ? `<a href="${esc(x[3])}" target="_blank" rel="noopener">${esc(x[2])}</a>` : esc(x[2])}${x[4] ? ', ' + fmtDate(x[4]) : ''})</span></li>`;
+  const item = x => `<li>${x[0] !== 'andet' && YB_EMNE[x[0]] ? `<b>${esc(YB_EMNE[x[0]])}:</b> ` : ''}${esc(clean(x[1]))}<br><span class="muted" style="font-size:12px">Kilde: ${x[3] ? `<a href="${esc(x[3])}" target="_blank" rel="noopener">${esc(x[2])}</a>` : esc(x[2])}${x[4] ? ' · ' + fmtDate(x[4]) : ''}</span></li>`;
   const facts = [
     y.sb ? `YouTube mærker ${y.sb} seneste videoer som lavet til børn` : null,
     y.rek ? `#reklame står i ${y.rek} af de seneste videoer` : null,
   ].filter(Boolean);
   const box = (bg, badge, title, body) => `<div style="background:${bg};border-radius:16px;padding:14px 16px;margin-top:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>${title}</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">${badge}</span></div>${body}</div>`;
-  const offBody = `${facts.length ? `<ul style="margin:0 0 6px;padding-left:18px">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${off.map(item).join('')}</ul>` : off.length ? `<ul style="margin:0 0 6px;padding-left:18px">${off.map(item).join('')}</ul>` : ''}
+  const offBody = `${facts.length ? `<ul style="margin:0 0 6px;padding-left:18px;display:grid;gap:8px">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${off.map(item).join('')}</ul>` : off.length ? `<ul style="margin:0 0 6px;padding-left:18px">${off.map(item).join('')}</ul>` : ''}
     ${(y.sen || []).length ? `<div class="muted" style="font-weight:600;margin:8px 0 4px">Seneste videoer</div><ul style="margin:0;padding-left:18px">${y.sen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${ch ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(ch.url)}" target="_blank" rel="noopener">Se kanalen på YouTube</a></p>` : ''}`;
-  const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier og andre kilder, ikke fra YouTube eller kanalen selv. Vi har ikke selv tjekket det, og det kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px">${uoff.map(item).join('')}</ul>`;
+  const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier og andre kilder, ikke fra YouTube eller kanalen selv. Vi har ikke selv tjekket det, og det kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${uoff.map(item).join('')}</ul>`;
   return `<section class="sec"><h2 class="display">Om kanalen</h2>
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
