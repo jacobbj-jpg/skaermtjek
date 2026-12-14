@@ -21,6 +21,7 @@ const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 // Laveste alder er 2 år: vi vurderer ikke indhold til de helt små (Sundhedsstyrelsen fraråder skærm før 2 år).
 const MIN_AGE = 2;
 const getAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
+const hasAge = () => { try { return !!localStorage.getItem('alder'); } catch { return false; } };
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
@@ -32,7 +33,7 @@ const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisja
 const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it)); };
 const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
-const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : it.k !== 'app' && it.a === 0 ? 'For alle' : `${it.a}+`; };
+const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
 function verdict(it, age) {
@@ -73,8 +74,23 @@ const href = it => it.sl ? `/beta/titel/${it.sl}/` : `/beta/#/t/${it.id}`;
 const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
 const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b><span>${esc(ageText(it))} · ${esc(tagline(it))}</span></div></a>`;
 
-function ageChips(age) {
-  return `<div class="rail" style="margin-top:20px" role="group" aria-label="Barnets alder">${[2,3,4,5,6,7,8,9,10,11,12].map(a => `<button class="chip" data-age="${a}" aria-pressed="${a === age}">${a} år</button>`).join('')}</div>`;
+// Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
+const AGES = [2,3,4,5,6,7,8,9,10,11,12];
+const chev = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+const agePill = age => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Barnets alder: ${age} år. Skift alder"><span class="muted" style="font-size:12px;font-weight:600">Barn</span> ${age} år ${chev}</button>`;
+const ageGrid = (age, sel) => `<div class="agegrid" role="group" aria-label="Barnets alder">${AGES.map(a => `<button class="chip" data-age="${a}" aria-pressed="${sel && a === age}">${a} år</button>`).join('')}</div>`;
+function openAge(rerender) {
+  document.getElementById('agesheet')?.remove();
+  const d = document.createElement('dialog'); d.id = 'agesheet'; d.className = 'sheet';
+  d.innerHTML = `<h2 class="display" style="margin:0 0 6px;font-size:24px">Hvor gammelt er barnet?</h2><p class="muted" style="margin:0 0 14px;font-size:14px">Gemmes kun på denne enhed.</p>${ageGrid(getAge(), true)}`;
+  document.body.append(d); d.showModal();
+  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+  d.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); d.close(); rerender(); });
+  d.addEventListener('close', () => d.remove());
+}
+function bindAge(rerender) {
+  app.querySelectorAll('[data-agepick]').forEach(b => b.onclick = () => openAge(rerender));
+  app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); rerender(); });
 }
 // "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
 let GODT = '';
@@ -93,27 +109,32 @@ const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.
 const noBuy = it => isSee(it) || it.kb === false;
 const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)));
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
-function visKunChips() {
-  return `<div class="rail" style="margin-top:12px" role="group" aria-label="Vis kun"><button class="chip" data-mine aria-pressed="${MINE.length > 0}"><span aria-hidden="true" style="margin-right:6px">▣</span>${MINE.length ? `Jeres tjenester <span class="n">${MINE.length}</span>` : 'Vælg jeres tjenester'}</button><button class="chip" data-gratis aria-pressed="${GRATIS}"><span aria-hidden="true" style="margin-right:6px">0 kr</span>Kun gratis</button><button class="chip" data-udenkoeb aria-pressed="${UKOEB}"><span aria-hidden="true" style="margin-right:6px">⊘</span>Apps uden køb</button></div>`;
+const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0);
+// Én række: "Tilpas" (jeres tjenester, gratis, uden køb) og de tre "Godt til"-valg.
+function filterRow(items) {
+  const n = nFilter();
+  const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
+  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]}</button>`).join('')}</div>`;
+}
+function filterSummary() {
+  const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps uden køb'].filter(Boolean);
+  return bits.length ? `<p class="muted" style="margin:8px 20px 0;font-size:13px">Viser ${bits.join(', ')} · <button class="linkbtn" data-clearall>Nulstil</button></p>` : '';
 }
 function openMine(rerender) {
   document.getElementById('mine')?.remove();
   const d = document.createElement('dialog'); d.id = 'mine'; d.className = 'sheet';
-  d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Jeres tjenester</h2><p class="muted" style="margin:0 0 14px;font-size:14px;line-height:1.45">Film og serier vises kun, hvis de findes på noget, I har. Apps vises altid. Valget gemmes kun på denne enhed.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Gem</button></div></form>`;
+  d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Tilpas udvalget</h2><p class="muted" style="margin:0 0 14px;font-size:14px;line-height:1.45">Gemmes kun på denne enhed.</p>
+  <div class="opts" style="grid-template-columns:1fr;margin-bottom:14px"><label><input type="checkbox" name="gratis"${GRATIS ? ' checked' : ''}><span>Kun gratis</span></label><label><input type="checkbox" name="udenkoeb"${UKOEB ? ' checked' : ''}><span>Apps uden køb i appen</span></label></div>
+  <h3 style="margin:0 0 4px;font-size:16px">Jeres tjenester</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">Film og serier vises kun, hvis de findes på noget, I har. Vælg ingen for at se alt.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" name="svc" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Vis udvalg</button></div></form>`;
   document.body.append(d); d.showModal();
   d.querySelector('[data-clear]').onclick = () => d.querySelectorAll('input').forEach(i => i.checked = false);
   d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
-  d.addEventListener('close', () => { if (d.returnValue === 'ok') { MINE = [...d.querySelectorAll('input:checked')].map(i => i.value); savePref('tjenester', MINE); rerender(); } d.remove(); });
+  d.addEventListener('close', () => { if (d.returnValue === 'ok') { MINE = [...d.querySelectorAll('input[name=svc]:checked')].map(i => i.value); GRATIS = d.querySelector('[name=gratis]').checked; UKOEB = d.querySelector('[name=udenkoeb]').checked; savePref('tjenester', MINE); savePref('gratis', GRATIS); savePref('udenkoeb', UKOEB); rerender(); } d.remove(); });
 }
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
-function godtChips(items) {
-  const chips = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
-  if (!chips.length) return '';
-  return `<p class="muted" style="margin:16px 20px 8px;font-weight:600">Godt til</p><div class="rail" role="group" aria-label="Godt til">${chips.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]} <span class="n">${c.n}</span></button>`).join('')}</div>`;
-}
 function bindGodt(rerender) {
-  app.querySelectorAll('[data-udenkoeb]').forEach(b => b.onclick = () => { UKOEB = !UKOEB; savePref('udenkoeb', UKOEB); rerender(); });
-  app.querySelectorAll('[data-gratis]').forEach(b => b.onclick = () => { GRATIS = !GRATIS; savePref('gratis', GRATIS); rerender(); });
+  bindAge(rerender);
+  app.querySelectorAll('[data-clearall]').forEach(b => b.onclick = () => { MINE = []; GRATIS = false; UKOEB = false; savePref('tjenester', MINE); savePref('gratis', false); savePref('udenkoeb', false); rerender(); });
   app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
   app.querySelectorAll('[data-godt]').forEach(b => b.onclick = () => {
     GODT = GODT === b.dataset.godt ? '' : b.dataset.godt;
@@ -122,7 +143,7 @@ function bindGodt(rerender) {
   });
 }
 function home() {
-  const age = getAge();
+  const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age));
   const rows = ROWS.map(r => ({ ...r, items: byGodt(picks(r.kinds, age)).slice(0, 12) })).filter(r => r.items.length);
   // Nyt denne måned: titler, der er kommet til inden for 31 dage. Den første import tæller ikke som nyt.
@@ -143,13 +164,10 @@ function home() {
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
-  <header style="position:relative;padding:22px 20px 0"><span class="display" style="font-size:22px">skærmtjek</span></header>
-  <section style="position:relative;padding:34px 20px 0"><p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--green)">Udvalg til jer</p>
-  <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:300px">Godt til en <span style="white-space:nowrap">${age}-årig</span></h1></section>
-  ${ageChips(age)}
-  ${visKunChips()}
-  ${godtChips(visKun(all))}
-  <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
+  <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><span class="display" style="font-size:22px">skærmtjek</span>${first ? '' : agePill(age)}</header>
+  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
+  <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
+  ${first ? '' : filterRow(visKun(all)) + filterSummary()}
   ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
   ${aktuelt.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
   ${start.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
@@ -157,14 +175,12 @@ function home() {
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/beta/#/om">Om</a> · <a href="/beta/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
-  app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); home(); });
   bindGodt(home);
 }
 function listView(key) {
   const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = byGodt(all);
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
-  ${ageChips(age)}${visKunChips()}${godtChips(visKun(all))}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
-  app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); listView(key); });
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${r.name} til ${age} år</h1>${agePill(age)}</header>
+  ${filterRow(visKun(all))}${filterSummary()}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
 }
 function searchView(q = '') {
