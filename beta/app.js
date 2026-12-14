@@ -58,9 +58,27 @@ const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc
 function ageChips(age) {
   return `<div class="rail" style="margin-top:20px" role="group" aria-label="Barnets alder">${[1,2,3,4,5,6,7,8,9,10,11,12].map(a => `<button class="chip" data-age="${a}" aria-pressed="${a === age}">${a} år</button>`).join('')}</div>`;
 }
+// "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
+let GODT = '';
+const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾' };
+const byGodt = items => GODT ? items.filter(it => it.p.includes(GODT)) : items;
+const godtQs = () => GODT ? `?godt=${GODT}` : '';
+function godtChips(items) {
+  const chips = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
+  if (!chips.length) return '';
+  return `<p class="muted" style="margin:16px 20px 8px;font-weight:600">Godt til</p><div class="rail" role="group" aria-label="Godt til">${chips.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]} <span class="n">${c.n}</span></button>`).join('')}</div>`;
+}
+function bindGodt(rerender) {
+  app.querySelectorAll('[data-godt]').forEach(b => b.onclick = () => {
+    GODT = GODT === b.dataset.godt ? '' : b.dataset.godt;
+    history.replaceState(null, '', location.pathname + location.hash.split('?')[0] + godtQs());
+    rerender();
+  });
+}
 function home() {
   const age = getAge();
-  const rows = ROWS.map(r => ({ ...r, items: picks(r.kinds, age).slice(0, 12) })).filter(r => r.items.length);
+  const all = ROWS.flatMap(r => picks(r.kinds, age));
+  const rows = ROWS.map(r => ({ ...r, items: byGodt(picks(r.kinds, age)).slice(0, 12) })).filter(r => r.items.length);
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
@@ -68,16 +86,19 @@ function home() {
   <section style="position:relative;padding:34px 20px 0"><p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--green)">Udvalg til jer</p>
   <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:300px">Godt til en <span style="white-space:nowrap">${age}-årig</span></h1></section>
   ${ageChips(age)}
+  ${godtChips(all)}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
-  ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">Intet udvalg til denne alder endnu.</p>`}
+  ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0">Opdateret ${fmtDate(DB.updated)}</p>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); home(); });
+  bindGodt(home);
 }
 function listView(key) {
-  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const items = picks(r.kinds, age);
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
-  ${ageChips(age)}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = byGodt(all);
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
+  ${ageChips(age)}${godtChips(all)}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); listView(key); });
+  bindGodt(() => listView(key));
 }
 function searchView(q = '') {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier og apps</p></header>
@@ -151,7 +172,8 @@ function route() {
   app.classList.remove('page-title'); document.title = 'skærmtjek';
   const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
-  const h = location.hash.slice(1) || '/'; const [, a, b] = h.split('/');
+  const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
+  const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
   if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else home();
