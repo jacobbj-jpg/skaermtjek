@@ -51,8 +51,9 @@ function art(it, extra = '') {
   if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
-const tile = it => `<a class="tile" href="#/t/${it.id}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
-const li = it => `<a class="li" href="#/t/${it.id}">${art(it)}</div><div><b>${esc(it.t)}</b><span>${esc(ageText(it))} · ${esc(tagline(it))}</span></div></a>`;
+const href = it => it.sl ? `/beta/titel/${it.sl}/` : `/beta/#/t/${it.id}`;
+const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
+const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b><span>${esc(ageText(it))} · ${esc(tagline(it))}</span></div></a>`;
 
 function ageChips(age) {
   return `<div class="rail" style="margin-top:20px" role="group" aria-label="Barnets alder">${[1,2,3,4,5,6,7,8,9,10,11,12].map(a => `<button class="chip" data-age="${a}" aria-pressed="${a === age}">${a} år</button>`).join('')}</div>`;
@@ -67,14 +68,14 @@ function home() {
   <section style="position:relative;padding:34px 20px 0"><p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--green)">Udvalg til jer</p>
   <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:300px">Godt til en <span style="white-space:nowrap">${age}-årig</span></h1></section>
   ${ageChips(age)}
-  <form class="search" action="#/soeg" onsubmit="location.hash='#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
-  ${rows.map(r => `<section><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="#/liste/${r.key}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">Intet udvalg til denne alder endnu.</p>`}
+  <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
+  ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">Intet udvalg til denne alder endnu.</p>`}
   <p class="muted" style="margin:28px 20px 0">Opdateret ${fmtDate(DB.updated)}</p>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); home(); });
 }
 function listView(key) {
   const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const items = picks(r.kinds, age);
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="#/" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
   ${ageChips(age)}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); listView(key); });
 }
@@ -93,7 +94,7 @@ const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen
 const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function titleView(id) {
-  const it = DB.items.find(x => x.id === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
+  const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
   const age = getAge(), v = verdict(it, age), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || [])[0];
@@ -109,7 +110,7 @@ function titleView(id) {
   const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(n.titel)}</b>${n.tekst ? `<p>${esc(n.tekst)}</p>` : ''}</div></div>`;
   const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
   app.innerHTML = `${hero}
-  <a href="javascript:history.length>1?history.back():location.hash='#/'" aria-label="Tilbage" class="back">${backSvg}</a></section>
+  <a href="/beta/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back">${backSvg}</a></section>
   <section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
   <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div></div></div>
   ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 1) / 11 * 100}%;right:${100 - (r[1] - 1) / 11 * 100}%"></i><b style="left:${Math.min(age - 1, 11) / 11 * 100}%"></b></div><div style="display:flex;justify-content:space-between" class="muted"><span>1 år</span><span>12 år</span></div></div>` : ''}
@@ -134,6 +135,8 @@ function titleView(id) {
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   <p class="src" style="margin:12px 20px 0">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem · ${fmtDate(it.ch)}</p>
   ${similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
+  document.title = `${it.t} – skærmtjek`;
+  app.classList.add('page-title');
   window.scrollTo(0, 0);
 }
 function about() {
@@ -145,6 +148,9 @@ function about() {
   <section class="sec muted" style="line-height:1.6">Streamingdata: JustWatch. Film- og seriedata: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. App-data: Apple App Store. Beta-version, opdateret ${fmtDate(DB.updated)}.</section>`;
 }
 function route() {
+  app.classList.remove('page-title'); document.title = 'skærmtjek';
+  const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
+  if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   const h = location.hash.slice(1) || '/'; const [, a, b] = h.split('/');
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');

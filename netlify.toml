@@ -1,5 +1,9 @@
 # netlify.toml — Netlify konfiguration for SkærmTjek
 
+[build]
+  # Bygger statiske titelsider til søgemaskiner ud fra det månedlige dataudtræk (fejler aldrig buildet).
+  command = "node scripts/build-titles.mjs"
+
 [functions]
   # Tving Netlify til at pakke font-filer (.ttf) med functions,
   # så social-image-generator kan loade Inter-fonten ved kørsel.

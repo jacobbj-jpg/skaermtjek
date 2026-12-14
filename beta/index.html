@@ -108,15 +108,33 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .steps li{display:flex;gap:12px;align-items:flex-start}
 .steps li>span{flex:0 0 28px;height:28px;border-radius:14px;background:var(--green);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
 .steps p{margin:3px 0 0;font-size:14.5px;line-height:1.45;color:#1F4D40}
+@media (min-width:900px){
+  .wrap{max-width:1120px;padding:84px 32px 80px;overflow:visible}
+  body{overflow-x:hidden}
+  .nav{top:18px;bottom:auto;left:auto;right:max(24px,calc((100vw - 1120px)/2 + 16px));transform:none;width:auto;height:52px;padding:0 10px;gap:4px;border-radius:26px}
+  .nav a{flex-direction:row;gap:8px;font-size:14px;min-height:40px;padding:0 14px}
+  .row .rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:20px;overflow:visible;padding:0 20px}
+  .row .tile{flex:auto}.row .art{height:auto;aspect-ratio:170/200}
+  .search{max-width:560px}
+  .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  .page-title .hero{height:420px;border-radius:28px;margin:0 20px}
+  .page-title .back{left:36px;top:16px}
+  .page-title .card{max-width:760px;margin:-90px auto 0}
+  .page-title .sec,.page-title .src{max-width:720px;margin-left:auto;margin-right:auto}
+  .page-title .hero img.bigicon{width:180px;height:180px;border-radius:40px}
+  .shots{justify-content:center}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.seo{padding:24px 20px;line-height:1.55;max-width:720px}.seo h1{font-family:'Bricolage Grotesque',sans-serif;font-size:34px;margin:8px 0}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"><p class="loading">Henter udvalg …</p></div>
 <nav class="nav" aria-label="Hovedmenu">
-<a href="#/" data-nav="home"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>Udvalg</a>
-<a href="#/soeg" data-nav="soeg"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a>
-<a href="#/om" data-nav="om"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Om</a>
+<a href="/beta/#/" data-nav="home"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>Udvalg</a>
+<a href="/beta/#/soeg" data-nav="soeg"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a>
+<a href="/beta/#/om" data-nav="om"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Om</a>
 </nav>
 <script src="/beta/app.js" defer></script>
 </body>
