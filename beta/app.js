@@ -88,7 +88,7 @@ function tagline(it) {
 }
 function art(it, extra = '') {
   const [bg, sh] = colors(it);
-  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
+  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' || it.it ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
 const href = it => it.sl ? `/beta/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/beta/#/t/${it.id}`;
@@ -379,12 +379,17 @@ function reasons(it) {
     add(`${it.sm[2]} kræver selv, at man er mindst ${it.sm[0]} år.`, k);
     add('Man kan skrive og dele med folk, man ikke kender.', k);
   }
+  if (/nabolandene/i.test(it.as || '')) {
+    const m = (it.as || '').match(/: (.*?) \(via TMDB\)/), L = { SE:'Sverige', NO:'Norge', FI:'Finland' };
+    const hi = m ? m[1].split(' · ').filter(x => !/^DK /.test(x)).map(x => L[x.slice(0, 2)] + ' ' + x.slice(3)) : [];
+    add(`${/^Ingen dansk/.test(it.as) ? 'Der er ingen dansk mærkning' : 'I Danmark er den tilladt for alle'}, men nabolandene mærker den højere${hi.length ? ' (' + hi.join(', ') + ')' : ''}.`, null);
+  }
   if (/PEGI/i.test(it.as || '')) WHY.forEach(([re, t, k]) => { if (re.test(it.as || '')) add(t, k); });
   (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${clean(it.wg[i])}`, null); });
   return { sm, why };
 }
 const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '')).map(t => { const w = t.split(' ')[0]; return /[A-ZÆØÅ]/.test(w.slice(1)) || norm(it.t).startsWith(norm(w)) ? t : t.replace(/^./, c => c.toLowerCase()); }).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
-const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning');
+const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning').replace(/.*nabolandene.*/i, 'Nabolandenes mærkning');
 function talk(it, age, lim) {
   const { sm, why } = reasons(it), game = it.k === 'spil' || it.k === 'app', small = age <= 5, hasWhy = why.length > 0;
   // Siger kilderne ikke hvorfor, så sig det ærligt.
@@ -417,7 +422,7 @@ const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24
 function titleView(id) {
   const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
   const known = hasAge(), age = getAge(), v = known ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
-  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y].filter(Boolean).join(' · ');
+  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y, it.yt?.kat, it.yt?.sp === 'dansk' ? 'På dansk' : ''].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
@@ -440,7 +445,7 @@ function titleView(id) {
   const simTitle = close.length >= 3 ? `Lignende til ${age} år` : `Andet til ${age} år`;
   const similar = (close.length >= 3 ? close : sortBy(pool.filter(x => x.k === it.k))).slice(0, 10);
   const alike = over ? similar : [];
-  const hero = it.k === 'app' && it.img
+  const hero = (it.k === 'app' || (it.it && !it.hero)) && it.img
     ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
     : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt="" onerror="this.remove()"><div class="shade"></div>`
     : `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>`;
@@ -480,7 +485,7 @@ function titleView(id) {
   ${!over && (e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
   ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
