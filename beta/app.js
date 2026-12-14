@@ -435,6 +435,11 @@ function ibW(it) {
   it.w = w; it.wg = wg;
 }
 const IB_EMNE = { uhygge:'Uhygge', vold:'Vold', sprog:'Sprog', temaer:'Temaer', andet:'Andet' };
+// Serier fra DR: DR's egne beskrivelser af nogle afsnit (officielt), så forældre kan se, hvad et afsnit typisk handler om.
+function afsnitSec(it) {
+  const a = it.af || []; if (!a.length) return '';
+  return `<section class="sec"><h2 class="display">Fra afsnittene</h2><div style="background:var(--green-soft);border-radius:16px;padding:14px 16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>Fra DR</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">Officielt</span></div><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${a.map(x => `<li>${x[0] ? `<b>${esc(x[0])}${x[2] ? ` (afsnit ${esc(String(x[2]))})` : ''}:</b> ` : ''}${esc(x[1])}</li>`).join('')}</ul></div></section>`;
+}
 // Punkter fra handlingen (Wikipedia, ikke officielt) inde i Uhygge- og Vold-kortene, skjult bag et tryk (kan afsløre slutningen).
 const IB_KAT = ['uhygge', 'vold'];
 function ibFor(it, i) {
@@ -561,7 +566,7 @@ function titleView(id) {
   </section>
   ${(e.om || []).length ? `<section class="sec om"><h2 class="display">${OM_ORD[it.k] || 'Om titlen'}</h2>${e.om.map(x => `<p>${esc(clean(x))}</p>`).join('')}${seOgsaa(e).length ? `<p class="seog">Se også: ${seOgsaa(e).map(x => `<a href="${href(x)}">${esc(x.t)}</a> (${esc(maerke(x))})`).join(', ')}</p>` : ''}</section>` : ''}
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser ${it.k === 'spil' ? 'spillet' : 'appen'} ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
-  ${kanalSec(it)}${appSec(it)}
+  ${afsnitSec(it)}${kanalSec(it)}${appSec(it)}
   </div><div class="tside">
   ${(e.opmaerksom || []).length || watch.length || it.ib ? `<section class="sec"><h2 class="display">Værd at vide</h2>
     ${andre.length ? `<div class="stack" style="margin-bottom:10px">${andre.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
