@@ -123,7 +123,7 @@ try {
   await rm('beta/viden', { recursive: true, force: true });
   for (const v of VIDEN) {
     const url = `${SITE}/beta/viden/${v.k}/`, d = `${v.kort}. Med kilder fra Sundhedsstyrelsen, Børns Vilkår, Medierådet og PEGI.`;
-    const head = `<title>${esc(v.t)} – ${esc(v.kort.toLowerCase())} | skærmtjek</title>
+    const head = `<title>${esc(v.t)} – ${esc(v.kort.charAt(0).toLowerCase() + v.kort.slice(1))} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(v.t)} – skærmtjek">
