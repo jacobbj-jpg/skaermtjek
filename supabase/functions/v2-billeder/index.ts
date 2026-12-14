@@ -7,6 +7,8 @@ import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
 const norm = (s: string) => (s || "").replace(/[®™️]/g, "").toLowerCase().replace(/[^a-z0-9æøå]+/g, " ").trim();
+// Steam-udgaver af samme spil ("GTA V Enhanced", "… Definitive Edition") tæller som match.
+const udgave = (s: string) => norm(s).replace(/ (enhanced|legacy|remastered|definitive edition|complete edition|deluxe edition|standard edition|game of the year edition|goty)$/, "");
 
 async function tmdb(path: string, params: Record<string, string> = {}) {
   const u = new URL(`https://api.themoviedb.org/3${path}`);
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
       const names = new Set([g.title_da, ...(g.aliases || [])].map(norm));
       const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(g.title_da)}&cc=DK&l=danish`);
       if (!r.ok) continue;
-      const hit = ((await r.json()).items || []).find((i: any) => names.has(norm(i.name)));
+      const hit = ((await r.json()).items || []).find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
       if (!hit) { n.uden++; continue; }
       await save(g.id, { url: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${hit.id}/header.jpg`, type: "cover", kilde: "Steam" },
         "Steam", `https://store.steampowered.com/app/${hit.id}/`);
