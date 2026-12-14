@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 
 const DATA_URL = 'https://numlafmwxgffshqcjxuc.supabase.co/storage/v1/object/public/site/katalog.json';
 const SITE = 'https://skaermtjek.dk';
-const INDEX = false; // sæt til true, når beta bliver den rigtige side
+const INDEX = true; // /beta er åben for søgemaskiner (facitliste med 0 afvigelser, 14/12-2026)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PLATFORM = { drtv: 'DR TV', netflix: 'Netflix', disney: 'Disney+', viaplay: 'Viaplay', tv2play: 'TV 2 Play', hbomax: 'HBO Max', skyshowtime: 'SkyShowtime', appstore: 'App Store' };
