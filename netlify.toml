@@ -26,10 +26,12 @@
   to = "/beta/index.html"
   status = 200
 
+# Den gamle side er udfaset: gamle vurderings-adresser sendes til den nye app.
 [[redirects]]
   from = "/vurdering/*"
-  to = "/vurdering.html"
-  status = 200
+  to = "/beta/"
+  status = 301
+  force = true
 
 # Forsiden peger på den nye app (PO 14/12-2026). Gamle ukendte adresser sendes også dertil.
 [[redirects]]

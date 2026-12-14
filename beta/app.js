@@ -156,7 +156,7 @@ function home() {
   ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
-  <p class="muted" style="margin:28px 20px 0">Opdateret ${fmtDate(DB.updated)}</p>`;
+  <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/beta/#/om">Om</a> · <a href="/beta/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); home(); });
   bindGodt(home);
 }
@@ -236,7 +236,7 @@ function titleView(id) {
   ${(e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem · ${fmtDate(it.ch)}</p>
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.mail}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
   app.classList.add('page-title');
@@ -270,13 +270,48 @@ function guideView(key) {
   document.title = `${one ? one.t : 'Sæt enheden trygt op'} – skærmtjek`;
   window.scrollTo(0, 0);
 }
+// Hvem står bag (vises i Om og Privatliv). Udfyldes med navn, når PO har bekræftet det.
+const ANSVARLIG = { navn: '', mail: 'kontakt@skaermtjek.dk' };
+const bag = () => `${ANSVARLIG.navn ? esc(ANSVARLIG.navn) + ', ' : ''}<a href="mailto:${ANSVARLIG.mail}">${ANSVARLIG.mail}</a>`;
+const page = (title, body) => { app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">${title}</h1></header><section class="sec prose">${body}</section>`; window.scrollTo(0, 0); };
 function about() {
-  app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Om skærmtjek</h1></header>
-  <section class="sec" style="font-size:15px;line-height:1.6"><p style="margin:0 0 12px">En gratis guide til forældre om film, serier og apps til børn.</p>
-  <p style="margin:0 0 12px"><b>Fakta</b> som alder, beskrivelse og hvor titlen kan ses, hentes automatisk hver måned fra DR, TMDB, JustWatch og App Store.</p>
-  <p style="margin:0 0 12px"><b>Titel, alder og platform</b> rører vi aldrig: de kommer direkte fra kilderne.</p><p style="margin:0 0 12px"><b>Teksterne og vurderingen</b> skrives af AI ud fra kilderne, fx Wikipedia og App Store. Kilderne står under hver titel. Siger kilderne intet om noget, står der "Ikke vurderet".</p>
-  <p style="margin:0 0 12px">Ser du en fejl? Skriv til <a href="mailto:kontakt@skaermtjek.dk">kontakt@skaermtjek.dk</a>.</p></section>
-  <section class="sec muted" style="line-height:1.6">Streamingdata: JustWatch. Film- og seriedata: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. App-data: Apple App Store. Beta-version, opdateret ${fmtDate(DB.updated)}.</section>`;
+  page('Om skærmtjek', `<p>En gratis guide til forældre om film, serier og apps til børn. Ingen konto, ingen reklamer og ingen sporing.</p>
+  <h2>Hvor kommer oplysningerne fra?</h2>
+  <p><b>Fakta</b> som alder, beskrivelse og hvor titlen kan ses, hentes automatisk fra DR, TMDB, JustWatch og App Store. Titel, alder og platform ændrer vi ikke.</p>
+  <p><b>Teksterne og vurderingerne</b> skrives af AI ud fra kilderne. Kilderne står under hver titel. Siger kilderne intet om noget, står der "Ikke vurderet".</p>
+  <h2>Vigtigt at vide</h2>
+  <p>Vurderingerne er vejledende og kan indeholde fejl. De er ikke en officiel aldersmærkning. Den officielle mærkning fra DR, Medierådet for Børn og Unge eller App Store står ved hver titel. Du kender selv dit barn bedst.</p>
+  <h2>Kontakt</h2>
+  <p>Ser du en fejl, eller har du spørgsmål? Skriv til ${bag()}.</p>
+  <p><a href="/beta/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/beta/#/tilgaengelighed">Tilgængelighed</a></p>
+  <h2>Rettigheder og kilder</h2>
+  <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
+}
+function privacy() {
+  page('Privatliv og cookies', `<p><b>Kort fortalt:</b> skærmtjek bruger ingen cookies, ingen sporing og ingen konti. Vi indsamler ikke oplysninger om dig.</p>
+  <h2>Hvem er ansvarlig?</h2>
+  <p>skaermtjek.dk drives af ${bag()}.</p>
+  <h2>Hvad gemmes på din enhed?</h2>
+  <p>Dine valg gemmes kun i browseren på din egen enhed (localStorage), så siden kan huske dem næste gang. De sendes ikke til os og kan ikke ses af andre:</p>
+  <ul><li>Barnets alder (fx 3 år)</li><li>Jeres streamingtjenester</li><li>Filtrene "Kun gratis" og "Apps uden køb"</li></ul>
+  <p>Siden gemmer også en kopi af sig selv i browseren, så den virker hurtigt og uden net. Det er ikke cookies, og det kræver ikke samtykke, fordi det kun bruges til at levere den tjeneste, du selv beder om. Du kan slette det hele ved at rydde browserdata for skaermtjek.dk.</p>
+  <h2>Hvem ser, at du besøger siden?</h2>
+  <p>Når du åbner siden, sender din browser din IP-adresse til de servere, der leverer indholdet. Det sker ved alle hjemmesider. Vi bruger ikke oplysningerne til noget:</p>
+  <ul><li><b>Netlify</b> leverer selve siden (hosting). Netlify gemmer tekniske logfiler i kort tid af hensyn til drift og sikkerhed.</li><li><b>Supabase</b> leverer kataloget med titler.</li><li><b>DR</b> og <b>Apple</b> leverer billeder og app-ikoner direkte fra deres egne servere.</li></ul>
+  <p>Netlify og Supabase behandler data på vores vegne. Data kan blive behandlet i USA, under EU's standardkontraktbestemmelser og EU-US Data Privacy Framework. Skrifttyperne ligger på vores egen server, så der sendes intet til Google.</p>
+  <h2>Links til andre sider</h2>
+  <p>Når du klikker videre til fx DR TV, App Store eller Netflix, gælder deres egne regler for privatliv og cookies.</p>
+  <h2>Dine rettigheder</h2>
+  <p>Du har ret til at spørge, om vi har oplysninger om dig, og få dem rettet eller slettet. Du kan klage til <a href="https://www.datatilsynet.dk/" target="_blank" rel="noopener">Datatilsynet</a>. Skriv til ${bag()}, hvis du har spørgsmål.</p>
+  <p class="muted">Senest opdateret 14. december 2026.</p>`);
+  document.title = 'Privatliv og cookies – skærmtjek';
+}
+function a11y() {
+  page('Tilgængelighed', `<p>Vi vil gerne have, at alle kan bruge skærmtjek. Siden er lavet med tydelig kontrast, kan bruges med tastatur og skærmlæser, og tekst kan forstørres.</p>
+  <p>Vi tester løbende med automatiske værktøjer ud fra WCAG 2.1 niveau AA. Billeder fra DR og App Store har ikke altid en beskrivende tekst, og nogle udenlandske titler har kun engelske oplysninger.</p>
+  <p>Oplever du problemer med at bruge siden, så skriv til ${bag()}.</p>
+  <p class="muted">Senest opdateret 14. december 2026.</p>`);
+  document.title = 'Tilgængelighed – skærmtjek';
 }
 function route() {
   app.classList.remove('page-title'); document.title = 'skærmtjek';
@@ -285,8 +320,8 @@ function route() {
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
-  const cur = a === 'soeg' ? 'soeg' : a === 'om' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'guide') guideView(b); else home();
+  const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else home();
 }
 fetch(DATA_URL).then(r => r.json()).then(d => { DB = d; route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
