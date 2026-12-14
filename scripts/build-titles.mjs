@@ -57,7 +57,7 @@ try {
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
   }
   // Delbare lister: /beta/liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
-  const ROWS = { se: 'Film og serier', apps: 'Apps', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang: apps', nyt: 'Nyt' };
+  const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang: apps', nyt: 'Nyt' };
   await rm('beta/liste', { recursive: true, force: true });
   for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 12; a++) {
     const t = `${name} til ${a}-årige`, d = `${name}, der passer til ${a} år, med officielle aldersmærkninger og kilder.`;

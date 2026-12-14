@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v14: + yt (YouTube-kanaler: lavet til børn, x af 25 seneste, abonnenter, handle, seneste videotitler).
 // v13: + sm (sociale medier: tjenestens egen mindstealder efter vilkår, link, navn).
 // v12: pop for apps = antal bedømmelser i App Store (userRatingCount).
 // v11: + pop (antal stemmer på TMDB) til sorteringen "Mest kendte".
@@ -57,6 +58,8 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='koeb_i_appen' and f.source='App Store-side' limit 1) as koeb,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='dr_aktuel' limit 1) as aktuel,
         (select jsonb_build_array(f.value->'vilkaar_alder', f.source_url, f.value->>'tjeneste') from v2.facts f where f.title_id=t.id and f.field='socialt_medie' limit 1) as sm,
+        (select jsonb_build_object('b', f.value->'lavet_til_boern', 'sb', f.value->>'seneste_lavet_til_boern', 'ab', f.value->'abonnenter', 'h', f.value->>'handle', 'rek', f.value->'reklame_i_seneste',
+           'sen', (select jsonb_agg(x->>'titel') from (select jsonb_array_elements(f.value->'seneste') x limit 5) q)) from v2.facts f where f.title_id=t.id and f.field='youtube_kanal' limit 1) as yt,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
@@ -115,6 +118,7 @@ Deno.serve(async () => {
         ak: Array.isArray(r.aktuel) && r.aktuel.length ? r.aktuel.map((a: any) => ({ l: a.liste, u: a.univers, b: a.badge || undefined })) : undefined,
         // v13: sociale medier: tjenestens egen mindstealder (vilkår), link og navn.
         sm: Array.isArray(r.sm) && r.sm[0] != null ? [Number(r.sm[0]), r.sm[1], r.sm[2]] : undefined,
+        yt: r.yt || undefined,
         al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
       };
     });

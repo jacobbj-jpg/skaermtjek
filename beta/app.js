@@ -4,13 +4,13 @@ const app = document.getElementById('app');
 let DB = null;
 
 const PALETTE = [['#8FC1E3','#3F7FB8'],['#F4B6C2','#D6698F'],['#F6C552','#E08A2E'],['#B9D59A','#6E9E4A'],['#B7A6E0','#7A62C4'],['#F7A48C','#E0503A'],['#A8D8D2','#3E8E8A'],['#F3D3A6','#C98A3B']];
-const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store', sfanytime:'SF Anytime · leje/køb', blockbuster:'Blockbuster · leje/køb', rakuten:'Rakuten TV · leje/køb', googleplay:'Google Play', playstation:'PlayStation', xbox:'Xbox', nintendo:'Nintendo Switch', pc:'PC' };
+const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store', sfanytime:'SF Anytime · leje/køb', blockbuster:'Blockbuster · leje/køb', rakuten:'Rakuten TV · leje/køb', googleplay:'Google Play', youtube:'YouTube', playstation:'PlayStation', xbox:'Xbox', nintendo:'Nintendo Switch', pc:'PC' };
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
 const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen' };
 const LEVEL = ['Intet','Lidt','Tydeligt'];
-const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
+const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'kanaler', name:'YouTube-kanaler', kinds:['kanal'], color:'#D93025', icon:'▶', note:'Kun kanaler, som YouTube selv mærker som lavet til børn. Søg for at se andre kanaler.' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -61,6 +61,9 @@ function verdict(it, age) {
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (it.a < minU(it) && age < minU(it)) return { t:'Mest til større børn', sub:`Fra DR ${it.u}, der er lavet til ${minU(it)}–12 år`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
+  // YouTube-kanaler: YouTubes eget mærke "lavet til børn" og YouTubes 13-årsgrænse for alt andet.
+  if (it.k === 'kanal' && it.a >= 13 && age < 13) return { t:'Vent til 13 år', sub:'Ikke lavet til børn ifølge YouTube · YouTube kræver selv 13 år', bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
+  if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`Se sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : { t:'Lavet til børn', sub:`Mærket som lavet til børn af YouTube${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   if (it.sm && it.sm[0] > age && it.sm[0] > (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
@@ -133,11 +136,11 @@ const savePref = (k, v) => { if (SHARED) return; try { localStorage.setItem(k, J
 let CUR_ALL = [];
 let MINE = pref('tjenester', []), GRATIS = pref('gratis', false), UKOEB = pref('udenkoeb', false);
 const isSee = it => it.k === 'film' || it.k === 'serie';
-const isFree = it => isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
+const isFree = it => it.k === 'kanal' ? true : isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
 // Apps og spil påvirkes ikke af "jeres tjenester"; de hentes i App Store.
 const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.includes(p.p));
 // Uden køb i appen: kun apps, som App Store siger ikke har køb i appen. Film og serier påvirkes ikke.
-const noBuy = it => isSee(it) || it.kb === false;
+const noBuy = it => isSee(it) || it.k === 'kanal' || it.kb === false;
 const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)));
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
 // Sortering. Standard er "Mest kendte": hvor mange der kender titlen ifølge kilderne (stemmer på TMDB, DR's liste over populære serier).
@@ -229,14 +232,14 @@ const JUL = /(^|[^a-zæøå])jul(?!i)/i;
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
 const THEMES = {
   jul: { name: 'Jul på skærmen', badge: ['#C8423A', '#fff', '❄'], on: isJulNu,
-    all: age => DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
+    all: age => DB.items.filter(it => it.k !== 'kanal' && (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: apps til ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: 'Lavet til alderen ifølge App Store. Apps uden køb står først.',
     all: age => DB.items.filter(it => it.k === 'app' && it.mr && fits(it, age)).sort((a,b) => (a.kb === false ? 0 : 1) - (b.kb === false ? 0 : 1) || score(b, age) - score(a, age)) },
   nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
     all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
-      return DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
+      return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
 };
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
@@ -244,8 +247,8 @@ const shelf = (key, title, badge, items, note = '') => `<section class="row"><di
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
 function shelfOrder(age) {
-  return age <= 5 ? ['jul', 'start', 'se', 'aktuelt', 'apps', 'guide', 'spil', 'nyt']
-                  : ['jul', 'aktuelt', 'se', 'spil', 'apps', 'start', 'nyt', 'guide'];
+  return age <= 5 ? ['jul', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'guide', 'spil', 'nyt']
+                  : ['jul', 'aktuelt', 'se', 'kanaler', 'spil', 'apps', 'start', 'nyt', 'guide'];
 }
 function home() {
   const age = getAge(), first = !hasAge();
@@ -257,7 +260,7 @@ function home() {
     if (k === 'jul') items.forEach(x => used.add(x.id));
     if (items.length >= 4) html[k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, T.note);
   }
-  for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items); }
+  for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
@@ -281,7 +284,7 @@ function listView(key) {
   const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
   const k = T ? key : r.key;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
-  ${T && T.note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${T.note}</p>` : ''}
+  ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${(T || r).note}</p>` : ''}
   ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
   app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${k}/${age}/${shareQs()}` });
@@ -342,6 +345,8 @@ const SRC = {
   ghost: ['Snapchat Hjælp: Spøgelsestilstand', 'https://help.snapchat.com/hc/en-us/articles/7012322854932-How-do-I-turn-on-Ghost-Mode'],
   tiktok: ['TikTok: Vilkår', 'https://support.tiktok.com/legal/terms-of-service-eea'],
   insta: ['Instagram: Vilkår', 'https://help.instagram.com/termsofuse'],
+  yt: ['YouTube: Vilkår', 'https://www.youtube.com/t/terms'],
+  ytmfk: ['YouTube Hjælp: Indhold lavet til børn', 'https://support.google.com/youtube/answer/9528076'],
 };
 // Børnevenlige forklaringer af PEGI's indholdsmærker (genfortalt fra PEGI).
 const WHY = [
@@ -365,6 +370,10 @@ function reasons(it) {
     add('Man kan skrive og dele billeder med folk, man ikke kender.', SOME[sm]);
     if (sm === 'snapchat') add('Venner kan se på kortet (Snap Map), hvor man er, hvis man deler sin placering.', 'ghost');
   }
+  if (it.k === 'kanal' && it.a >= 13) {
+    add('YouTube kræver selv, at man er mindst 13 år for at have sin egen konto.', 'yt');
+    add('YouTube siger, at kanalen ikke er lavet til børn. Så kan der være kommentarer, og reklamerne kan være rettet mod den, der ser.', 'ytmfk');
+  }
   if (!sm && it.sm) {
     const k = 'sm_' + it.id; SRC[k] = [`${it.sm[2]}: Vilkår`, it.sm[1]];
     add(`${it.sm[2]} kræver selv, at man er mindst ${it.sm[0]} år.`, k);
@@ -374,13 +383,13 @@ function reasons(it) {
   (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${clean(it.wg[i])}`, null); });
   return { sm, why };
 }
-const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '').replace(/^./, c => c.toLowerCase())).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
+const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '')).map(t => { const w = t.split(' ')[0]; return /[A-ZÆØÅ]/.test(w.slice(1)) || norm(it.t).startsWith(norm(w)) ? t : t.replace(/^./, c => c.toLowerCase()); }).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
 const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning');
 function talk(it, age, lim) {
   const { sm, why } = reasons(it), game = it.k === 'spil' || it.k === 'app', small = age <= 5, hasWhy = why.length > 0;
   // Siger kilderne ikke hvorfor, så sig det ærligt.
   if (!why.length) why.push([`${labelSrc(it)} har mærket den ${lim}+, men oplyser ikke hvorfor.`, null]);
-  const say = [`Sig fx: "${it.k === 'film' || it.k === 'serie' ? 'Den' : 'Det'} er lavet til større børn. ${it.k === 'film' || it.k === 'serie' ? 'Vi ser den' : 'Du kan prøve det'}, når du er ${lim}."`, null];
+  const say = [`Sig fx: "${it.k === 'film' || it.k === 'serie' || it.k === 'kanal' ? 'Den' : 'Det'} er lavet til større børn. ${it.k === 'film' || it.k === 'serie' || it.k === 'kanal' ? 'Vi ser den' : 'Du kan prøve det'}, når du er ${lim}."`, null];
   // Medierådets råd ("Børn gamer") gælder spil og apps. For film og serier holder vi os til mærkningen.
   const ideas = game ? [
     ...(small ? [say] : []),
@@ -390,6 +399,7 @@ function talk(it, age, lim) {
     ...(age >= 6 ? [['Tal med de andre forældre i klassen om, hvad I gør.', 'mr']] : []),
   ] : [say, ...(hasWhy ? [['Forklar kort, hvad der står herover, med jeres egne ord.', null]] : [])];
   const deals = [[`Vi kigger på det igen, når du er ${lim} år.`, sm ? SOME[sm] : /PEGI/i.test(it.as || '') ? 'pegi' : null]];
+  if (it.k === 'kanal') { deals[0][1] = 'yt'; deals.push(['Indtil da finder vi videoer til børn i YouTube Kids eller på en børneprofil.', 'ytmfk']); }
   if (sm === 'snapchat') deals.push(['Når du får Snapchat, slår vi deling af placering fra (spøgelsestilstand).', 'ghost']);
   const ref = k => k ? ` <a class="srcref" href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0].split(':')[0])}</a>` : '';
   const keys = [...new Set([...why, ...ideas, ...deals].map(x => x[1]).filter(Boolean))];
@@ -407,7 +417,7 @@ const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24
 function titleView(id) {
   const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
   const known = hasAge(), age = getAge(), v = known ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
-  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
+  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
@@ -416,6 +426,7 @@ function titleView(id) {
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
+  if (it.yt) { if (it.yt.ab) facts.push(`${Number(it.yt.ab).toLocaleString('da-DK')} abonnenter`); if (it.yt.sb) facts.push(`Lavet til børn: ${it.yt.sb} seneste videoer`); if (it.yt.rek) facts.push(`#reklame i ${it.yt.rek} af de seneste videoer`); }
   if (it.kb != null) facts.push(it.kb ? 'Har køb i appen' : 'Ingen køb i appen');
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
@@ -493,7 +504,7 @@ const GUIDES = [
   { k:'disney', t:'Disney+: junior-tilstand', kort:'En profil med kun børnevenligt indhold', ikon:'D', kilde:'Disney+ Hjælp', url:'https://help.disneyplus.com/da/article/disneyplus-kids-profiles',
     trin:['Åbn Disney+ i mobilappen eller en browser, og gå til din profil.', 'Åbn redigering af profiler, og vælg barnets profil. Den primære profil kan ikke bruges.', 'Slå junior-tilstand til under forældrekontrol, og tryk på Færdig.'] },
 ];
-const guidesFor = it => [...(it.k === 'app' || it.k === 'spil' ? ['ipad', 'koeb'] : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/youtube/i.test(it.t) ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
+const guidesFor = it => [...(it.k === 'app' || it.k === 'spil' ? ['ipad', 'koeb'] : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
 const guideCard = g => `<a class="gcard" href="/beta/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
 function guideView(key) {
   const one = GUIDES.find(g => g.k === key);
