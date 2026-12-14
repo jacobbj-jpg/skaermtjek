@@ -5,6 +5,7 @@
 // ?dry=1 viser kun antal. ?max=N begrænser hvor mange nye titler en kørsel opretter (standard 60).
 // ?dansk=1 henter danske børne- og familiefilm og -serier (dansk originalsprog). De har få stemmer på TMDB og ligger tit
 // kun til leje/køb, så her er der ingen stemmegrænse, og leje/køb tæller med. Film: familie/animation film; serier: børn, eller familie uden underholdningsprogrammer (se dkSerieOk).
+// ?ids=movie:123,tv:456 tilføjer bestemte TMDB-titler (fx danske klassikere, hvor navnesøgningen ikke rammer). Leje/køb tæller med.
 // ?musthave=1 søger de film/serier fra v2.daekningsliste, der mangler, og tager dem med, også hvis de kun kan lejes/købes.
 import postgres from "npm:postgres@3.4.5";
 
@@ -77,13 +78,14 @@ function ratings(type: string, d: any) {
   return out;
 }
 
+let whySkip = "";
 async function addTitle(sql: any, type: string, id: number, rent = false) {
           const d = await tmdb(`/${type}/${id}`, { language: "da-DK", append_to_response: `watch/providers,alternative_titles,translations,${type === "movie" ? "release_dates" : "content_ratings"}` });
           const rt = ratings(type, d);
-          if (d.adult || TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")) return "skip";
+          if (d.adult || TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")) { whySkip = "alder"; return "skip"; }
           const dk = d["watch/providers"]?.results?.DK || {};
           const codes = [...new Set([...(dk.flatrate || []), ...(dk.free || []), ...(dk.ads || []), ...(rent ? [...(dk.rent || []), ...(dk.buy || [])] : [])].map((p: any) => PROVIDERS[p.provider_name]).filter(Boolean))];
-          if (!codes.length && !(rent && (dk.rent || dk.buy))) return "skip";
+          if (!codes.length && !(rent && (dk.rent || dk.buy))) { whySkip = "ingen dansk tjeneste"; return "skip"; }
           const kind = type === "tv" ? "serie" : "film";
           // Uden dansk titel og ikke i latinske bogstaver (fx koreansk): brug den engelske titel.
           const en = (d.translations?.translations || []).find((t: any) => t.iso_639_1 === "en")?.data;
@@ -93,7 +95,7 @@ async function addTitle(sql: any, type: string, id: number, rent = false) {
           // Samme titel findes allerede (fx fra DR) uden TMDB-kobling: lad tmdb-enrich koble den i stedet for at lave en dublet.
           const dup = await sql`select t.id from v2.titles t left join v2.title_aliases a on a.title_id=t.id
             where t.kind=${kind} and (lower(t.title_da) in (lower(${name}), lower(${orig || name})) or lower(a.alias) in (lower(${name}), lower(${orig || name}))) limit 1`;
-          if (dup.length) return "skip";
+          if (dup.length) { whySkip = "findes under samme navn"; return "skip"; }
           const src = `https://www.themoviedb.org/${type}/${d.id}`;
           const desc = (d.overview || "").trim() || null;
           await sql.begin(async (tx: any) => {
@@ -128,6 +130,19 @@ Deno.serve(async (req) => {
       const out: any = { providers: prov, film: [], serie: [] };
       for (const x of (q.get("dansk") === "1" ? danishQueries(prov) : queries(prov))) { const r = await tmdb(`/discover/${x.type}`, x.p); out[x.type === "movie" ? "film" : "serie"].push(r.total_results); }
       return Response.json(out);
+    }
+    if (q.get("ids")) {
+      const added: string[] = [], skipped: string[] = [];
+      for (const x of q.get("ids")!.split(",")) {
+        const [type, id] = x.trim().split(":");
+        if (!["movie", "tv"].includes(type) || !+id) continue;
+        const known = await sql`select 1 from v2.titles where tmdb_type=${type} and tmdb_id=${+id}`;
+        if (known.length) { skipped.push(`${x} (findes)`); continue; }
+        const r = await addTitle(sql, type, +id, true);
+        if (r === "ok") added.push(x); else skipped.push(`${x} (${whySkip})`);
+      }
+      await sql`update v2.sync_runs set job='tmdb-ids', finished_at=now(), status='ok', items_seen=${added.length + skipped.length}, new_items=${added.length}, message=${`Tilføjet: ${added.join(", ") || "ingen"}; sprunget over: ${skipped.join(", ") || "ingen"}`} where id=${run.id}`;
+      return Response.json({ added, skipped });
     }
     if (q.get("musthave") === "1") {
       // Must-have-listen: kendte titler, der mangler. Her tæller også leje/køb (fx Apple TV, Prime Video-butik), da de er vigtige at kunne slå op.
