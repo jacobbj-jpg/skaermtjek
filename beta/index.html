@@ -88,6 +88,22 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .agebar b{position:absolute;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--ink);border:3px solid #fff;transform:translateX(-50%)}
 .src{font-size:12px;color:var(--muted);line-height:1.6}
 .src a{color:var(--muted)}
+.tempo{display:flex;align-items:center;gap:12px}
+.tempo .lbl{font-size:13px;font-weight:600;min-width:54px}
+.tempo .seg{flex:1;display:flex;gap:4px}
+.tempo .seg i{flex:1;height:8px;border-radius:4px;background:#ECE6DA}
+.tempo .seg i.on1{background:#7FB8A4}.tempo .seg i.on2{background:#E3A21A}.tempo .seg i.on3{background:var(--coral)}
+.tempo b{font-size:13px;min-width:56px;text-align:right}
+.sit{display:flex;flex-wrap:wrap;gap:8px}
+.sit>span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:#EEE9F8;color:#4B3A8C}
+.others{display:flex;gap:12px;align-items:stretch}
+.score{flex:0 0 auto;padding:14px 16px;border-radius:18px;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;text-decoration:none}
+.score strong{font-family:'Bricolage Grotesque',sans-serif;font-size:30px;line-height:1}
+.score small{font-size:11px;color:#C9D1CC;margin-top:4px}
+.prizes{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.prizes span{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:600;padding:10px 12px;border-radius:14px;background:var(--sun-soft);color:#5C3A00}
+.shots{display:flex;gap:10px;overflow-x:auto;padding:0 20px;scrollbar-width:none}
+.shots img{height:300px;border-radius:18px;flex:0 0 auto;box-shadow:0 4px 14px rgba(30,42,36,.12)}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
 </head>
