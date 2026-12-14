@@ -4,7 +4,7 @@ const app = document.getElementById('app');
 let DB = null;
 
 const PALETTE = [['#8FC1E3','#3F7FB8'],['#F4B6C2','#D6698F'],['#F6C552','#E08A2E'],['#B9D59A','#6E9E4A'],['#B7A6E0','#7A62C4'],['#F7A48C','#E0503A'],['#A8D8D2','#3E8E8A'],['#F3D3A6','#C98A3B']];
-const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', appstore:'App Store' };
+const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store' };
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
