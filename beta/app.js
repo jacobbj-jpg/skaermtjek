@@ -22,6 +22,7 @@ const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 const MIN_AGE = 2;
 const getAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
 const hasAge = () => { try { return !!localStorage.getItem('alder'); } catch { return false; } };
+const clearAge = () => { try { localStorage.removeItem('alder'); } catch {} };
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
@@ -39,6 +40,12 @@ const voksen = it => it.a != null && it.a >= 15;
 const maerke = it => /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : `${it.a}+`;
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
+// Uden valgt alder: vis kun den officielle mærkning, uden at sammenligne med et barn.
+function neutral(it) {
+  if (voksen(it)) return verdict(it, MIN_AGE);
+  const r = range(it), t = r ? `Lavet til ${r[0]}–${r[1]} år` : it.a == null ? 'Ingen aldersmærkning' : `Fra ${Math.max(MIN_AGE, eff(it))} år`;
+  return { t, sub: (it.as || '') + ' · vælg barnets alder for et konkret svar', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'i' };
+}
 function verdict(it, age) {
   if (voksen(it)) return { t:`Ikke til børn – ${maerke(it)}`, sub:`Officiel mærkning: ${it.as || it.a + '+'}`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   const r = range(it), made = r ? `Lavet til ${r[0]}–${r[1]} år` : '';
@@ -86,10 +93,11 @@ const ageGrid = (age, sel) => `<div class="agegrid" role="group" aria-label="Bar
 function openAge(rerender) {
   document.getElementById('agesheet')?.remove();
   const d = document.createElement('dialog'); d.id = 'agesheet'; d.className = 'sheet';
-  d.innerHTML = `<h2 class="display" style="margin:0 0 6px;font-size:24px">Hvor gammelt er barnet?</h2><p class="muted" style="margin:0 0 14px;font-size:14px">Gemmes kun på denne enhed.</p>${ageGrid(getAge(), true)}`;
+  d.innerHTML = `<h2 class="display" style="margin:0 0 6px;font-size:24px">Hvor gammelt er barnet?</h2><p class="muted" style="margin:0 0 14px;font-size:14px">Gemmes kun på denne enhed.</p>${ageGrid(getAge(), true)}<button type="button" class="chip" data-noage style="width:100%;margin-top:10px">Ryd alder – vis alle aldre</button>`;
   document.body.append(d); d.showModal();
   d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
   d.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); d.close(); rerender(); });
+  d.querySelector('[data-noage]').onclick = () => { clearAge(); d.close(); location.hash = '#/'; rerender(); };
   d.addEventListener('close', () => d.remove());
 }
 function bindAge(rerender) {
@@ -287,7 +295,7 @@ const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function titleView(id) {
   const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
-  const age = getAge(), v = verdict(it, age), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
+  const known = hasAge(), age = getAge(), v = known ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
@@ -302,7 +310,7 @@ function titleView(id) {
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
-  const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it)), over = v.icon === '✋';
+  const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it)), over = known && v.icon === '✋';
   const alike = over ? sortBy(picks(it.k === 'spil' ? ['spil', 'app'] : kinds, age).filter(x => x.id !== it.id && (!(it.g || []).length || (x.g || []).some(g => it.g.includes(g)) || x.k === it.k))).slice(0, 10) : [];
   const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
   const hero = it.k === 'app' && it.img
@@ -316,7 +324,7 @@ function titleView(id) {
   <div class="tgrid"><div class="tmain">
   <section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
   <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div></div></div>
-  ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 2) / 10 * 100}%;right:${100 - (r[1] - 2) / 10 * 100}%"></i><b style="left:${(Math.min(age, 12) - 2) / 10 * 100}%"></b></div><div style="display:flex;justify-content:space-between" class="muted"><span>2 år</span><span>12 år</span></div></div>` : ''}
+  ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 2) / 10 * 100}%;right:${100 - (r[1] - 2) / 10 * 100}%"></i>${known ? `<b style="left:${(Math.min(age, 12) - 2) / 10 * 100}%"></b>` : ''}</div><div style="display:flex;justify-content:space-between" class="muted"><span>2 år</span><span>12 år</span></div></div>` : ''}
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
@@ -346,7 +354,7 @@ function titleView(id) {
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.navn)}</a>` : esc(s.navn)).join(' · ')}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Lignende til ${age} år</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
-  ${!over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
+  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Også godt til ${age} år</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
   app.classList.add('page-title');
   window.scrollTo(0, 0);
