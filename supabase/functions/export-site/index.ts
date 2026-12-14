@@ -1,0 +1,105 @@
+// export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v6: kun QA-godkendte titler; + varighed, produktionsland, originalsprog, forsvinder (facts fra v2-felter).
+// v5: + slug (sl) til faste titel-adresser; DR-pladsholderbilleder fjernes automatisk
+//     (billeder, hvis indhold går igen hos mange titler, er DR's standardbillede).
+import postgres from "npm:postgres@3.4.5";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const size = (u: string | null | undefined, w: number, h: number) => u ? u.replace(/Width=\d+/, `Width=${w}`).replace(/Height=\d+/, `Height=${h}`) : undefined;
+const slugify = (s: string) => (s || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa")
+  .normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "titel";
+
+async function hashOf(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(size(url, 32, 32)!);
+    if (!r.ok) return null;
+    const b = new Uint8Array(await crypto.subtle.digest("SHA-1", await r.arrayBuffer()));
+    return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
+  } catch { return null; }
+}
+
+Deno.serve(async () => {
+  const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
+  const [run] = await sql`insert into v2.sync_runs(job) values ('export-site') returning id`;
+  try {
+    const rows = await sql`
+      select t.id, t.kind, t.title_da, t.original_title, t.min_age, t.age_source, t.description, t.description_source, t.created_at,
+        r.summary, r.watch, r.positives, r.sources,
+        e.content as enr, e.sources as enr_src, e.made_by as enr_by,
+        (select json_agg(json_build_object('p', p.platform, 'url', p.url) order by (p.platform <> 'drtv'), p.platform) from v2.platform_items p where p.title_id=t.id and p.active) as platforms,
+        (select p.raw->'images' from v2.platform_items p where p.title_id=t.id and p.platform='drtv' and p.raw->'images' is not null limit 1) as dr_images,
+        (select p.raw->>'icon' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as icon,
+        (select p.raw->'screenshots' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as shots,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='app_fakta' limit 1) as app,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb,
+        (select f.source_url from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb_url,
+        (select string_agg(distinct p.category, ', ') from v2.platform_items p where p.title_id=t.id and p.category is not null) as category,
+        (select p.raw->'customFields'->>'ExtraDetails' from v2.platform_items p where p.title_id=t.id and p.platform='drtv' limit 1) as dr_extra,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='varighed' order by (f.source <> 'DR') limit 1) as varighed,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='produktionsland' limit 1) as land,
+        (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='originalsprog' limit 1) as osprog,
+        (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='forsvinder' limit 1) as forsvinder,
+        (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
+        greatest(t.updated_at, r.created_at, e.created_at) as checked
+      from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
+      where t.status = 'godkendt' order by t.created_at, t.id`;
+    const live = rows.filter((r: any) => (r.platforms || []).length);
+
+    // DR-billeder: find pladsholdere (samme indhold hos mange titler) og spring dem over.
+    const urls: string[] = [];
+    for (const r of live) for (const k of ["poster", "square", "tile", "wallpaper"]) if (r.dr_images?.[k]) urls.push(r.dr_images[k]);
+    const h = new Map<string, string | null>();
+    for (let i = 0; i < urls.length; i += 30) {
+      const part = urls.slice(i, i + 30);
+      const res = await Promise.all(part.map(hashOf));
+      part.forEach((u, j) => h.set(u, res[j]));
+    }
+    const count = new Map<string, number>();
+    for (const v of h.values()) if (v) count.set(v, (count.get(v) || 0) + 1);
+    const good = (u?: string) => !!u && !!h.get(u) && (count.get(h.get(u)!) || 0) < 5;
+    const pick = (im: any, order: string[]) => order.map((k) => im?.[k]).find(good);
+    const placeholders = [...count.values()].filter((c) => c >= 5).reduce((a, b) => a + b, 0);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const used = new Set<string>();
+    const lv = (w: any, k: string) => (w?.[k]?.level ?? null);
+    const why = (w: any, k: string) => { const g = w?.[k]?.grund; return g && !/^Mærket til alle/.test(g) ? g : null; };
+    const K = ["uhygge", "vold", "sprog", "koeb_reklamer", "kontakt_fremmede"];
+    const items = live.map((r: any) => {
+      let sl = slugify(r.title_da); if (used.has(sl)) sl = `${sl}-${r.id.slice(0, 4)}`; used.add(sl);
+      const card = pick(r.dr_images, ["poster", "square", "tile", "wallpaper"]);
+      const hero = pick(r.dr_images, ["tile", "wallpaper", "square", "poster"]);
+      return {
+        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: r.min_age, as: r.age_source,
+        d: (r.description || "").slice(0, 400), ds: r.description_source, s: r.summary || undefined,
+        w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
+        wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
+        p: r.positives ? ["laererigt", "roligt_tempo", "faelles"].filter((k) => r.positives[k]?.ja === true) : [],
+        src: r.sources || [], pl: r.platforms, y: r.tmdb?.year || undefined, g: r.tmdb?.genres || undefined, c: r.category || undefined,
+        vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
+        x: r.dr_extra || undefined,
+        img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : undefined),
+        hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : undefined),
+        ss: r.enr && Array.isArray(r.shots) && r.shots.length ? r.shots.slice(0, 3) : undefined,
+        da: r.app ? r.app.sprog_dansk : undefined, pr: r.app ? r.app.pris_tekst : undefined,
+        e: r.enr || undefined, es: r.enr ? r.enr_src : undefined,
+        vm: r.varighed?.min || undefined, va: r.varighed?.afsnit || undefined,
+        ld: Array.isArray(r.land) && r.land.length ? r.land : undefined, ol: r.osprog || undefined,
+        fv: r.forsvinder && r.forsvinder >= today ? r.forsvinder : undefined,
+        al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
+      };
+    });
+    if (items.length < 200) throw new Error(`Kun ${items.length} titler - eksport stoppet`);
+    const body = JSON.stringify({ updated: new Date().toISOString(), items });
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { error } = await sb.storage.from("site").upload("katalog.json", new Blob([body], { type: "application/json" }), { upsert: true, cacheControl: "600", contentType: "application/json" });
+    if (error) throw error;
+    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB, ${placeholders} pladsholderbilleder fravalgt`;
+    await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${items.length}, message=${msg} where id=${run.id}`;
+    return Response.json({ ok: true, titler: items.length, kb: Math.round(body.length / 1024), pladsholdere: placeholders });
+  } catch (e) {
+    await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e?.message || e)} where id=${run.id}`;
+    return Response.json({ error: String(e?.message || e) }, { status: 500 });
+  } finally { await sql.end(); }
+});

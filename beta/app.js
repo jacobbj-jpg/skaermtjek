@@ -139,7 +139,11 @@ function titleView(id) {
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
-  const facts = e.praktisk || [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk' : null, it.pr].filter(Boolean);
+  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk' : null, it.pr].filter(Boolean);
+  // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
+  if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
+  if (it.ld) facts.push(it.ld.join(', '));
+  const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
@@ -156,7 +160,7 @@ function titleView(id) {
   ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(r[0] - 1) / 11 * 100}%;right:${100 - (r[1] - 1) / 11 * 100}%"></i><b style="left:${Math.min(age - 1, 11) / 11 * 100}%"></b></div><div style="display:flex;justify-content:space-between" class="muted"><span>1 år</span><span>12 år</span></div></div>` : ''}
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-  ${facts.length ? `<div class="facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
+  ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div>${e.tempo.grund ? `<span class="muted" style="margin-top:-8px">${esc(e.tempo.grund)}</span>` : ''}` : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
