@@ -101,7 +101,7 @@ try {
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
   }
   // Delbare lister: /beta/liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
-  const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang: apps', nyt: 'Nyt' };
+  const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang', naeste: 'Klar til næste alder', nyt: 'Nyt' };
   await rm('beta/liste', { recursive: true, force: true });
   for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 12; a++) {
     const t = `${name} til ${a}-årige`, d = `${name}, der passer til ${a} år, med officielle aldersmærkninger og kilder.`;
@@ -116,8 +116,28 @@ try {
     await mkdir(`beta/liste/${k}/${a}`, { recursive: true });
     await writeFile(`beta/liste/${k}/${a}/index.html`, html);
   }
+  // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
+  const appSrc = await readFile('beta/app.js', 'utf8');
+  const blk = appSrc.slice(appSrc.indexOf('const SST ='), appSrc.indexOf('const TJEKKET'));
+  const VIDEN = new Function(`${blk}; return VIDEN;`)();
+  await rm('beta/viden', { recursive: true, force: true });
+  for (const v of VIDEN) {
+    const url = `${SITE}/beta/viden/${v.k}/`, d = `${v.kort}. Med kilder fra Sundhedsstyrelsen, Børns Vilkår, Medierådet og PEGI.`;
+    const head = `<title>${esc(v.t)} – ${esc(v.kort.toLowerCase())} | skærmtjek</title>
+<meta name="description" content="${esc(d)}">
+<link rel="canonical" href="${url}">
+<meta property="og:title" content="${esc(v.t)} – skærmtjek">
+<meta property="og:description" content="${esc(d)}">
+<meta property="og:image" content="${SITE}/beta/og.png">`;
+    const art = `<article class="seo"><p><a href="/beta/">skærmtjek</a> › Godt at vide</p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`).join('')}</article>`;
+    let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
+    if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
+    await mkdir(`beta/viden/${v.k}`, { recursive: true });
+    await writeFile(`beta/viden/${v.k}/index.html`, html);
+  }
+  const vurls = VIDEN.map((v) => `<url><loc>${SITE}/beta/viden/${v.k}/</loc></url>`).join('');
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/beta/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');
-  await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+  await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${vurls}${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);
 } catch (e) {
   console.log(`build-titles: sprunget over (${e.message})`);

@@ -232,13 +232,23 @@ function bindGodt(rerender) {
 const isJulNu = () => { const now = new Date(), m = now.getMonth(), dd = now.getDate(); return (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6); };
 const JUL = /(^|[^a-zæøå])jul(?!i)/i;
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
+// Kom godt i gang: kendte, alderssvarende titler uden tydelige punkter. Blandet, så hver slags er repræsenteret.
+function startList(age) {
+  const ok = it => it.k !== 'kanal' && fits(it, age) && !(it.w || []).some(l => l === 2) && !(age <= 4 && smaaFlag(it)) && !(it.k === 'app' && it.kb === true && age <= 6) && (eff(it) ?? 0) >= Math.min(age - 4, 6);
+  const rank = it => (it.pop || 0) + (it.k === 'app' && it.mr ? 2 : 0) + (age <= 5 && it.e?.tempo?.niveau === 1 ? 1.5 : 0) + (it.e ? 1 : 0) + (it.kb === false ? 1 : 0);
+  const groups = [['film', 'serie'], ['app'], ['spil']].map(ks => DB.items.filter(it => ks.includes(it.k) && ok(it)).sort((a, b) => rank(b) - rank(a)));
+  const out = []; for (let i = 0; out.length < 30 && groups.some(g => g[i]); i++) groups.forEach(g => g[i] && out.push(g[i]));
+  return out;
+}
 const THEMES = {
   jul: { name: 'Jul på skærmen', badge: ['#C8423A', '#fff', '❄'], on: isJulNu,
     all: age => DB.items.filter(it => it.k !== 'kanal' && (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
-  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: apps til ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: 'Lavet til alderen ifølge App Store. Apps uden køb står først.',
-    all: age => DB.items.filter(it => it.k === 'app' && it.mr && fits(it, age)).sort((a,b) => (a.kb === false ? 0 : 1) - (b.kb === false ? 0 : 1) || score(b, age) - score(a, age)) },
+  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
+    all: age => startList(age) },
+  naeste: { name: 'Klar til næste alder', title: age => `Når barnet bliver ${age + 1}`, badge: ['var(--green)', '#fff', '↗'], on: () => getAge() < 12, note: age => `Det her bliver tilladt ved ${age + 1} år ifølge den officielle mærkning. Godt at kende, før ønskerne kommer.`,
+    all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it) && eff(it) === age + 1 && fits(it, age + 1)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
   nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
     all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
@@ -249,20 +259,21 @@ const shelf = (key, title, badge, items, note = '') => `<section class="row"><di
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
 function shelfOrder(age) {
-  return age <= 5 ? ['jul', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'guide', 'spil', 'nyt']
-                  : ['jul', 'aktuelt', 'se', 'kanaler', 'spil', 'apps', 'start', 'nyt', 'guide'];
+  return age <= 5 ? ['jul', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'nyt']
+                  : ['jul', 'aktuelt', 'start', 'se', 'kanaler', 'spil', 'apps', 'naeste', 'viden', 'nyt', 'guide'];
 }
 function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const html = {}, used = new Set();
-  for (const k of ['jul', 'aktuelt', 'start', 'nyt']) {
-    const T = THEMES[k]; if (T.on && !T.on()) continue; if (k === 'start' && first) continue;
+  for (const k of ['jul', 'aktuelt', 'start', 'naeste', 'nyt']) {
+    const T = THEMES[k]; if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && first) continue;
     const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, k === 'jul' || k === 'aktuelt' ? 15 : 12);
     if (k === 'jul') items.forEach(x => used.add(x.id));
-    if (items.length >= 4) html[k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, T.note);
+    if (items.length >= 4) html[k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
+  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${VIDEN.map(videnCard).join('')}</div></section>`;
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
@@ -286,7 +297,7 @@ function listView(key) {
   const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
   const k = T ? key : r.key;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
-  ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${(T || r).note}</p>` : ''}
+  ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${typeof (T || r).note === 'function' ? (T || r).note(age) : (T || r).note}</p>` : ''}
   ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
   app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${k}/${age}/${shareQs()}` });
@@ -578,6 +589,44 @@ const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om 
 const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
 const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
 const guideCard = g => `<a class="gcard" href="/beta/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
+// Vidensider: kun det, kilderne selv siger, med link og dato for hvornår vi sidst har tjekket dem.
+const SST = ['Sundhedsstyrelsen: Skærmbrug i fritiden', 'https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm/skaermbrug-i-fritiden-saadan-kan-du-goere'];
+const SST2 = ['Sundhedsstyrelsen: Anbefalinger om brug af skærm', 'https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm'];
+const BV = a => [`Børns Vilkår: Skærmguiden ${a} år`, `https://bornsvilkar.dk/skaermguiden/${a}-aar/`];
+const VIDEN = [
+  { k:'skaermtid', t:'Hvor meget skærm?', kort:'Det siger Sundhedsstyrelsen og Børns Vilkår om skærmtid for hver alder', ikon:'◷',
+    afsnit:[
+      { h:'Sundhedsstyrelsen', p:['Børn under 2 år bør ikke bruge skærm uden aktivt samvær med en voksen.', 'Børn mellem 2 og 4 år bør højst bruge 1 time om dagen på skærm i fritiden. Mindre er bedre.', 'Børn og unge fra 5 til 17 år bør, afhængigt af alder, højst bruge 1–2 timer om dagen på skærm i fritiden. Mindre er bedre.', 'Til hele familien: ingen skærm op til sovetid, telefon og tablet uden for soveværelset, og aftaler om skærm, der gælder både børn og voksne.'], kilder:[SST, SST2] },
+      { h:'Børns Vilkår, alder for alder', p:['2 år: højst en halv time om dagen og højst fire timer om ugen, og helst sammen med en voksen.', '3–6 år: højst 45 minutter om dagen og højst 5 timer om ugen, helst mindre. Vælg indhold uden reklamer, tilkøb og tidspres, og slå autoplay fra.', '6–9 år: aftal grænser sammen med barnet. Spil kun i lukkede grupper med folk, I kender. Ingen profiler på sociale medier.', '9–12 år: aftal grænser for forskellige slags skærm. Kend dem, barnet spiller og chatter med. Ingen egen profil på sociale medier, og hvis der alligevel er en, så skal den være lukket.', 'For alle aldre: skærmfri måltider og ingen skærm den sidste time før sengetid.'], kilder:[BV('0-2'), BV('3-6'), BV('6-9'), BV('9-12')] },
+    ] },
+  { k:'maerker', t:'Sådan læser du aldersmærkerne', kort:'Film, spil, apps og sociale medier bruger hver deres mærker', ikon:'7+',
+    afsnit:[
+      { h:'Film og serier', p:['Medierådet for Børn og Unge mærker film i Danmark: Tilladt for alle, Frarådes børn under 7 år, Tilladt fra 11 år og Tilladt fra 15 år.', '"Frarådes under 7" betyder, at yngre børn må se filmen, men at Medierådet som udgangspunkt fraråder det.', 'Mærket siger, om filmen kan være skadelig for et barn, ikke om barnet vil kunne lide den.', 'Fra 7 år må et barn se alle film i biografen sammen med en voksen. Medierådet anbefaler, at børn under 4 år ikke går i biografen, heller ikke til film for alle.', 'Mangler en dansk mærkning, viser skærmtjek nabolandenes mærkning og skriver det.'], kilder:[['Medierådet: Aldersmærker', 'https://cdn.medieraadet.dk/medieraadet/Media/639014799846835709/tekst-om-aldersmaerker-til-biografens-hjemmeside.pdf']] },
+      { h:'Spil', p:['Spil mærkes med PEGI 3, 7, 12, 16 eller 18. Mærket handler om indholdet, ikke om hvor svært spillet er.', 'Ved siden af alderen viser PEGI små ikoner for fx vold, frygt, sprog, gambling og køb i spillet.', 'Køb i spillet hæver ikke alderen, men står som en advarsel. Står der også tilfældige genstande, kan man købe noget, hvor man ikke ved, hvad man får.'], kilder:[['PEGI: Aldersmærker', 'https://pegi.info/page/pegi-age-ratings']] },
+      { h:'Apps og sociale medier', p:['App Store sætter en alder ud fra udviklerens egne svar om indholdet. Det er ikke en uafhængig vurdering.', 'Sociale medier som TikTok, Snapchat og Instagram kræver i deres egne vilkår, at man er mindst 13 år. Det gælder, selvom App Store skriver en lavere alder.', 'Børns Vilkår anbefaler, at børn under 13 år ikke er på sociale medier.'], kilder:[['Børns Vilkår: Anbefalinger om skærmbrug', 'https://bornsvilkar.dk/nyheder/boerns-vilkaar-her-er-vores-anbefalinger-til-boern-og-unges-skaermbrug']] },
+    ] },
+  { k:'online', t:'Spil og chat med andre', kort:'Fremmede, køb og gode aftaler, når barnet spiller online', ikon:'@',
+    afsnit:[
+      { h:'Hvem spiller barnet med?', p:['Lad barnet spille i lukkede grupper med familie og venner, så fremmede ikke kan skrive.', 'Kend dem, barnet spiller og chatter med, og spørg ind løbende. Det beskytter mod ubehagelige oplevelser og grooming.', 'Tal om tonen i spillet, og om nogen bliver holdt udenfor.'], kilder:[BV('6-9'), BV('9-12')] },
+      { h:'Penge i spil', p:['Undgå spil med tilkøb til de yngste.', 'Inddrag større børn i beløbsgrænser for køb i spil og i aftaler om, hvor mange runder de må spille.', 'Sæt beløbsgrænse og godkendelse af køb på konsollen eller telefonen. Se guiderne herunder.'], kilder:[BV('3-6'), BV('9-12')] },
+      { h:'Prøv det selv', p:['Prøv spillet selv først, gerne sammen med barnet, og tjek at det passer til alderen.', 'Aldersmærker er ikke altid lavet ud fra børns behov, så brug også din egen vurdering.'], kilder:[BV('9-12'), ['Medierådet: Børn gamer', 'https://cdn1.gopublic.dk/medieraadet/Media/639077052319448709/boerngamer_2026.pdf']] },
+    ] },
+];
+const TJEKKET = '14. dec. 2026';
+// Kort tal til forsiden for den valgte alder (fra Sundhedsstyrelsen og Børns Vilkår ovenfor).
+const tidFor = age => age <= 2 ? 'Højst en halv time om dagen, helst sammen med en voksen' : age <= 4 ? 'Højst 1 time om dagen (SST), helst under 45 minutter (Børns Vilkår)' : age <= 6 ? 'Højst 1–2 timer om dagen i fritiden (SST), helst under 45 minutter (Børns Vilkår)' : 'Højst 1–2 timer om dagen i fritiden ifølge Sundhedsstyrelsen';
+const videnCard = v => `<a class="gcard" href="/beta/viden/${v.k}/"><span class="badge" aria-hidden="true">${v.ikon}</span><b>${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`;
+function videnView(key) {
+  const one = VIDEN.find(v => v.k === key);
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/viden" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Godt at vide'}</h1></header>
+  <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte svar på det, forældre spørger om.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${TJEKKET}.</p>
+  ${one ? one.afsnit.map(a => `<section class="sec om"><h2 class="display">${esc(a.h)}</h2>${a.p.map(x => `<p>${esc(x)}</p>`).join('')}<p class="src" style="margin:8px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p></section>`).join('')
+      + (key === 'online' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
+      + `<section class="sec"><h2 class="display">Mere at vide</h2><div class="glist">${VIDEN.filter(v => v !== one).map(videnCard).join('')}</div></section>`
+    : `<div class="glist">${VIDEN.map(videnCard).join('')}</div>`}`;
+  document.title = `${one ? one.t : 'Godt at vide'} – skærmtjek`;
+  window.scrollTo(0, 0);
+}
 function guideView(key) {
   const one = GUIDES.find(g => g.k === key);
   const list = one ? [one] : GUIDES;
@@ -637,12 +686,14 @@ function route() {
   app.classList.remove('page-title'); document.title = 'skærmtjek';
   if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/beta\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/beta\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
   const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
+  const mv = location.pathname.match(/^\/beta\/viden\/([^/]+)/);
+  if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else home();
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
 }
 fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(mergeW); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
