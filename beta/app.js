@@ -426,12 +426,12 @@ function kanalSec(it) {
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
 }
-// Film og serier: handlingen kort fra Wikipedia (ikke officielt). Niveauet bruges kun, hvor vi ikke har et kildebaseret niveau, og ændrer aldrig alderen.
+// Film og serier: handlingen kort fra Wikipedia (ikke officielt). Niveauet bruges kun, hvor vi ikke har et kildebaseret niveau, højst som 'Lidt' (så det kun giver 'Se sammen' for de mindste), og ændrer aldrig alderen.
 const IB_GRUND = 'Ud fra handlingen på Wikipedia (ikke officielt)';
 function ibW(it) {
   const n = it.ib?.n; if (!n) return;
   const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
-  [0, 1].forEach(i => { if (w[i] == null && n[i] != null) { w[i] = n[i]; wg[i] = IB_GRUND; } });
+  [0, 1].forEach(i => { if (w[i] == null && n[i] != null) { w[i] = Math.min(1, n[i]); wg[i] = IB_GRUND; } });
   it.w = w; it.wg = wg;
 }
 const IB_EMNE = { uhygge:'Uhygge', vold:'Vold', sprog:'Sprog', temaer:'Temaer', andet:'Andet' };
