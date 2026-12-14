@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v15: + nabolandenes mærkning (nord) når DK siger alle, + billede-fact (img/hero fallback, ik kilde, it ikon-type), yt.kat/sp.
 // v14: + yt (YouTube-kanaler: lavet til børn, x af 25 seneste, abonnenter, handle, seneste videotitler).
 // v13: + sm (sociale medier: tjenestens egen mindstealder efter vilkår, link, navn).
 // v12: pop for apps = antal bedømmelser i App Store (userRatingCount).
@@ -58,8 +59,10 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='koeb_i_appen' and f.source='App Store-side' limit 1) as koeb,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='dr_aktuel' limit 1) as aktuel,
         (select jsonb_build_array(f.value->'vilkaar_alder', f.source_url, f.value->>'tjeneste') from v2.facts f where f.title_id=t.id and f.field='socialt_medie' limit 1) as sm,
-        (select jsonb_build_object('b', f.value->'lavet_til_boern', 'sb', f.value->>'seneste_lavet_til_boern', 'ab', f.value->'abonnenter', 'h', f.value->>'handle', 'rek', f.value->'reklame_i_seneste',
+        (select jsonb_build_object('kat', f.value->>'kategori', 'sp', nullif(f.value->>'sprog',''), 'b', f.value->'lavet_til_boern', 'sb', f.value->>'seneste_lavet_til_boern', 'ab', f.value->'abonnenter', 'h', f.value->>'handle', 'rek', f.value->'reklame_i_seneste',
            'sen', (select jsonb_agg(x->>'titel') from (select jsonb_array_elements(f.value->'seneste') x limit 5) q)) from v2.facts f where f.title_id=t.id and f.field='youtube_kanal' limit 1) as yt,
+        (select to_jsonb(n) from v2.nordisk_alder(t.id) n where n.alder is not null) as nord,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='billede' order by f.fetched_at desc limit 1) as bil,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
@@ -92,8 +95,16 @@ Deno.serve(async () => {
       const hero = pick(r.dr_images, ["tile", "wallpaper", "square", "poster"]);
       const dk = /^\d+$/.test(r.dk_alder || "") ? Number(r.dk_alder) : null;
       const strengere = r.kind !== "app" && dk != null && dk > (r.min_age ?? 0);
+      // v15: når den danske alder er "alle", bruges nabolandenes mærkning (SE/NO/FI via TMDB, mindst to enige), dog højst 7
+      // (svarer til Medierådets "frarådes under 7"). Uden dansk alder overhovedet bruges nabolandenes alder uden loft.
+      const base = strengere ? dk : r.min_age;
+      const nAlder = r.nord?.alder == null ? null : (base == null && dk == null ? r.nord.alder : Math.min(7, r.nord.alder));
+      const nord = (r.kind === "film" || r.kind === "serie") && !(base > 0) && nAlder > 0 ? r.nord : null;
+      const alder = nord ? nAlder : base;
+      const asrc = nord ? `${base == null && dk == null ? "Ingen dansk mærkning" : "Tilladt for alle i DK"}, men nabolandene sætter højere alder: ${nord.tekst} (via TMDB)` : strengere ? `Dansk mærkning via TMDB · DR: ${r.min_age ? r.min_age + "+" : "alle"}` : r.age_source;
+      const bil = r.bil && r.bil.url ? r.bil : null;
       return {
-        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: strengere ? dk : r.min_age, as: strengere ? `Dansk mærkning via TMDB · DR: ${r.min_age ? r.min_age + "+" : "alle"}` : r.age_source,
+        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: alder, as: asrc,
         d: (r.description || "").slice(0, 400), ds: r.description_source, s: r.summary || undefined,
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
@@ -103,8 +114,11 @@ Deno.serve(async () => {
         // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
         pop: r.kind === "app" || r.kind === "spil" ? (Number(r.app_votes) > 0 ? Number(r.app_votes) : undefined) : (r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined),
         x: r.dr_extra || undefined,
-        img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : undefined),
-        hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : undefined),
+        img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : bil?.url),
+        hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : (bil?.baggrund || undefined)),
+        // v15: billedkilde når billedet ikke er DR's eget (TMDB kræver kreditering); ikon-type for avatarer/ikoner.
+        ik: !r.icon && !card && bil ? bil.kilde : undefined,
+        it: !r.icon && !card && bil && (bil.type === "avatar" || bil.type === "ikon") ? 1 : undefined,
         ss: r.enr && Array.isArray(r.shots) && r.shots.length ? r.shots.slice(0, 3) : undefined,
         da: r.app ? r.app.sprog_dansk : undefined, pr: r.app ? r.app.pris_tekst : undefined,
         e: r.enr || undefined, es: r.enr ? r.enr_src : undefined,
