@@ -6,6 +6,7 @@ let DB = null;
 const PALETTE = [['#8FC1E3','#3F7FB8'],['#F4B6C2','#D6698F'],['#F6C552','#E08A2E'],['#B9D59A','#6E9E4A'],['#B7A6E0','#7A62C4'],['#F7A48C','#E0503A'],['#A8D8D2','#3E8E8A'],['#F3D3A6','#C98A3B']];
 const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', appstore:'App Store' };
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
+const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
 const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen' };
 const LEVEL = ['Intet','Lidt','Tydeligt'];
@@ -128,6 +129,8 @@ function titleView(id) {
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
+  // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
+  const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
   const facts = e.praktisk || [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk' : null, it.pr].filter(Boolean);
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
@@ -156,8 +159,9 @@ function titleView(id) {
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
   ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
-    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
-    ${watch.length ? `<div class="grid">${watch.map(({l,i,g}) => `<div class="w"><div style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span style="font-size:13px;font-weight:600">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(g)}</small>` : ''}</div>`).join('')}</div>` : ''}
+    ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note({ ...n, titel: (WKEY.indexOf(n.kategori) >= 0 ? WATCH[WKEY.indexOf(n.kategori)] + ': ' : '') + n.titel }, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
+    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w"><div style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span style="font-size:13px;font-weight:600">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${g && l ? `<small>${esc(g)}</small>` : ''}</div>`).join('')}</div>` : ''}
+    ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Ikke vurderet, fordi kilderne ikke siger noget om det: ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ')}.</p>` : ''}
   </section>` : ''}
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}
   ${(e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
