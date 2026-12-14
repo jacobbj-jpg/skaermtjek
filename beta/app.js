@@ -426,6 +426,23 @@ function kanalSec(it) {
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
 }
+// Film og serier: handlingen kort fra Wikipedia (ikke officielt). Niveauet bruges kun, hvor vi ikke har et kildebaseret niveau, og ændrer aldrig alderen.
+const IB_GRUND = 'Ud fra handlingen på Wikipedia (ikke officielt)';
+function ibW(it) {
+  const n = it.ib?.n; if (!n) return;
+  const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
+  [0, 1].forEach(i => { if (w[i] == null && n[i] != null) { w[i] = n[i]; wg[i] = IB_GRUND; } });
+  it.w = w; it.wg = wg;
+}
+const IB_EMNE = { uhygge:'Uhygge', vold:'Vold', sprog:'Sprog', temaer:'Temaer', andet:'Andet' };
+function handlingSec(it) {
+  const p = it.ib?.p || []; if (!p.length) return '';
+  const src = [...new Map(p.filter(x => x[3]).map(x => [x[3], x[2]])).entries()];
+  return `<section class="sec"><h2 class="display">Det sker i handlingen</h2><div style="background:var(--sun-soft);border-radius:16px;padding:14px 16px;margin-top:4px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>Fra andre kilder</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">Ikke officielt</span></div>
+    <p style="margin:0 0 8px;font-size:13px">Kort gengivet ud fra handlingen på Wikipedia, ikke fra Medierådet eller tjenesten. Det kan afsløre slutningen, og det er vejledende. Den officielle alder ændres ikke af det her.</p>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:8px">${p.map(x => `<li><b>${esc(IB_EMNE[x[0]] || IB_EMNE.andet)}:</b> ${esc(x[1])}</li>`).join('')}</ul>
+    ${src.length ? `<p class="muted" style="margin:8px 0 0;font-size:12px">Kilde: ${src.map(([u, n]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}${p[0][4] ? ' · læst ' + fmtDate(p[0][4]) : ''}</p>` : ''}</div></section>`;
+}
 // Apps og spil: officielle oplysninger fra App Store, oversat og forklaret for forældre.
 const ADV_EMNE = [[/Cartoon or Fantasy Violence/, 'tegnet vold'], [/Realistic Violence/, 'realistisk vold'], [/Profanity or Crude Humou?r/, 'grimt sprog eller grov humor'], [/Alcohol, Tobacco, or Drug/, 'alkohol, tobak eller stoffer'], [/Sexual Content/, 'seksuelt indhold eller nøgenhed'], [/Mature\/Suggestive/, 'voksne temaer'], [/Horror\/Fear/, 'uhygge'], [/Simulated Gambling/, 'simuleret gambling'], [/Medical\/Treatment/, 'medicinsk information'], [/Contests/, 'konkurrencer'], [/Loot Boxes/, 'lootbokse (betalte overraskelsespakker)'], [/Unrestricted Web/, 'fri adgang til internettet']];
 const advDa = a => { const t = (ADV_EMNE.find(([re]) => re.test(a)) || [, a])[1]; return /^Frequent|Intense/.test(a) ? `Meget ${t}` : /^Infrequent|Mild/.test(a) ? `Lidt ${t}` : t.charAt(0).toUpperCase() + t.slice(1); };
@@ -549,6 +566,7 @@ function titleView(id) {
     ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${perKat[i].length ? perKat[i].map(n => `<p class="wn"><b>${esc(clean(n.titel))}</b>${n.tekst ? ' ' + esc(clean(n.tekst)) : ''}</p>`).join('') : g && l ? `<small>${esc(clean(g))}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Kilderne nævner ikke ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' eller $1')}.</p>` : ''}
   </section>` : ''}
+  ${handlingSec(it)}
   </div></div><div class="tpair">
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}
   ${over ? talk(it, age, lim) : ''}
@@ -787,6 +805,6 @@ function route() {
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
   if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
 }
-fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(mergeW); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
+fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(it => { mergeW(it); ibW(it); }); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});

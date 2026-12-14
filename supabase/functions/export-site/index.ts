@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v21: + ib (indhold_berigelse: handling fra Wikipedia, ikke officiel; punkter + forslag til niveau for uhygge/vold).
 // v20: + ks (kun i søgning, fx danske klassikere uden dansk tjeneste) – med selvom de ikke har en aktiv platform.
 // v19: + ap (App Store: udgiver, advarsler, privatliv, aldersgrænse); app-beskrivelser op til 1200 tegn.
 // v18: yb op til 20 punkter à 400 tegn (dybe kanalprofiler).
@@ -73,6 +74,7 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='billede' order by f.fetched_at desc limit 1) as bil,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         (select f.value->>'tekst' from v2.facts f where f.title_id=t.id and f.field='kun_soegning' limit 1) as ks,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='indhold_berigelse' order by f.fetched_at desc limit 1) as ib2,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
@@ -144,6 +146,8 @@ Deno.serve(async () => {
         yt: r.yt || undefined,
         // v19: officielle App Store-oplysninger til app-siden: udgiver, indholdsadvarsler, privatlivsetiketter.
         ap: r.app ? { u: r.app.udgiver || undefined, adv: Array.isArray(r.app.advarsler) && r.app.advarsler.length ? r.app.advarsler : undefined, pv: Array.isArray(r.priv) ? r.priv : undefined, ag: r.app.aldersgraense || undefined } : undefined,
+        // v21: handling fra Wikipedia (ikke officiel): p = [emne, tekst, kilde, url, dato], n = forslag til niveau [uhygge, vold].
+        ib: Array.isArray(r.ib2?.punkter) && r.ib2.punkter.length ? { p: r.ib2.punkter.filter((x: any) => x?.tekst && x?.kilde).slice(0, 8).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null]), n: [r.ib2.niveau?.uhygge ?? null, r.ib2.niveau?.vold ?? null] } : undefined,
         // v17: kanal-oplysninger med kilde (officielle fra YouTube og ikke-officielle, fx medieomtale): [emne, tekst, kilde, url, dato, officiel 1/0].
         yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 20).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
         // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.
