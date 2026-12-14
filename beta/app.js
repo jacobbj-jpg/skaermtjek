@@ -96,7 +96,7 @@ function titleView(id) {
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
   const pl = (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
-  const facts = e.praktisk || [it.x, it.da ? 'Dansk' : null, it.pr].filter(Boolean);
+  const facts = e.praktisk || [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk' : null, it.pr].filter(Boolean);
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
@@ -117,7 +117,7 @@ function titleView(id) {
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.slice(1).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   </section>
-  ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2><div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div></section>` : ''}
+  ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
   ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
     ${(e.opmaerksom || []).length ? `<div class="stack" style="margin-bottom:10px">${e.opmaerksom.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
