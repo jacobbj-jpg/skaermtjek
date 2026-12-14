@@ -1,0 +1,21 @@
+# Udgiver siden én gang om ugen (mandag kl. 08:00 UTC = 09:00 dansk tid), efter den
+# ugentlige eksport af kataloget mandag 06:13 UTC. Så bliver de statiske titelsider bygget
+# fra det nye katalog, og ændringer fra ugen går live samlet.
+# Hvorfor: Netlify Free har 300 credits/md, og hver udgivelse koster 15. Se scripts/netlify-ignore.sh.
+name: Ugentlig udgivelse
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  udgiv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name "skaermtjek-bot"
+          git config user.email "bot@skaermtjek.dk"
+          git commit --allow-empty -m "Ugentlig udgivelse [udgiv]"
+          git push
