@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v7: + lk (kan lejes/købes hos, fra JustWatch via TMDB), u (DR-univers: Ramasjang, Ultra, Minisjang, DRTV).
 // v6: kun QA-godkendte titler; + varighed, produktionsland, originalsprog, forsvinder (facts fra v2-felter).
 // v5: + slug (sl) til faste titel-adresser; DR-pladsholderbilleder fjernes automatisk
 //     (billeder, hvis indhold går igen hos mange titler, er DR's standardbillede).
@@ -8,7 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const size = (u: string | null | undefined, w: number, h: number) => u ? u.replace(/Width=\d+/, `Width=${w}`).replace(/Height=\d+/, `Height=${h}`) : undefined;
 const slugify = (s: string) => (s || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa")
-  .normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "titel";
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "titel";
 
 async function hashOf(url: string): Promise<string | null> {
   try {
@@ -36,10 +37,15 @@ Deno.serve(async () => {
         (select f.source_url from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb_url,
         (select string_agg(distinct p.category, ', ') from v2.platform_items p where p.title_id=t.id and p.category is not null) as category,
         (select p.raw->'customFields'->>'ExtraDetails' from v2.platform_items p where p.title_id=t.id and p.platform='drtv' limit 1) as dr_extra,
+        (select coalesce(nullif(p.raw->'customFields'->>'PrimaryContentUniverse',''), case when p.raw->'customFields'->>'BrandingChannelDisplayName'='DR Minisjang' then 'Minisjang' end)
+           from v2.platform_items p where p.title_id=t.id and p.platform='drtv' order by p.active desc, p.last_seen desc limit 1) as univers,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='varighed' order by (f.source <> 'DR') limit 1) as varighed,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='produktionsland' limit 1) as land,
         (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='originalsprog' limit 1) as osprog,
         (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='forsvinder' limit 1) as forsvinder,
+        (select array_agg(distinct case p->>'provider_name' when 'Apple TV Store' then 'Apple TV' when 'Amazon Video' then 'Amazon' else p->>'provider_name' end)
+           from v2.facts f, jsonb_array_elements(coalesce(f.value->'rent','[]'::jsonb)||coalesce(f.value->'buy','[]'::jsonb)) p
+           where f.title_id=t.id and f.field='streaming_dk') as lk,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
@@ -87,6 +93,8 @@ Deno.serve(async () => {
         vm: r.varighed?.min || undefined, va: r.varighed?.afsnit || undefined,
         ld: Array.isArray(r.land) && r.land.length ? r.land : undefined, ol: r.osprog || undefined,
         fv: r.forsvinder && r.forsvinder >= today ? r.forsvinder : undefined,
+        lk: r.lk?.length ? r.lk : undefined,
+        u: r.univers || undefined,
         al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
       };
     });
