@@ -13,6 +13,8 @@ const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', i
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+// Løs søgning: "bjergkobing", "bjergkoebing" og "Bjergkøbing" skal finde det samme.
+const loose = s => norm(s).replace(/ae/g,'a').replace(/oe/g,'o').replace(/aa/g,'a');
 const hash = s => [...s].reduce((h,c) => (h*31 + c.charCodeAt(0)) >>> 0, 7);
 const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 const getAge = () => { try { return +localStorage.getItem('alder') || 3; } catch { return 3; } };
@@ -32,7 +34,9 @@ function verdict(it, age) {
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
-  return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+ · ingen målalder oplyst` : it.a === 0 ? 'Mærket til alle' : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
+  // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
+  if (it.k !== 'app' && it.a === 0) return { t:'Til alle aldre', sub:'Mærket til alle af DR', bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
+  return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+ · ingen målalder oplyst` : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
 }
 function score(it, age) { return (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
 function picks(kinds, age) {
@@ -105,8 +109,8 @@ function searchView(q = '') {
   <div class="search"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q2" style="position:absolute;left:-9999px">Søg</label><input id="q2" placeholder="Fx Bluey, LEGO, Pokémon" value="${esc(q)}" autocomplete="off"></div>
   <div id="res" class="list" style="margin-top:16px"></div>`;
   const inp = document.getElementById('q2'), res = document.getElementById('res');
-  const run = () => { const n = norm(inp.value); if (n.length < 2) { res.innerHTML = '<p class="empty">Skriv mindst to bogstaver.</p>'; return; }
-    const hits = DB.items.filter(it => norm(it.t).includes(n) || (it.al || []).some(a => norm(a).includes(n))).sort((a,b) => (norm(a.t).startsWith(n) ? -1 : 0) - (norm(b.t).startsWith(n) ? -1 : 0)).slice(0, 40);
+  const run = () => { const n = norm(inp.value), l = loose(inp.value); if (n.length < 2) { res.innerHTML = '<p class="empty">Skriv mindst to bogstaver.</p>'; return; }
+    const hits = DB.items.filter(it => norm(it.t).includes(n) || loose(it.t).includes(l) || (it.al || []).some(a => norm(a).includes(n) || loose(a).includes(l))).sort((a,b) => (norm(a.t).startsWith(n) ? -1 : 0) - (norm(b.t).startsWith(n) ? -1 : 0)).slice(0, 40);
     res.innerHTML = hits.length ? hits.map(li).join('') : `<p class="empty">Ingen titler fundet for "${esc(inp.value)}".<br>Vi tilføjer nye titler hver måned.</p>`; };
   inp.oninput = run; run(); if (!q) inp.focus();
 }
