@@ -22,8 +22,11 @@ const getAge = () => { try { return +localStorage.getItem('alder') || 3; } catch
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 const range = it => it.k === 'app' ? (it.e?.app?.maalalder || null) : null;
+// Øvre alder for DR-titler ud fra DR's egen kanal: Minisjang (de mindste), Ramasjang (yngre børn), Ultra (7–12 år).
+// Ramasjang-titler mærket fra 7 år hører til de lidt ældre. Uden kanal (fx DR1) er der ingen øvre grænse.
+const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisjang:3, Ramasjang: it.a >= 7 ? 11 : 8, Ultra:12 }[it.u] ?? null; };
 const eff = it => { const r = range(it); return r ? r[0] : it.a; };
-const fits = (it, age) => { const r = range(it); return r ? age >= r[0] && age <= r[1] + 1 : it.a != null && it.a <= age; };
+const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && it.a <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : it.k !== 'app' && it.a === 0 ? 'For alle' : `${it.a}+`; };
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
@@ -33,6 +36,7 @@ function verdict(it, age) {
   if (r && age > r[1] + 1) return { t:'Mest til yngre børn', sub:made, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (r) return { t:`Passer til ${age} år`, sub:made, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
+  if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
