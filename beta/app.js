@@ -248,7 +248,7 @@ const THEMES = {
   start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
     all: age => startList(age) },
   naeste: { name: 'Klar til næste alder', title: age => `Når barnet bliver ${age + 1}`, badge: ['var(--green)', '#fff', '↗'], on: () => getAge() < 12, note: age => `Det her bliver tilladt ved ${age + 1} år ifølge den officielle mærkning. Godt at kende, før ønskerne kommer.`,
-    all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it) && eff(it) === age + 1 && fits(it, age + 1)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
+    all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it) && eff(it) === age + 1 && fits(it, age + 1) && (it.k !== 'app' || eff(it) >= 9)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
   nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
     all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
