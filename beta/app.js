@@ -423,7 +423,7 @@ function appSec(it) {
   if (ap.u) rows.push(['Udgiver', esc(ap.u)]);
   if (it.pr) rows.push(['Pris', free ? 'Gratis at hente' : esc(String(it.pr).replace(/^Free$/, 'Gratis'))]);
   if (it.kb != null) rows.push(['Køb i appen', it.kb ? '<b>Ja</b>, der kan købes ting inde i appen. Slå køb fra eller kræv godkendelse under Skærmtid.' : 'Nej, ifølge App Store']);
-  if (ap.ag || it.mr) rows.push(['Alder', [ap.ag && `App Store: ${esc(ap.ag)}`, it.mr && `lavet til ${it.mr[0]}–${it.mr[1]} år`].filter(Boolean).join(' · ')]);
+  if (ap.ag || it.mr) rows.push(['Alder', [ap.ag && `App Store: ${esc(ap.ag)}`, it.mr && `lavet til ${Math.max(MIN_AGE, it.mr[0])}–${it.mr[1]} år`].filter(Boolean).join(' · ')]);
   rows.push(['Indhold', (ap.adv || []).length ? esc(ap.adv.map(advDa).join(', ')) : 'App Store nævner intet særligt indhold']);
   if ((ap.pv || []).length) rows.push(['Data', `<ul style="margin:0;padding-left:18px">${ap.pv.map(x => PRIV[x] ? `<li><b>${PRIV[x][0]}</b>: ${PRIV[x][1]}</li>` : `<li>${esc(x)}</li>`).join('')}</ul>`]);
   return `<section class="sec"><h2 class="display">Fakta fra App Store</h2><div style="background:var(--green-soft);border-radius:16px;padding:14px 16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b>Det oplyser App Store</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">Officielt</span></div>
