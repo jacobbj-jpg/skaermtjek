@@ -48,7 +48,7 @@ function tagline(it) {
 }
 function art(it, extra = '') {
   const [bg, sh] = colors(it);
-  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy">`;
+  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
 const tile = it => `<a class="tile" href="#/t/${it.id}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
@@ -75,7 +75,7 @@ function home() {
 function listView(key) {
   const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const items = picks(r.kinds, age);
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="#/" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
-  ${ageChips(age)}<p class="muted" style="margin:14px 20px 12px">${items.length} titler</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  ${ageChips(age)}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); listView(key); });
 }
 function searchView(q = '') {
@@ -101,8 +101,8 @@ function titleView(id) {
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   const similar = picks(kinds, age).filter(x => x.id !== it.id && (x.e?.temaer || []).some(t => (e.temaer || []).includes(t)) || x.id !== it.id && x.p.some(p => it.p.includes(p))).slice(0, 8);
   const hero = it.k === 'app' && it.img
-    ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="">`
-    : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt=""><div class="shade"></div>`
+    ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
+    : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt="" onerror="this.remove()"><div class="shade"></div>`
     : `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh}"></div><div aria-hidden="true" style="position:absolute;right:36px;top:90px;width:92px;height:92px;border-radius:50%;background:var(--sun)"></div>`;
   const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(n.titel)}</b>${n.tekst ? `<p>${esc(n.tekst)}</p>` : ''}</div></div>`;
   const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
