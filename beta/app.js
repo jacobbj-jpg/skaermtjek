@@ -8,7 +8,7 @@ const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', 
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
-const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen' };
+const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen', dansk_tale:'Dansk tale', foelelser:'Følelser og venskab', kreativt:'Kreativt', bevaegelse:'Bevægelse' };
 const LEVEL = ['Intet','Lidt','Tydeligt'];
 const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'kanaler', name:'YouTube-kanaler', kinds:['kanal'], color:'#D93025', icon:'▶', note:'Kun kanaler, som YouTube selv mærker som lavet til børn. Søg for at se andre kanaler.' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
 
@@ -132,7 +132,8 @@ function bindAge(rerender) {
 }
 // "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
 let GODT = '';
-const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾' };
+const NYE_POS = ['dansk_tale', 'foelelser', 'kreativt', 'bevaegelse'];
+const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾', dansk_tale:'Æ', foelelser:'☺', kreativt:'✿', bevaegelse:'⚑' };
 // "Vis kun": familiens egne valg (gratis, jeres tjenester). Gemmes kun på telefonen og sorterer kun fra.
 const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skyshowtime','hbomax','appletv','nordiskfilmplus','filmstriben'];
 const svc = k => (PLATFORM[k] || k).split(' · ')[0];
@@ -532,6 +533,8 @@ function titleView(id) {
   if (it.ks) facts.unshift(it.ks);
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
+  // De nye mærker (dansk tale, følelser, kreativt, bevægelse) vises også, når forældreprofilen har sine egne punkter.
+  const nyeGodt = e.godt ? it.p.filter(k => NYE_POS.includes(k)) : [];
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
   const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it), it.sm ? it.sm[0] : 0), over = known && v.icon === '✋';
@@ -576,7 +579,7 @@ function titleView(id) {
     ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${perKat[i].length ? perKat[i].map(n => `<p class="wn"><b>${esc(clean(n.titel))}</b>${n.tekst ? ' ' + esc(clean(n.tekst)) : ''}</p>`).join('') : g && l && g !== IB_GRUND ? `<small>${esc(clean(g))}</small>` : ''}${ibFor(it, i)}</div>`).join('')}</div>` : ''}
     ${ibRest(it)}
   </section>` : ''}
-  ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
+  ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>${nyeGodt.length ? `<div class="facts" style="margin-top:10px">${nyeGodt.map(k => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(POS[k])}</span>`).join('')}</div>` : ''}` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
   </div></div><div class="tpair">
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}

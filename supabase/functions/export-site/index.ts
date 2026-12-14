@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v23: + nye godt til-mærker i p: dansk_tale, foelelser, kreativt, bevaegelse.
 // v22: + af (dr_afsnit: DR's egne afsnit, tekst kan være null = kun titel), ig (IGDB-beskrivelse på engelsk til spil).
 // v21: + ib (indhold_berigelse: handling fra Wikipedia, ikke officiel; punkter + forslag til niveau for uhygge/vold).
 // v20: + ks (kun i søgning, fx danske klassikere uden dansk tjeneste) – med selvom de ikke har en aktiv platform.
@@ -122,7 +123,7 @@ Deno.serve(async () => {
         d: (r.description || "").slice(0, r.kind === "app" || r.kind === "spil" ? 1200 : 400), ds: r.description_source, s: r.summary || undefined,
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
-        p: r.positives ? ["laererigt", "roligt_tempo", "faelles"].filter((k) => r.positives[k]?.ja === true) : [],
+        p: r.positives ? ["laererigt", "roligt_tempo", "faelles", "dansk_tale", "foelelser", "kreativt", "bevaegelse"].filter((k) => r.positives[k]?.ja === true) : [],
         src: r.sources || [], pl: r.platforms || [], y: r.tmdb?.year || undefined, g: r.tmdb?.genres || undefined, c: r.category || undefined,
         vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
         // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
