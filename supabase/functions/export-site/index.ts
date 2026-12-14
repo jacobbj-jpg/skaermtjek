@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v18: yb op til 20 punkter à 400 tegn (dybe kanalprofiler).
 // v17: + yb (kanal_berigelse: kildemærkede oplysninger om YouTube-kanaler).
 // v16: + nm (strengeste enkelte naboland, når det er strengere end alderen).
 // v15: + nabolandenes mærkning (nord) når DK siger alle, + billede-fact (img/hero fallback, ik kilde, it ikon-type), yt.kat/sp.
@@ -138,7 +139,7 @@ Deno.serve(async () => {
         sm: Array.isArray(r.sm) && r.sm[0] != null ? [Number(r.sm[0]), r.sm[1], r.sm[2]] : undefined,
         yt: r.yt || undefined,
         // v17: kanal-oplysninger med kilde (officielle fra YouTube og ikke-officielle, fx medieomtale): [emne, tekst, kilde, url, dato, officiel 1/0].
-        yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 12).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 240), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
+        yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 20).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
         // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.
         nm: (r.kind === "film" || r.kind === "serie") && r.nmax?.maks > (alder ?? 0) ? [r.nmax.maks, r.nmax.hvem] : undefined,
         al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,

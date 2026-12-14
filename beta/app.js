@@ -392,7 +392,7 @@ function reasons(it) {
 const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '')).map(t => { const w = t.split(' ')[0]; return /[A-ZÆØÅ]/.test(w.slice(1)) || norm(it.t).startsWith(norm(w)) ? t : t.replace(/^./, c => c.toLowerCase()); }).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
 const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning').replace(/.*nabolandene.*/i, 'Nabolandenes mærkning');
 // YouTube-kanaler: officielle data fra YouTube adskilt fra oplysninger fra andre kilder (medier o.l.), med tydelig disclaimer.
-const YB_EMNE = { indhold:'Indhold', tone:'Tone', sprog:'Sprog', koeb_reklame:'Køb og reklamer', livechat:'Livechat og kommentarer', medier:'I medierne', andet:'Andet' };
+const YB_EMNE = { indhold:'Indhold', tone:'Tone', sprog:'Sprog', koeb_reklame:'Køb og reklamer', livechat:'Livechat og kommentarer', medier:'I medierne', udbytte:'Det kan barnet få ud af det', foraeldre:'Værd at vide for forældre', andet:'Andet' };
 function kanalSec(it) {
   if (it.k !== 'kanal') return '';
   const yb = it.yb || [], off = yb.filter(x => x[5]), uoff = yb.filter(x => !x[5]), y = it.yt || {};
@@ -406,7 +406,7 @@ function kanalSec(it) {
   const offBody = `${facts.length ? `<ul style="margin:0 0 6px;padding-left:18px;display:grid;gap:8px">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${off.map(item).join('')}</ul>` : off.length ? `<ul style="margin:0 0 6px;padding-left:18px">${off.map(item).join('')}</ul>` : ''}
     ${(y.sen || []).length ? `<div class="muted" style="font-weight:600;margin:8px 0 4px">Seneste videoer</div><ul style="margin:0;padding-left:18px">${y.sen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${ch ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(ch.url)}" target="_blank" rel="noopener">Se kanalen på YouTube</a></p>` : ''}`;
-  const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier og andre kilder, ikke fra YouTube eller kanalen selv. Vi har ikke selv tjekket det, og det kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${uoff.map(item).join('')}</ul>`;
+  const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier, andre kilder og Skærmtjeks egen gennemgang af videoerne, ikke fra YouTube eller kanalen selv. Det er vejledende og kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${uoff.map(item).join('')}</ul>`;
   return `<section class="sec"><h2 class="display">Om kanalen</h2>
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
