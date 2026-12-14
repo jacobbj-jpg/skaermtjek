@@ -435,13 +435,18 @@ function ibW(it) {
   it.w = w; it.wg = wg;
 }
 const IB_EMNE = { uhygge:'Uhygge', vold:'Vold', sprog:'Sprog', temaer:'Temaer', andet:'Andet' };
-function handlingSec(it) {
+// Punkter fra handlingen (Wikipedia, ikke officielt) inde i Uhygge- og Vold-kortene, skjult bag et tryk (kan afsløre slutningen).
+const IB_KAT = ['uhygge', 'vold'];
+function ibFor(it, i) {
+  const p = (it.ib?.p || []).filter(x => x[0] === IB_KAT[i]); if (!p.length) return '';
+  return `<details class="ibd"><summary>Vis hvad der sker <span>(kan afsløre slutningen)</span></summary>${p.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>Fra handlingen på Wikipedia · ikke officielt</small></details>`;
+}
+function ibRest(it) {
   const p = it.ib?.p || []; if (!p.length) return '';
-  const src = [...new Map(p.filter(x => x[3]).map(x => [x[3], x[2]])).entries()];
-  return `<section class="sec"><h2 class="display">Det sker i handlingen</h2><div style="background:var(--sun-soft);border-radius:16px;padding:14px 16px;margin-top:4px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>Fra andre kilder</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">Ikke officielt</span></div>
-    <p style="margin:0 0 8px;font-size:13px">Kort gengivet ud fra handlingen på Wikipedia, ikke fra Medierådet eller tjenesten. Det kan afsløre slutningen, og det er vejledende. Den officielle alder ændres ikke af det her.</p>
-    <ul style="margin:0;padding-left:18px;display:grid;gap:8px">${p.map(x => `<li><b>${esc(IB_EMNE[x[0]] || IB_EMNE.andet)}:</b> ${esc(x[1])}</li>`).join('')}</ul>
-    ${src.length ? `<p class="muted" style="margin:8px 0 0;font-size:12px">Kilde: ${src.map(([u, n]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}${p[0][4] ? ' · læst ' + fmtDate(p[0][4]) : ''}</p>` : ''}</div></section>`;
+  const rest = p.filter(x => !IB_KAT.includes(x[0]));
+  const src = [...new Map(p.filter(x => x[3]).map(x => [x[2], x[3]])).entries()].map(([n, u]) => [u, n]);
+  return `${rest.length ? `<details class="ibd" style="margin-top:10px"><summary>Temaer i handlingen <span>(kan afsløre slutningen)</span></summary>${rest.map(x => `<p>${esc(x[1])}</p>`).join('')}</details>` : ''}
+    <p class="ibsrc"><span>Ikke officielt</span> Punkterne fra handlingen er gengivet kort ud fra ${src.length ? src.map(([u, n]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' og ') : 'Wikipedia'}${p[0][4] ? ', læst ' + fmtDate(p[0][4]) : ''}. De er vejledende og ændrer ikke den officielle alder.</p>`;
 }
 // Apps og spil: officielle oplysninger fra App Store, oversat og forklaret for forældre.
 const ADV_EMNE = [[/Cartoon or Fantasy Violence/, 'tegnet vold'], [/Realistic Violence/, 'realistisk vold'], [/Profanity or Crude Humou?r/, 'grimt sprog eller grov humor'], [/Alcohol, Tobacco, or Drug/, 'alkohol, tobak eller stoffer'], [/Sexual Content/, 'seksuelt indhold eller nøgenhed'], [/Mature\/Suggestive/, 'voksne temaer'], [/Horror\/Fear/, 'uhygge'], [/Simulated Gambling/, 'simuleret gambling'], [/Medical\/Treatment/, 'medicinsk information'], [/Contests/, 'konkurrencer'], [/Loot Boxes/, 'lootbokse (betalte overraskelsespakker)'], [/Unrestricted Web/, 'fri adgang til internettet']];
@@ -552,26 +557,25 @@ function titleView(id) {
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
   <div>${shareBtn('Del siden')}</div>
-  ${guidesFor(it).length || videnFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}${videnFor(it).map(v => `<a href="/beta/viden/${v.k}/"><span aria-hidden="true">i</span> Godt at vide: ${esc(v.t)}</a>`).join('')}</div>` : ''}
+  ${guidesFor(it).length || videnFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}${videnFor(it).map(v => `<a href="/beta/viden/${v.k}/">Godt at vide: ${esc(v.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(e.om || []).length ? `<section class="sec om"><h2 class="display">${OM_ORD[it.k] || 'Om titlen'}</h2>${e.om.map(x => `<p>${esc(clean(x))}</p>`).join('')}${seOgsaa(e).length ? `<p class="seog">Se også: ${seOgsaa(e).map(x => `<a href="${href(x)}">${esc(x.t)}</a> (${esc(maerke(x))})`).join(', ')}</p>` : ''}</section>` : ''}
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser ${it.k === 'spil' ? 'spillet' : 'appen'} ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
   ${kanalSec(it)}${appSec(it)}
-  ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   </div><div class="tside">
+  ${(e.opmaerksom || []).length || watch.length || it.ib ? `<section class="sec"><h2 class="display">Værd at vide</h2>
+    ${andre.length ? `<div class="stack" style="margin-bottom:10px">${andre.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
+    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${perKat[i].length ? perKat[i].map(n => `<p class="wn"><b>${esc(clean(n.titel))}</b>${n.tekst ? ' ' + esc(clean(n.tekst)) : ''}</p>`).join('') : g && l && g !== IB_GRUND ? `<small>${esc(clean(g))}</small>` : ''}${ibFor(it, i)}</div>`).join('')}</div>` : ''}
+    ${ibRest(it)}
+  </section>` : ''}
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}
   ${e.app?.oever ? `<section class="sec"><h2 class="display">Barnet øver</h2><div class="facts">${e.app.oever.map(o => `<span style="background:var(--green-soft);color:#1F4D40">${esc(o)}</span>`).join('')}</div></section>` : ''}
-  ${(e.opmaerksom || []).length || watch.length ? `<section class="sec"><h2 class="display">Værd at vide</h2>
-    ${andre.length ? `<div class="stack" style="margin-bottom:10px">${andre.map(n => note(n, '!', 'var(--coral-soft)', '#B4472D')).join('')}</div>` : ''}
-    ${seen.length ? `<div class="grid">${seen.map(({l,i,g}) => `<div class="w lv${l}"><div class="wh" style="display:flex;align-items:center;gap:8px"><span class="badge" aria-hidden="true" style="width:28px;height:28px;border-radius:9px;background:${WATCH_ICON[i][1]};color:${WATCH_ICON[i][2]};font-weight:800;font-size:13px">${WATCH_ICON[i][0]}</span><span style="font-weight:600;font-size:14px">${WATCH[i]}</span></div><div class="bar" aria-hidden="true"><i class="${l >= 1 ? 'on' : ''}"></i><i class="${l >= 2 ? 'on' : ''}"></i></div><span class="lvl">${l == null ? 'Ikke vurderet' : LEVEL[l]}</span>${perKat[i].length ? perKat[i].map(n => `<p class="wn"><b>${esc(clean(n.titel))}</b>${n.tekst ? ' ' + esc(clean(n.tekst)) : ''}</p>`).join('') : g && l ? `<small>${esc(clean(g))}</small>` : ''}</div>`).join('')}</div>` : ''}
-    ${unseen.length ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Kilderne nævner ikke ${unseen.map(x => WATCH[x.i].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' eller $1')}.</p>` : ''}
-  </section>` : ''}
-  ${handlingSec(it)}
   </div></div><div class="tpair">
   ${(e.tryg || []).length ? `<section class="sec"><h2 class="display">Gør det trygt</h2><ol class="steps">${e.tryg.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol></section>` : ''}
   ${over ? talk(it, age, lim) : ''}
   ${!over && (e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
+  ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/beta/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
