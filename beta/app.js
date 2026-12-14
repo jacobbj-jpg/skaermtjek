@@ -467,7 +467,7 @@ function titleView(id) {
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
-  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk tale' : null, it.pr].filter(Boolean);
+  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk tale' : null, it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
