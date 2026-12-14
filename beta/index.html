@@ -80,6 +80,10 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .note b{display:block;font-size:15px;margin-bottom:2px}
 .note p{margin:0;font-size:14px;line-height:1.45;color:#3B463F}
 .w small{font-size:12px;line-height:1.35;color:var(--muted)}
+.w .lvl{align-self:flex-start;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:10px;background:var(--green-soft);color:#1F4D40}
+.w.lv1 .lvl{background:var(--sun-soft);color:#7A4E00}.w.lv1 .bar i.on{background:#E3A21A}
+.w.lv2 .lvl{background:var(--coral-soft);color:#8A2F17}.w.lv2 .bar i.on{background:var(--coral)}
+.tsrc{margin:12px 20px 0}
 .talk{padding:18px;border-radius:22px;background:var(--sun-soft)}
 .talk h2{margin:0 0 10px;font-size:19px;color:#5C3A00}
 .talk p{margin:0 0 8px;padding:10px 14px;background:#fff;border-radius:16px 16px 16px 4px;font-size:15px;line-height:1.4}
@@ -125,6 +129,25 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
   .page-title .hero img.bigicon{width:180px;height:180px;border-radius:40px}
   .shots{justify-content:center}
   .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* Titelside: indhold til venstre, vurderinger i egen kolonne til højre */
+  .page-title .tgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:36px;align-items:start;max-width:1080px;margin:0 auto;padding:0 20px}
+  .page-title .tmain .card{max-width:none;margin:-90px 0 0}
+  .page-title .tmain .sec,.page-title .tside .sec{max-width:none;margin:28px 0 0}
+  .page-title .tmain .shots{justify-content:flex-start;padding:0}
+  .page-title .tmain h2.display{margin-left:0!important}
+  .page-title .tside .sec:first-child{margin-top:24px}
+  .page-title .tside h2.display{font-size:20px}
+  .page-title .tside .grid{grid-template-columns:1fr;gap:8px}
+  .page-title .tside .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;align-items:center;gap:6px 14px;padding:12px 14px}
+  .page-title .tside .w .lvl{justify-self:end;align-self:center}
+  .page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
+  .page-title .tside .note{padding:12px 14px}
+  .page-title .tpair{display:flex;gap:36px;max-width:1080px;margin:0 auto;padding:0 20px}
+  .page-title .tpair>.sec{flex:1;max-width:none;margin:28px 0 0}
+  .page-title .tpair:empty{display:none}
+  .page-title>.sec{max-width:none;margin:28px 20px 0}
+  .page-title .tsrc{max-width:none;margin:28px 20px 0;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px}
+  .page-title .tsrc a{color:inherit}
 }
 .seo{padding:24px 20px;line-height:1.55;max-width:720px}.seo h1{font-family:'Bricolage Grotesque',sans-serif;font-size:34px;margin:8px 0}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
