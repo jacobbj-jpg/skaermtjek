@@ -41,11 +41,14 @@ function verdict(it, age) {
   if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
+  // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
+  if (age <= 4 && smaaFlag(it)) return { t:`Se sammen med ${age}-årige`, sub:`Lidt ${[(it.w || [])[0] >= 1 && 'uhygge', (it.w || [])[1] >= 1 && 'vold'].filter(Boolean).join(' og ')} ifølge kilderne`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
   if (it.k !== 'app' && it.a === 0) return { t:'Til alle aldre', sub:'Mærket til alle af DR', bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
   return { t:`Trygt valg til ${age} år`, sub: it.k === 'app' ? `App Store: ${it.a}+ · ingen målalder oplyst` : `Mærket fra ${it.a} år`, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };
 }
-function score(it, age) { return (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
+const smaaFlag = it => (it.w || [])[0] >= 1 || (it.w || [])[1] >= 1;
+function score(it, age) { return (age <= 4 && smaaFlag(it) ? -3 : 0) + (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
 function picks(kinds, age) {
   return DB.items.filter(it => kinds.includes(it.k) && fits(it, age) && !(age < 7 && (it.w || []).some(l => l === 2)))
     .sort((a,b) => score(b, age) - score(a, age) || a.t.localeCompare(b.t, 'da'));

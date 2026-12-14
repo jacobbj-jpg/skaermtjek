@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v9: alder = den strengeste officielle mærkning (DR eller dansk mærkning via TMDB). Fx er Dragerytterne "alle" hos DR men 7 år i dansk mærkning.
 // v7: + lk (kan lejes/købes hos, fra JustWatch via TMDB), u (DR-univers: Ramasjang, Ultra, Minisjang, DRTV).
 // v6: kun QA-godkendte titler; + varighed, produktionsland, originalsprog, forsvinder (facts fra v2-felter).
 // v5: + slug (sl) til faste titel-adresser; DR-pladsholderbilleder fjernes automatisk
@@ -46,6 +47,7 @@ Deno.serve(async () => {
         (select array_agg(distinct case p->>'provider_name' when 'Apple TV Store' then 'Apple TV' when 'Amazon Video' then 'Amazon' else p->>'provider_name' end)
            from v2.facts f, jsonb_array_elements(coalesce(f.value->'rent','[]'::jsonb)||coalesce(f.value->'buy','[]'::jsonb)) p
            where f.title_id=t.id and f.field='streaming_dk') as lk,
+        (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='dk_alder' order by f.fetched_at desc limit 1) as dk_alder,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
@@ -76,8 +78,10 @@ Deno.serve(async () => {
       let sl = slugify(r.title_da); if (used.has(sl)) sl = `${sl}-${r.id.slice(0, 4)}`; used.add(sl);
       const card = pick(r.dr_images, ["poster", "square", "tile", "wallpaper"]);
       const hero = pick(r.dr_images, ["tile", "wallpaper", "square", "poster"]);
+      const dk = /^\d+$/.test(r.dk_alder || "") ? Number(r.dk_alder) : null;
+      const strengere = r.kind !== "app" && dk != null && dk > (r.min_age ?? 0);
       return {
-        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: r.min_age, as: r.age_source,
+        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: strengere ? dk : r.min_age, as: strengere ? `Dansk mærkning via TMDB · DR: ${r.min_age ? r.min_age + "+" : "alle"}` : r.age_source,
         d: (r.description || "").slice(0, 400), ds: r.description_source, s: r.summary || undefined,
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
