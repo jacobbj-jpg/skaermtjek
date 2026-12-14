@@ -271,7 +271,7 @@ function guideView(key) {
   window.scrollTo(0, 0);
 }
 // Hvem står bag (vises i Om og Privatliv). Udfyldes med navn, når PO har bekræftet det.
-const ANSVARLIG = { navn: '', mail: 'kontakt@skaermtjek.dk' };
+const ANSVARLIG = { navn: 'Jacob Benedictus Jørgensen', mail: 'kontakt@skaermtjek.dk' };
 const bag = () => `${ANSVARLIG.navn ? esc(ANSVARLIG.navn) + ', ' : ''}<a href="mailto:${ANSVARLIG.mail}">${ANSVARLIG.mail}</a>`;
 const page = (title, body) => { app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">${title}</h1></header><section class="sec prose">${body}</section>`; window.scrollTo(0, 0); };
 function about() {
