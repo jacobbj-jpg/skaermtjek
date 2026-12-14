@@ -50,7 +50,8 @@ const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric'
 // Uden valgt alder: vis kun den officielle mærkning, uden at sammenligne med et barn.
 function neutral(it) {
   if (voksen(it)) return verdict(it, MIN_AGE);
-  const r = range(it), t = r ? `Lavet til ${r[0]}–${r[1]} år` : it.a == null ? 'Ingen aldersmærkning' : `Fra ${Math.max(MIN_AGE, eff(it))} år`;
+  const r = range(it), t = r ? `Lavet til ${r[0]}–${r[1]} år` : it.a == null ? 'Ingen dansk aldersmærkning' : `Fra ${Math.max(MIN_AGE, eff(it))} år`;
+  if (it.ks && it.a == null) return { t, sub: 'Kan findes i søgning, men er ikke med i udvalget, fordi den hverken har dansk mærkning eller en dansk tjeneste', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'i' };
   return { t, sub: (it.as || '') + ' · vælg barnets alder for et konkret svar', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'i' };
 }
 function verdict(it, age) {
@@ -85,7 +86,8 @@ function tagline(it) {
   const bits = [];
   if (it.k === 'app') { if (it.da) bits.push('Dansk tale'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
   else { const p = (it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
-  if (it.p[0]) bits.unshift(POS[it.p[0]]);
+  if (it.ks) bits.unshift(it.ks);
+  if ((it.p || [])[0]) bits.unshift(POS[it.p[0]]);
   return bits.slice(0, 2).join(' · ');
 }
 function art(it, extra = '') {
@@ -96,6 +98,7 @@ function art(it, extra = '') {
 const href = it => it.sl ? `/beta/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/beta/#/t/${it.id}`;
 // Kort dom i barnets alder på kort og i lister (samme farver som titelsiden). Uden alder: den officielle mærkning.
 function shortV(it) {
+  if (it.ks && it.a == null) return { t: 'Ingen dansk aldersmærkning', c: '' };
   if (!hasAge()) return { t: ageText(it), c: '' };
   const age = getAge(), v = verdict(it, age);
   if (v.icon === '✋') return { t: voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Ikke til ${age} år`, c: 'no' };
@@ -330,10 +333,10 @@ function searchAll(q) {
   const names = it => [it.t, ...(it.al || [])];
   const ini = t => norm(t).split(' ').map(w => w[0]).join('');
   const exact = it => names(it).some(a => norm(a).includes(n) || loose(a).includes(l) || loose(a).replace(/ /g, '').includes(ns)) || (n.length >= 2 && !n.includes(' ') && ini(it.t).startsWith(n));
-  const titles = DB.items.filter(exact).sort((a, b) => (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
+  const titles = DB.alle.filter(exact).sort((a, b) => (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
   const seen = new Set(titles.map(x => x.id)), max = ns.length >= 7 ? 2 : ns.length >= 4 ? 1 : 0;
   const dist = it => Math.min(...names(it).flatMap(a => { const w = loose(a), c = w.replace(/ /g, ''); return [lev(ns, c.slice(0, ns.length), max), lev(ns, c, max), ...w.split(' ').map(x => lev(ns, x, max))]; }));
-  const fuzzy = max ? DB.items.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
+  const fuzzy = max ? DB.alle.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
   fuzzy.forEach(x => seen.add(x.id));
   const words = l.split(' ').filter(w => w.length >= 3);
   const txt = it => loose([it.s, it.e?.kort, ...(it.e?.temaer || []), ...(it.g || []), ...(it.e?.situationer || []), ...it.p.map(k => POS[k]), it.d].filter(Boolean).join(' '));
@@ -482,8 +485,8 @@ function mergeW(it) {
   it.w = w; it.wg = wg;
 }
 function titleView(id) {
-  const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
-  const known = hasAge(), age = getAge(), v = known ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
+  const it = DB.alle.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
+  const known = hasAge(), age = getAge(), v = known && it.a != null ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y, it.yt?.kat, it.yt?.sp === 'dansk' ? 'På dansk' : ''].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
@@ -496,6 +499,7 @@ function titleView(id) {
   if (it.ld) facts.push(it.ld.join(', '));
   if (it.yt) { if (it.yt.ab) facts.push(`${Number(it.yt.ab).toLocaleString('da-DK')} abonnenter`); }
   if (it.kb != null) facts.push(it.kb ? 'Har køb i appen' : 'Ingen køb i appen');
+  if (it.ks) facts.unshift(it.ks);
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
@@ -551,7 +555,7 @@ function titleView(id) {
   ${!over && (e.snak_om || []).length ? `<section class="sec talk"><h2 class="display">Snak om det bagefter</h2>${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag skrevet af AI</small></section>` : ''}
   </div>
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/beta/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
   ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
@@ -584,7 +588,7 @@ const GUIDES = [
   { k:'disney', t:'Disney+: junior-tilstand', kort:'En profil med kun børnevenligt indhold', ikon:'D', kilde:'Disney+ Hjælp', url:'https://help.disneyplus.com/da/article/disneyplus-kids-profiles',
     trin:['Åbn Disney+ i mobilappen eller en browser, og gå til din profil.', 'Åbn redigering af profiler, og vælg barnets profil. Den primære profil kan ikke bruges.', 'Slå junior-tilstand til under forældrekontrol, og tryk på Færdig.'] },
 ];
-const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.items.find(x => x.id === id || x.id === String(id).slice(0, 8))).filter(Boolean);
+const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.alle.find(x => x.id === id || x.id === String(id).slice(0, 8))).filter(Boolean);
 const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om serien', kanal:'Om kanalen' };
 const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
 const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
@@ -657,15 +661,21 @@ const ANSVARLIG = { navn: 'Jacob Benedictus Jørgensen', mail: 'hej@skærmtjek.d
 const bag = () => `${ANSVARLIG.navn ? esc(ANSVARLIG.navn) + ', ' : ''}<a href="mailto:${ANSVARLIG.href}">${ANSVARLIG.mail}</a>`;
 const page = (title, body) => { app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">${title}</h1></header><section class="sec prose">${body}</section>`; window.scrollTo(0, 0); };
 function about() {
-  page('Om skærmtjek', `<p>En gratis guide til forældre om film, serier og apps til børn. Ingen konto, ingen reklamer og ingen sporing.</p>
-  <h2>Hvor kommer oplysningerne fra?</h2>
-  <p><b>Fakta</b> som alder, beskrivelse og hvor titlen kan ses, hentes automatisk fra DR, TMDB, JustWatch og App Store. Titel, alder og platform ændrer vi ikke.</p>
-  <p><b>Teksterne og vurderingerne</b> skrives af AI ud fra kilderne. Kilderne står under hver titel. Siger kilderne intet om noget, står der "Ikke vurderet".</p>
-  <h2>Vigtigt at vide</h2>
-  <p>Vurderingerne er vejledende og kan indeholde fejl. De er ikke en officiel aldersmærkning. Den officielle mærkning fra DR, Medierådet for Børn og Unge eller App Store står ved hver titel. Du kender selv dit barn bedst.</p>
+  page('Om skærmtjek', `<p>En gratis guide til forældre om film, serier, apps, spil og YouTube-kanaler til børn. Ingen konto, ingen reklamer og ingen sporing.</p>
+  <h2>Hvem står bag?</h2>
+  <p>Skærmtjek er lavet af Jacob Benedictus Jørgensen, en forælder, der manglede ét samlet overblik over, hvad børn kan se, spille og hente.</p>
+  <h2>Hvorfor?</h2>
+  <p>Svarene findes allerede, men de er spredt ud over Medierådet, PEGI, App Store og streamingtjenesterne. Skærmtjek samler dem ét sted, så du hurtigt kan se, om noget passer til dit barns alder, og hvorfor.</p>
+  <h2 id="metode">Sådan vurderer vi</h2>
+  <p><b>1. Den officielle mærkning kommer altid først</b>, fra DR, Medierådet, PEGI og App Store. Den ændrer vi aldrig.</p>
+  <p><b>2. Fakta</b> som beskrivelse, alder og hvor titlen findes, hentes automatisk fra DR, TMDB, JustWatch, App Store, PEGI og YouTube. Det opdateres hver måned, og nogle lister hver uge.</p>
+  <p><b>3. Ovenpå skriver AI</b> korte tekster og vurderinger ud fra kilderne. Kilden står altid ved. Siger kilderne intet, står der "Ikke vurderet". Er en kilde ikke officiel, står det tydeligt.</p>
+  <p>Vurderingerne er vejledende og kan indeholde fejl. De er ikke en officiel aldersmærkning. Du kender selv dit barn bedst.</p>
+  <h2>Uafhængig</h2>
+  <p>Ingen reklamer, ingen betaling fra udbydere, ingen affiliate-links og ingen sporing. Skærmtjek tjener ikke penge på, hvad du vælger.</p>
   <h2>Kontakt</h2>
-  <p>Ser du en fejl, eller har du spørgsmål? Skriv til ${bag()}.</p>
-  <p><a href="/beta/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/beta/#/tilgaengelighed">Tilgængelighed</a></p>
+  <p>Skriv til ${bag()}, eller brug "Meld en fejl" på hver titelside.</p>
+  <p><a href="/beta/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/beta/#/tilgaengelighed">Tilgængelighed</a> · <a href="/beta/#/viden">Godt at vide</a></p>
   <h2>Rettigheder og kilder</h2>
   <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
 }
@@ -707,8 +717,8 @@ function route() {
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
 }
-fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(mergeW); route(); window.addEventListener('hashchange', route); })
+fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(mergeW); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});

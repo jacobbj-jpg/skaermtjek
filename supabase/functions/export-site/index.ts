@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v20: + ks (kun i søgning, fx danske klassikere uden dansk tjeneste) – med selvom de ikke har en aktiv platform.
 // v19: + ap (App Store: udgiver, advarsler, privatliv, aldersgrænse); app-beskrivelser op til 1200 tegn.
 // v18: yb op til 20 punkter à 400 tegn (dybe kanalprofiler).
 // v17: + yb (kanal_berigelse: kildemærkede oplysninger om YouTube-kanaler).
@@ -71,10 +72,11 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='privatliv' and f.source='App Store-side' limit 1) as priv,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='billede' order by f.fetched_at desc limit 1) as bil,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
+        (select f.value->>'tekst' from v2.facts f where f.title_id=t.id and f.field='kun_soegning' limit 1) as ks,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
-    const live = rows.filter((r: any) => (r.platforms || []).length);
+    const live = rows.filter((r: any) => (r.platforms || []).length || r.ks);
 
     // DR-billeder: find pladsholdere (samme indhold hos mange titler) og spring dem over.
     const urls: string[] = [];
@@ -116,7 +118,7 @@ Deno.serve(async () => {
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
         p: r.positives ? ["laererigt", "roligt_tempo", "faelles"].filter((k) => r.positives[k]?.ja === true) : [],
-        src: r.sources || [], pl: r.platforms, y: r.tmdb?.year || undefined, g: r.tmdb?.genres || undefined, c: r.category || undefined,
+        src: r.sources || [], pl: r.platforms || [], y: r.tmdb?.year || undefined, g: r.tmdb?.genres || undefined, c: r.category || undefined,
         vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
         // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
         pop: r.kind === "app" || r.kind === "spil" ? (Number(r.app_votes) > 0 ? Number(r.app_votes) : undefined) : (r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined),
@@ -146,7 +148,7 @@ Deno.serve(async () => {
         yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 20).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
         // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.
         nm: (r.kind === "film" || r.kind === "serie") && r.nmax?.maks > (alder ?? 0) ? [r.nmax.maks, r.nmax.hvem] : undefined,
-        al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
+        ks: r.ks || undefined, al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
       };
     });
     if (items.length < 200) throw new Error(`Kun ${items.length} titler - eksport stoppet`);
