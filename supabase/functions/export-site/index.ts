@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v12: pop for apps = antal bedømmelser i App Store (userRatingCount).
 // v11: + pop (antal stemmer på TMDB) til sorteringen "Mest kendte".
 // v10: + mr (App Stores målalder "Made for Ages"), kb (køb i appen), ak (DR's egne aktuelle lister). Kører også ugentligt mandag.
 // v9: alder = den strengeste officielle mærkning (DR eller dansk mærkning via TMDB). Fx er Dragerytterne "alle" hos DR men 7 år i dansk mærkning.
@@ -35,6 +36,7 @@ Deno.serve(async () => {
         (select p.raw->'images' from v2.platform_items p where p.title_id=t.id and p.platform='drtv' and p.raw->'images' is not null limit 1) as dr_images,
         (select p.raw->>'icon' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as icon,
         (select p.raw->'screenshots' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as shots,
+        (select (p.raw->>'userRatingCount')::bigint from v2.platform_items p where p.title_id=t.id and p.platform='appstore' and p.raw ? 'userRatingCount' limit 1) as app_votes,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='app_fakta' limit 1) as app,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb,
         (select f.source_url from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb_url,
@@ -93,8 +95,8 @@ Deno.serve(async () => {
         p: r.positives ? ["laererigt", "roligt_tempo", "faelles"].filter((k) => r.positives[k]?.ja === true) : [],
         src: r.sources || [], pl: r.platforms, y: r.tmdb?.year || undefined, g: r.tmdb?.genres || undefined, c: r.category || undefined,
         vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
-        // Kendthed til sortering: antal stemmer på TMDB (film/serier). Ingen vurdering, kun hvor mange der kender titlen.
-        pop: r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined,
+        // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
+        pop: r.kind === "app" || r.kind === "spil" ? (Number(r.app_votes) > 0 ? Number(r.app_votes) : undefined) : (r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined),
         x: r.dr_extra || undefined,
         img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : undefined),
         hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : undefined),
