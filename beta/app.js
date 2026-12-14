@@ -86,6 +86,11 @@ function home() {
   const rows = ROWS.map(r => ({ ...r, items: byGodt(picks(r.kinds, age)).slice(0, 12) })).filter(r => r.items.length);
   // Nyt denne måned: titler, der er kommet til inden for 31 dage. Den første import tæller ikke som nyt.
   const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
+  // Sæsonhylde: "Jul på skærmen" fra 15. november til 6. januar. Titler med jul i titel eller beskrivelse.
+  const now = new Date(), m = now.getMonth(), dd = now.getDate();
+  const isJul = (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6);
+  const JUL = /(^|[^a-zæøå])jul(?!i)/i;
+  const jul = isJul ? byGodt(DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age))).sort((a,b) => score(b, age) - score(a, age)).slice(0, 15) : [];
   const fresh = byGodt(DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age))).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)).slice(0, 12);
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
@@ -96,6 +101,7 @@ function home() {
   ${ageChips(age)}
   ${godtChips(all)}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
+  ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
   ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0">Opdateret ${fmtDate(DB.updated)}</p>`;
