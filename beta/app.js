@@ -68,6 +68,7 @@ function verdict(it, age) {
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if ((it.w || []).some(l => l === 2)) return { t:`Se sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
+  if (age <= 5 && it.nm && it.nm[0] > age) return { t:`Se sammen med ${age}-årige`, sub:`${it.a ? `Mærket fra ${it.a} år i Danmark` : "Tilladt for alle i Danmark"}, men ${it.nm[1]} mærker den fra ${it.nm[0]} år`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   if (age <= 4 && smaaFlag(it)) return { t:`Se sammen med ${age}-årige`, sub:`Lidt ${[(it.w || [])[0] >= 1 && 'uhygge', (it.w || [])[1] >= 1 && 'vold'].filter(Boolean).join(' og ')} ifølge kilderne`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
   if (it.k !== 'app' && it.a === 0) return { t:'Til alle aldre', sub:'Mærket til alle af DR', bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' };

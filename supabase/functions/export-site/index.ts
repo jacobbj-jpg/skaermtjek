@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v16: + nm (strengeste enkelte naboland, når det er strengere end alderen).
 // v15: + nabolandenes mærkning (nord) når DK siger alle, + billede-fact (img/hero fallback, ik kilde, it ikon-type), yt.kat/sp.
 // v14: + yt (YouTube-kanaler: lavet til børn, x af 25 seneste, abonnenter, handle, seneste videotitler).
 // v13: + sm (sociale medier: tjenestens egen mindstealder efter vilkår, link, navn).
@@ -62,6 +63,7 @@ Deno.serve(async () => {
         (select jsonb_build_object('kat', f.value->>'kategori', 'sp', nullif(f.value->>'sprog',''), 'b', f.value->'lavet_til_boern', 'sb', f.value->>'seneste_lavet_til_boern', 'ab', f.value->'abonnenter', 'h', f.value->>'handle', 'rek', f.value->'reklame_i_seneste',
            'sen', (select jsonb_agg(x->>'titel') from (select jsonb_array_elements(f.value->'seneste') x limit 5) q)) from v2.facts f where f.title_id=t.id and f.field='youtube_kanal' limit 1) as yt,
         (select to_jsonb(n) from v2.nordisk_alder(t.id) n where n.alder is not null) as nord,
+        (select to_jsonb(m) from v2.nabo_max(t.id) m) as nmax,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='billede' order by f.fetched_at desc limit 1) as bil,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
@@ -133,6 +135,8 @@ Deno.serve(async () => {
         // v13: sociale medier: tjenestens egen mindstealder (vilkår), link og navn.
         sm: Array.isArray(r.sm) && r.sm[0] != null ? [Number(r.sm[0]), r.sm[1], r.sm[2]] : undefined,
         yt: r.yt || undefined,
+        // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.
+        nm: (r.kind === "film" || r.kind === "serie") && r.nmax?.maks > (alder ?? 0) ? [r.nmax.maks, r.nmax.hvem] : undefined,
         al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
       };
     });
