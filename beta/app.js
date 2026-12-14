@@ -90,7 +90,9 @@ function home() {
   const now = new Date(), m = now.getMonth(), dd = now.getDate();
   const isJul = (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6);
   const JUL = /(^|[^a-zæøå])jul(?!i)/i;
-  const jul = isJul ? byGodt(DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age))).sort((a,b) => score(b, age) - score(a, age)).slice(0, 15) : [];
+  // Julekalendere (ifølge kildens beskrivelse) står forrest på hylden.
+  const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
+  const jul = isJul ? byGodt(DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age))).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)).slice(0, 15) : [];
   const fresh = byGodt(DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age))).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)).slice(0, 12);
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
