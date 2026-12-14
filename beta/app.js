@@ -34,9 +34,13 @@ const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it)); };
 const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
+// Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, aldrig i børneudvalget (fits stopper ved 12 år).
+const voksen = it => it.a != null && it.a >= 15;
+const maerke = it => /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : `${it.a}+`;
 const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' }) : '';
 
 function verdict(it, age) {
+  if (voksen(it)) return { t:`Ikke til børn – ${maerke(it)}`, sub:`Officiel mærkning: ${it.as || it.a + '+'}`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   const r = range(it), made = r ? `Lavet til ${r[0]}–${r[1]} år` : '';
   if (r && age < r[0]) return { t:`Vent til ${r[0]} år`, sub:made, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (r && age > r[1] + 1) return { t:'Mest til yngre børn', sub:made, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
@@ -72,7 +76,7 @@ function art(it, extra = '') {
 }
 const href = it => it.sl ? `/beta/titel/${it.sl}/` : `/beta/#/t/${it.id}`;
 const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age">${ageText(it)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
-const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b><span>${esc(ageText(it))} · ${esc(tagline(it))}</span></div></a>`;
+const li = it => `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b>${voksen(it) ? `<span class="adult">Ikke til børn · ${esc(maerke(it))}</span>` : `<span>${esc(ageText(it))} · ${esc(tagline(it))}</span>`}</div></a>`;
 
 // Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
 const AGES = [2,3,4,5,6,7,8,9,10,11,12];
@@ -208,14 +212,23 @@ function listView(key) {
   bindGodt(() => listView(key));
 }
 function searchView(q = '') {
-  app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier og apps</p></header>
+  app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier, apps og spil</p></header>
   <div class="search"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q2" style="position:absolute;left:-9999px">Søg</label><input id="q2" placeholder="Fx Bluey, LEGO, Pokémon" value="${esc(q)}" autocomplete="off"></div>
   <div id="res" class="list" style="margin-top:16px"></div>`;
   const inp = document.getElementById('q2'), res = document.getElementById('res');
   const run = () => { const n = norm(inp.value), l = loose(inp.value); if (n.length < 2) { res.innerHTML = '<p class="empty">Skriv mindst to bogstaver.</p>'; return; }
-    const hits = DB.items.filter(it => norm(it.t).includes(n) || loose(it.t).includes(l) || (it.al || []).some(a => norm(a).includes(n) || loose(a).includes(l))).sort((a,b) => (norm(a.t).startsWith(n) ? -1 : 0) - (norm(b.t).startsWith(n) ? -1 : 0)).slice(0, 40);
-    res.innerHTML = hits.length ? hits.map(li).join('') : `<p class="empty">Ingen titler fundet for "${esc(inp.value)}".<br>Vi tilføjer nye titler hver måned.</p>`; };
+    // Forkortelser: "gta" finder Grand Theft Auto (forbogstaverne i titlen).
+    const ini = t => norm(t).split(' ').map(w => w[0]).join('');
+    const hits = DB.items.filter(it => norm(it.t).includes(n) || (n.length >= 2 && !n.includes(' ') && ini(it.t).startsWith(n)) || loose(it.t).includes(l) || (it.al || []).some(a => norm(a).includes(n) || loose(a).includes(l))).sort((a,b) => (norm(a.t).startsWith(n) ? -1 : 0) - (norm(b.t).startsWith(n) ? -1 : 0)).slice(0, 40);
+    res.innerHTML = hits.length ? hits.map(li).join('') : noHits(inp.value.trim()); };
   inp.oninput = run; run(); if (!q) inp.focus();
+}
+// Ingen resultater: sig det ærligt, og vis hvor man selv kan slå alderen op. Appen gemmer ikke søgninger; "Meld titlen" åbner en mail.
+function noHits(q) {
+  return `<div class="w" style="padding:18px;gap:12px"><b style="font-size:17px">Vi har ikke vurderet "${esc(q)}" endnu</b>
+  <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">Vi tilføjer nye titler hver måned. Indtil da kan du slå den officielle aldersmærkning op her:</p>
+  <div class="glinks"><a href="https://pegi.info/search-pegi?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Spil: søg hos PEGI →</a><a href="https://medieraadet.dk" target="_blank" rel="noopener">Film og serier: Medierådet for Børn og Unge →</a></div>
+  <a class="cta" href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Ønske om titel: ' + q)}&body=${encodeURIComponent('Hej skærmtjek\n\nI må gerne vurdere: ' + q + '\n')}">Meld titlen til os <span aria-hidden="true">✉</span></a></div>`;
 }
 const backSvg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
 const SIT_ICON = { 'Før sengetid':'☾', 'Kort pause':'◷', 'Hyggestund sammen':'♥', 'Lære noget':'✎', 'Når I har god tid':'◎' };
