@@ -23,7 +23,8 @@ const MIN_AGE = 2;
 const getAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
 const setAge = a => { try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
-const range = it => { const r = it.k === 'app' ? it.e?.app?.maalalder : null; return r ? [Math.max(MIN_AGE, r[0]), Math.max(MIN_AGE, r[1])] : null; };
+// Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
+const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder) : null; return r ? [Math.max(MIN_AGE, r[0]), Math.max(MIN_AGE, r[1])] : null; };
 // Øvre alder for DR-titler ud fra DR's egen kanal: Minisjang (de mindste), Ramasjang (yngre børn), Ultra (7–12 år).
 // Ramasjang-titler mærket fra 7 år hører til de lidt ældre. Uden kanal (fx DR1) er der ingen øvre grænse.
 const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisjang:3, Ramasjang: it.a >= 7 ? 11 : 8, Ultra:12 }[it.u] ?? null; };
@@ -80,15 +81,17 @@ const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skys
 const svc = k => (PLATFORM[k] || k).split(' · ')[0];
 const pref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const savePref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-let MINE = pref('tjenester', []), GRATIS = pref('gratis', false);
+let MINE = pref('tjenester', []), GRATIS = pref('gratis', false), UKOEB = pref('udenkoeb', false);
 const isSee = it => it.k === 'film' || it.k === 'serie';
 const isFree = it => isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
 // Apps og spil påvirkes ikke af "jeres tjenester"; de hentes i App Store.
 const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.includes(p.p));
-const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)));
+// Uden køb i appen: kun apps, som App Store siger ikke har køb i appen. Film og serier påvirkes ikke.
+const noBuy = it => isSee(it) || it.kb === false;
+const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)));
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
 function visKunChips() {
-  return `<div class="rail" style="margin-top:12px" role="group" aria-label="Vis kun"><button class="chip" data-mine aria-pressed="${MINE.length > 0}"><span aria-hidden="true" style="margin-right:6px">▣</span>${MINE.length ? `Jeres tjenester <span class="n">${MINE.length}</span>` : 'Vælg jeres tjenester'}</button><button class="chip" data-gratis aria-pressed="${GRATIS}"><span aria-hidden="true" style="margin-right:6px">0 kr</span>Kun gratis</button></div>`;
+  return `<div class="rail" style="margin-top:12px" role="group" aria-label="Vis kun"><button class="chip" data-mine aria-pressed="${MINE.length > 0}"><span aria-hidden="true" style="margin-right:6px">▣</span>${MINE.length ? `Jeres tjenester <span class="n">${MINE.length}</span>` : 'Vælg jeres tjenester'}</button><button class="chip" data-gratis aria-pressed="${GRATIS}"><span aria-hidden="true" style="margin-right:6px">0 kr</span>Kun gratis</button><button class="chip" data-udenkoeb aria-pressed="${UKOEB}"><span aria-hidden="true" style="margin-right:6px">⊘</span>Apps uden køb</button></div>`;
 }
 function openMine(rerender) {
   document.getElementById('mine')?.remove();
@@ -106,6 +109,7 @@ function godtChips(items) {
   return `<p class="muted" style="margin:16px 20px 8px;font-weight:600">Godt til</p><div class="rail" role="group" aria-label="Godt til">${chips.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]} <span class="n">${c.n}</span></button>`).join('')}</div>`;
 }
 function bindGodt(rerender) {
+  app.querySelectorAll('[data-udenkoeb]').forEach(b => b.onclick = () => { UKOEB = !UKOEB; savePref('udenkoeb', UKOEB); rerender(); });
   app.querySelectorAll('[data-gratis]').forEach(b => b.onclick = () => { GRATIS = !GRATIS; savePref('gratis', GRATIS); rerender(); });
   app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
   app.querySelectorAll('[data-godt]').forEach(b => b.onclick = () => {
@@ -127,6 +131,11 @@ function home() {
   // Julekalendere (ifølge kildens beskrivelse) står forrest på hylden.
   const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
   const jul = isJul ? byGodt(DB.items.filter(it => (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age))).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)).slice(0, 15) : [];
+  // Aktuelt på DR: DR's egne lister lige nu (fx nye og populære serier). Titler fra julehylden gentages ikke.
+  const julIds = new Set(jul.map(x => x.id));
+  const aktuelt = byGodt(DB.items.filter(it => it.ak && fits(it, age) && !julIds.has(it.id))).sort((a,b) => score(b, age) - score(a, age)).slice(0, 15);
+  // Kom godt i gang: apps, som App Store siger er lavet til barnets alder. Apps uden køb først.
+  const start = byGodt(DB.items.filter(it => it.k === 'app' && it.mr && fits(it, age))).sort((a,b) => (a.kb === false ? 0 : 1) - (b.kb === false ? 0 : 1) || score(b, age) - score(a, age)).slice(0, 12);
   const fresh = byGodt(DB.items.filter(it => it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age))).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)).slice(0, 12);
   app.innerHTML = `
   <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
@@ -139,6 +148,8 @@ function home() {
   ${godtChips(visKun(all))}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
   ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
+  ${aktuelt.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:13px">DR</span><h2 class="display">Aktuelt på DR</h2></div><div class="rail">${aktuelt.map(tile).join('')}</div></section>` : ''}
+  ${start.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff;font-weight:800;font-size:14px">◆</span><h2 class="display">Kom godt i gang: apps til ${age} år</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Lavet til alderen ifølge App Store. Apps uden køb står først.</p><div class="rail">${start.map(tile).join('')}</div></section>` : ''}
   ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
   ${rows.map(r => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${r.color};color:#fff;font-weight:800;font-size:14px">${r.icon}</span><h2 class="display">${r.name}</h2><a href="/beta/#/liste/${r.key}${godtQs()}">Se alle</a></div><div class="rail">${r.items.map(tile).join('')}</div></section>`).join('') || `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Alle guides</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>
@@ -179,6 +190,7 @@ function titleView(id) {
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
+  if (it.kb != null) facts.push(it.kb ? 'Har køb i appen' : 'Ingen køb i appen');
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
   const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];

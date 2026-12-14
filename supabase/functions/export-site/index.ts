@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v10: + mr (App Stores målalder "Made for Ages"), kb (køb i appen), ak (DR's egne aktuelle lister). Kører også ugentligt mandag.
 // v9: alder = den strengeste officielle mærkning (DR eller dansk mærkning via TMDB). Fx er Dragerytterne "alle" hos DR men 7 år i dansk mærkning.
 // v7: + lk (kan lejes/købes hos, fra JustWatch via TMDB), u (DR-univers: Ramasjang, Ultra, Minisjang, DRTV).
 // v6: kun QA-godkendte titler; + varighed, produktionsland, originalsprog, forsvinder (facts fra v2-felter).
@@ -48,6 +49,9 @@ Deno.serve(async () => {
            from v2.facts f, jsonb_array_elements(coalesce(f.value->'rent','[]'::jsonb)||coalesce(f.value->'buy','[]'::jsonb)) p
            where f.title_id=t.id and f.field='streaming_dk') as lk,
         (select f.value #>> '{}' from v2.facts f where f.title_id=t.id and f.field='dk_alder' order by f.fetched_at desc limit 1) as dk_alder,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='maalalder' and f.source='App Store-side' limit 1) as maalalder,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='koeb_i_appen' and f.source='App Store-side' limit 1) as koeb,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='dr_aktuel' limit 1) as aktuel,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
@@ -99,6 +103,9 @@ Deno.serve(async () => {
         fv: r.forsvinder && r.forsvinder >= today ? r.forsvinder : undefined,
         lk: r.lk?.length ? r.lk : undefined,
         u: r.univers || undefined,
+        mr: r.maalalder?.til != null ? [r.maalalder.fra ?? 0, r.maalalder.til] : undefined,
+        kb: typeof r.koeb === "boolean" ? r.koeb : undefined,
+        ak: Array.isArray(r.aktuel) && r.aktuel.length ? r.aktuel.map((a: any) => ({ l: a.liste, u: a.univers, b: a.badge || undefined })) : undefined,
         al: (r.aliases || []).filter((x: string) => x && x !== r.title_da).slice(0, 6), ch: r.checked, nu: r.created_at,
       };
     });
