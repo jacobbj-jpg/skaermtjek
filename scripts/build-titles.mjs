@@ -27,6 +27,7 @@ function body(it) {
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
   <p>${esc(e.kort || it.s || it.d || '')}</p>
   ${(it.pl || []).length ? `<p>Kan ses/hentes på: ${it.pl.map((p) => esc(PLATFORM[p.p] || p.p)).join(', ')}</p>` : ''}
+  ${(it.lk || []).length ? `<p>Kan lejes eller købes hos: ${esc(it.lk.join(', '))}</p>` : ''}
   ${list('Det gode', e.godt)}${list('Værd at vide', e.opmaerksom)}${list('Gør det trygt', e.tryg)}
 </article>`;
 }
