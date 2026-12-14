@@ -53,7 +53,7 @@ function picks(kinds, age) {
 function tagline(it) {
   const bits = [];
   if (it.k === 'app') { if (it.da) bits.push('Dansk'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
-  else { const p = (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
+  else { const p = (it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
   if (it.p[0]) bits.unshift(POS[it.p[0]]);
   return bits.slice(0, 2).join(' · ');
 }
@@ -72,7 +72,30 @@ function ageChips(age) {
 // "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
 let GODT = '';
 const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾' };
-const byGodt = items => GODT ? items.filter(it => it.p.includes(GODT)) : items;
+// "Vis kun": familiens egne valg (gratis, jeres tjenester). Gemmes kun på telefonen og sorterer kun fra.
+const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skyshowtime','hbomax','appletv','nordiskfilmplus','filmstriben'];
+const svc = k => (PLATFORM[k] || k).split(' · ')[0];
+const pref = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const savePref = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let MINE = pref('tjenester', []), GRATIS = pref('gratis', false);
+const isSee = it => it.k === 'film' || it.k === 'serie';
+const isFree = it => isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
+// Apps og spil påvirkes ikke af "jeres tjenester"; de hentes i App Store.
+const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.includes(p.p));
+const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)));
+const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
+function visKunChips() {
+  return `<div class="rail" style="margin-top:12px" role="group" aria-label="Vis kun"><button class="chip" data-mine aria-pressed="${MINE.length > 0}"><span aria-hidden="true" style="margin-right:6px">▣</span>${MINE.length ? `Jeres tjenester <span class="n">${MINE.length}</span>` : 'Vælg jeres tjenester'}</button><button class="chip" data-gratis aria-pressed="${GRATIS}"><span aria-hidden="true" style="margin-right:6px">0 kr</span>Kun gratis</button></div>`;
+}
+function openMine(rerender) {
+  document.getElementById('mine')?.remove();
+  const d = document.createElement('dialog'); d.id = 'mine'; d.className = 'sheet';
+  d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Jeres tjenester</h2><p class="muted" style="margin:0 0 14px;font-size:14px;line-height:1.45">Film og serier vises kun, hvis de findes på noget, I har. Apps vises altid. Valget gemmes kun på denne enhed.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Gem</button></div></form>`;
+  document.body.append(d); d.showModal();
+  d.querySelector('[data-clear]').onclick = () => d.querySelectorAll('input').forEach(i => i.checked = false);
+  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+  d.addEventListener('close', () => { if (d.returnValue === 'ok') { MINE = [...d.querySelectorAll('input:checked')].map(i => i.value); savePref('tjenester', MINE); rerender(); } d.remove(); });
+}
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
 function godtChips(items) {
   const chips = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
@@ -80,6 +103,8 @@ function godtChips(items) {
   return `<p class="muted" style="margin:16px 20px 8px;font-weight:600">Godt til</p><div class="rail" role="group" aria-label="Godt til">${chips.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]} <span class="n">${c.n}</span></button>`).join('')}</div>`;
 }
 function bindGodt(rerender) {
+  app.querySelectorAll('[data-gratis]').forEach(b => b.onclick = () => { GRATIS = !GRATIS; savePref('gratis', GRATIS); rerender(); });
+  app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
   app.querySelectorAll('[data-godt]').forEach(b => b.onclick = () => {
     GODT = GODT === b.dataset.godt ? '' : b.dataset.godt;
     history.replaceState(null, '', location.pathname + location.hash.split('?')[0] + godtQs());
@@ -107,7 +132,8 @@ function home() {
   <section style="position:relative;padding:34px 20px 0"><p style="margin:0 0 6px;font-size:14px;font-weight:600;color:var(--green)">Udvalg til jer</p>
   <h1 class="display" style="margin:0;font-size:38px;line-height:1.02;max-width:300px">Godt til en <span style="white-space:nowrap">${age}-årig</span></h1></section>
   ${ageChips(age)}
-  ${godtChips(all)}
+  ${visKunChips()}
+  ${godtChips(visKun(all))}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Er det okay? Søg en titel" autocomplete="off"></form>
   ${jul.length >= 3 ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#C8423A;color:#fff;font-weight:800;font-size:14px">❄</span><h2 class="display">Jul på skærmen</h2></div><div class="rail">${jul.map(tile).join('')}</div></section>` : ''}
   ${fresh.length ? `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">★</span><h2 class="display">Nyt denne måned</h2></div><div class="rail">${fresh.map(tile).join('')}</div></section>` : ''}
@@ -119,7 +145,7 @@ function home() {
 function listView(key) {
   const r = ROWS.find(x => x.key === key) || ROWS[0]; const age = getAge(); const all = picks(r.kinds, age); const items = byGodt(all);
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${r.name} til ${age} år</h1></header>
-  ${ageChips(age)}${godtChips(all)}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  ${ageChips(age)}${visKunChips()}${godtChips(visKun(all))}<p class="muted" style="margin:14px 20px 12px">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   app.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); listView(key); });
   bindGodt(() => listView(key));
 }
@@ -141,7 +167,7 @@ function titleView(id) {
   const it = DB.items.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
   const age = getAge(), v = verdict(it, age), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : 'Spil', it.y].filter(Boolean).join(' · ');
-  const pl = (it.pl || [])[0];
+  const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
@@ -171,7 +197,7 @@ function titleView(id) {
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div>${e.tempo.grund ? `<span class="muted" style="margin-top:-8px">${esc(e.tempo.grund)}</span>` : ''}` : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
-  ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.slice(1).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
+  ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
   </section>

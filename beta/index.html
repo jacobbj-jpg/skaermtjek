@@ -25,6 +25,11 @@ button,input{font-family:inherit;color:inherit}
 .rail>*{scroll-snap-align:start}
 .chip{flex:0 0 auto;height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.sheet{border:0;border-radius:24px;padding:22px;max-width:420px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(30,42,36,.25)}
+.sheet::backdrop{background:rgba(30,42,36,.4)}
+.sheet .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;background:var(--card);font-size:14.5px;cursor:pointer}
+.sheet input{width:18px;height:18px;accent-color:var(--green)}
 .chip .n{margin-left:4px;font-size:12px;font-weight:500;color:var(--muted)}
 .chip[aria-pressed=true] .n{color:#C9D1CC}
 .search{margin:16px 20px 0;display:flex;align-items:center;gap:10px;height:50px;padding:0 16px;background:var(--card);border-radius:25px;box-shadow:0 1px 0 rgba(30,42,36,.06)}
