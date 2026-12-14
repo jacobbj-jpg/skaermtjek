@@ -8,8 +8,44 @@ const SITE = 'https://skaermtjek.dk';
 const INDEX = true; // /beta er åben for søgemaskiner (facitliste med 0 afvigelser, 14/12-2026)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PLATFORM = { drtv: 'DR TV', netflix: 'Netflix', disney: 'Disney+', viaplay: 'Viaplay', tv2play: 'TV 2 Play', hbomax: 'HBO Max', skyshowtime: 'SkyShowtime', primevideo: 'Prime Video', appletv: 'Apple TV+', nordiskfilmplus: 'Nordisk Film+', filmstriben: 'Filmstriben', appstore: 'App Store' };
-const KIND = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil' };
+const PLATFORM = { drtv: 'DR TV', netflix: 'Netflix', disney: 'Disney+', viaplay: 'Viaplay', tv2play: 'TV 2 Play', hbomax: 'HBO Max', skyshowtime: 'SkyShowtime', primevideo: 'Prime Video', appletv: 'Apple TV+', nordiskfilmplus: 'Nordisk Film+', filmstriben: 'Filmstriben', appstore: 'App Store', playstation: 'PlayStation', xbox: 'Xbox', nintendo: 'Nintendo Switch', pc: 'PC', youtube: 'YouTube', googleplay: 'Google Play' };
+const KIND = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'YouTube-kanal' };
+const BEST = { film: 'filmen', serie: 'serien', app: 'appen', spil: 'spillet', kanal: 'kanalen' };
+const ROMAN = { II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+// Navne, forældre søger på: "GTA 6" for "Grand Theft Auto VI", plus aliaser fra kataloget.
+function aliases(it) {
+  const out = new Set(it.al || []);
+  let t = it.t.replace(/\b(II|III|IV|V|VI|VII|VIII|IX|X)\b\s*$/, (m) => ROMAN[m]);
+  if (t !== it.t) out.add(t);
+  if (/^Grand Theft Auto/i.test(it.t)) out.add(t.replace(/^Grand Theft Auto/i, 'GTA'));
+  if (/^EA SPORTS FC/i.test(it.t)) out.add(it.t.replace(/^EA SPORTS /i, ''));
+  out.delete(it.t);
+  return [...out].sort((a, b) => a.length - b.length).slice(0, 3);
+}
+const W = ['uhygge', 'vold', 'sprog', 'koeb_reklamer', 'kontakt_fremmede'];
+const op = (it, k) => (it.e?.opmaerksom || []).filter((n) => n.kategori === k);
+const lvl = (it, k) => (it.w || [])[W.indexOf(k)];
+// Spørgsmål og svar til FAQ (vises på siden og som FAQPage-data). Kun svar, vi har kilder til.
+function faq(it) {
+  const t = it.t, out = [], al = aliases(it);
+  out.push([`Hvilken alder er ${t}${al.length ? ` (${al[0]})` : ''} til?`, `${ageText(it)}.${it.a >= 15 ? ` ${t} er ikke lavet til børn.` : ''}${it.e?.kort ? ' ' + it.e.kort : ''}`]);
+  const kb = op(it, 'koeb_reklamer');
+  if (kb.length) out.push([`Er der køb i ${t}?`, kb.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
+  else if (it.kb != null) out.push([`Er der køb i ${t}?`, it.kb ? 'Ja, App Store oplyser køb i appen.' : 'Nej, App Store oplyser ingen køb i appen.']);
+  const ko = op(it, 'kontakt_fremmede');
+  if (ko.length) out.push([`Kan man chatte med fremmede i ${t}?`, ko.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
+  const vo = [...op(it, 'vold'), ...op(it, 'uhygge')];
+  if (vo.length) out.push([`Er ${t} voldsomt eller uhyggeligt?`, vo.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
+  if ((it.e?.tryg || []).length) out.push([`Hvordan gør jeg ${t} trygt for mit barn?`, it.e.tryg.join(' ')]);
+  return out;
+}
+const tags = (x) => new Set([...(x.g || []), ...(x.e?.temaer || [])].map((s) => String(s).toLowerCase()));
+function similar(it, items) {
+  const mine = tags(it);
+  return items.filter((x) => x !== it && x.sl && x.k === it.k && Math.abs((x.a ?? 0) - (it.a ?? 0)) <= 4)
+    .map((x) => [x, [...tags(x)].filter((t) => mine.has(t)).length + (x.pop || 0) / 10]).filter(([, n]) => n >= 1)
+    .sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x]) => x);
+}
 
 function ageText(it) {
   const r = it.k === 'app' ? it.e?.app?.maalalder : null;
@@ -18,20 +54,23 @@ function ageText(it) {
   return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${it.as || ''})`;
 }
 
-function body(it) {
-  const e = it.e || {};
+function body(it, items) {
+  const e = it.e || {}, al = aliases(it);
   const list = (h, xs) => xs?.length ? `<h2>${h}</h2><ul>${xs.map((n) => `<li><b>${esc(n.titel || n)}</b>${n.tekst ? ` – ${esc(n.tekst)}` : ''}</li>`).join('')}</ul>` : '';
+  const sim = similar(it, items);
   return `<article class="seo">
-  <p><a href="/beta/">skærmtjek</a></p>
-  <h1>${esc(it.t)}</h1>
+  <p><a href="/beta/">skærmtjek</a> › ${esc(KIND[it.k] || '')}</p>
+  <h1>${esc(it.t)}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
   <p>${esc(e.kort || it.s || it.d || '')}</p>
-  ${(it.pl || []).length ? `<p>Kan ses/hentes på: ${it.pl.map((p) => esc(PLATFORM[p.p] || p.p)).join(', ')}</p>` : ''}
+  ${(e.om || []).length ? `<h2>Om ${BEST[it.k] || 'titlen'}</h2>${e.om.map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}
+  ${(it.pl || []).length ? `<p>Findes på: ${[...new Set(it.pl.map((p) => PLATFORM[p.p] || p.p))].map(esc).join(', ')}</p>` : ''}
   ${(it.lk || []).length ? `<p>Kan lejes eller købes hos: ${esc(it.lk.join(', '))}</p>` : ''}
   ${list('Det gode', e.godt)}${list('Værd at vide', e.opmaerksom)}${list('Gør det trygt', e.tryg)}
+  <h2>Spørgsmål fra forældre</h2>${faq(it).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
+  ${sim.length ? `<h2>Lignende ${esc((KIND[it.k] || '').toLowerCase())}</h2><ul>${sim.map((x) => `<li><a href="/beta/titel/${x.sl}/">${esc(x.t)}</a> – ${esc(ageText(x))}</li>`).join('')}</ul>` : ''}
 </article>`;
 }
-
 try {
   let data;
   if (process.env.KATALOG_FILE) data = JSON.parse(await readFile(process.env.KATALOG_FILE, 'utf8'));
@@ -42,16 +81,21 @@ try {
   for (const it of items) {
     if (!it.sl) continue;
     const url = `${SITE}/beta/titel/${it.sl}/`;
-    const desc = `${it.t}: ${ageText(it)}. ${(it.e?.kort || it.s || '').slice(0, 140)}`;
-    const head = `<title>${esc(it.t)} – er det okay for børn? | skærmtjek</title>
+    const al = aliases(it), nm = al.length ? `${it.t} (${al[0]})` : it.t;
+    const desc = `Hvilken alder er ${al[0] || it.t} til? ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
+    const ld = { '@context': 'https://schema.org', '@graph': [
+      { '@type': 'FAQPage', mainEntity: faq(it).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'skærmtjek', item: SITE + '/beta/' }, { '@type': 'ListItem', position: 2, name: it.t, item: url }] }] };
+    const head = `<title>${esc(nm)} – alder og hvad forældre skal vide | skærmtjek</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(it.t)} – skærmtjek">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(it.hero || it.img || SITE + '/beta/og.png')}">
-<meta name="twitter:card" content="summary_large_image">`;
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head)
-      .replace('<p class="loading">Henter udvalg …</p>', body(it));
+      .replace('<p class="loading">Henter udvalg …</p>', body(it, items));
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/titel/${it.sl}`, { recursive: true });
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
@@ -72,7 +116,7 @@ try {
     await mkdir(`beta/liste/${k}/${a}`, { recursive: true });
     await writeFile(`beta/liste/${k}/${a}/index.html`, html);
   }
-  const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/beta/titel/${i.sl}/</loc></url>`).join('');
+  const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/beta/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);
 } catch (e) {
