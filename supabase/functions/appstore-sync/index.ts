@@ -18,7 +18,12 @@ const FEEDS = [
   "https://itunes.apple.com/dk/rss/toppaidapplications/limit=100/genre=6014/json",
 ];
 // Store titler, som forældre spørger til. Kun App Store-id'er; alle data hentes fra Apple.
-const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "1229016807", "936971630", "447188370", "1351168404"];
+// v8 (14. dec. 2026): must-have-listen (v2.daekningsliste) udvidet med de mest kendte børneapps og mobilspil:
+//     Khan Academy Kids, Sago Mini World, Pok Pok, Duolingo, Subway Surfers, Stumble Guys, Pokémon GO,
+//     EA SPORTS FC Mobile, Toca Boca World, Fortnite, Bluey: Let's Play!
+const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "1229016807", "936971630", "447188370", "1351168404",
+  "1378467217", "874425722", "1550204730", "570060128", "512939461", "1541153375", "1094591345", "1094930513", "1208138685",
+  "6483539426", "1669091583"];
 const DR_DEVELOPER = "327331170";
 const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
 const MIN_CANDIDATES = 100;
