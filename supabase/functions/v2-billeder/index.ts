@@ -1,6 +1,7 @@
 // v2-billeder: billeder til titler fra officielle kilder, gemt som fact 'billede' med kilde og link.
 // - Film og serier: plakat og baggrund fra TMDB (dansk plakat, hvis den findes, ellers engelsk/uden tekst). TMDB kræver kildeangivelse.
 // - Spil uden App Store-side: forsidebillede fra Steam-butikken (udgiverens eget butiksbillede), kun ved præcist navnematch.
+// - Spil uden App Store- eller Steam-billede (fx konsolspil): cover fra IGDB (Twitch), kun ved præcist navnematch. Nøgler i vault.
 // - YouTube-kanaler: kanalens profilbillede (fra fact youtube_kanal). Apps: App Store-ikonet.
 // value: { url, type: 'plakat'|'cover'|'avatar'|'ikon', baggrund?, kilde }. ?max=N titler fra TMDB pr. kørsel (standard 250).
 import postgres from "npm:postgres@3.4.5";
@@ -25,7 +26,7 @@ Deno.serve(async (req) => {
   const max = Math.min(+(q.get("max") || 250), 600);
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
   const [run] = await sql`insert into v2.sync_runs(job) values ('billeder') returning id`;
-  const n = { tmdb: 0, steam: 0, youtube: 0, appstore: 0, uden: 0 };
+  const n = { tmdb: 0, steam: 0, igdb: 0, youtube: 0, appstore: 0, uden: 0 };
   try {
     const save = (id: string, v: any, source: string, url: string | null) =>
       sql`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'billede', ${sql.json(v)}, ${source}, ${url})`;
@@ -65,13 +66,35 @@ Deno.serve(async (req) => {
       const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(g.title_da)}&cc=DK&l=danish`);
       if (!r.ok) continue;
       const hit = ((await r.json()).items || []).find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
-      if (!hit) { n.uden++; continue; }
+      if (!hit) continue;
       await save(g.id, { url: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${hit.id}/header.jpg`, type: "cover", kilde: "Steam" },
         "Steam", `https://store.steampowered.com/app/${hit.id}/`);
       n.steam++;
     }
-    await sql`update v2.sync_runs set finished_at=now(), status='ok', new_items=${n.tmdb + n.steam + n.youtube + n.appstore},
-      message=${`Billeder: TMDB ${n.tmdb}, Steam ${n.steam}, YouTube ${n.youtube}, App Store ${n.appstore}; uden billede ${n.uden}`} where id=${run.id}`;
+    // IGDB (Twitch): cover til resten af spillene, fx konsolspil der ikke findes på Steam.
+    const [cid] = await sql`select decrypted_secret v from vault.decrypted_secrets where name='skaermtjek_twitch_client_id'`;
+    const [csec] = await sql`select decrypted_secret v from vault.decrypted_secrets where name='skaermtjek_twitch_client_secret'`;
+    if (cid && csec) {
+      const tok = await (await fetch("https://id.twitch.tv/oauth2/token", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: cid.v, client_secret: csec.v, grant_type: "client_credentials" }) })).json();
+      const rest = await sql`select t.id, t.title_da, array_agg(a.alias) filter (where a.alias is not null) aliases from v2.titles t
+        left join v2.title_aliases a on a.title_id=t.id where t.kind='spil' and t.status<>'skjult'
+          and not exists (select 1 from v2.facts b where b.title_id=t.id and b.field='billede') group by t.id, t.title_da`;
+      for (const g of rest) {
+        await new Promise((res) => setTimeout(res, 300)); // IGDB tillader 4 kald pr. sekund
+        const names = new Set([g.title_da, ...(g.aliases || [])].map(norm));
+        const r = await fetch("https://api.igdb.com/v4/games", { method: "POST",
+          headers: { "Client-ID": cid.v, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "text/plain" },
+          body: `search "${g.title_da.replace(/"/g, "")}"; fields name,url,cover.image_id; where cover != null; limit 10;` });
+        if (!r.ok) continue;
+        const hit = (await r.json()).find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
+        if (!hit) { n.uden++; continue; }
+        await save(g.id, { url: `https://images.igdb.com/igdb/image/upload/t_cover_big/${hit.cover.image_id}.jpg`, type: "cover", kilde: "IGDB" }, "IGDB", hit.url || null);
+        n.igdb++;
+      }
+    }
+    await sql`update v2.sync_runs set finished_at=now(), status='ok', new_items=${n.tmdb + n.steam + n.youtube + n.appstore + n.igdb},
+      message=${`Billeder: TMDB ${n.tmdb}, Steam ${n.steam}, IGDB ${n.igdb}, YouTube ${n.youtube}, App Store ${n.appstore}; uden billede ${n.uden}`} where id=${run.id}`;
     return Response.json({ ok: true, ...n });
   } catch (e) {
     await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e)} where id=${run.id}`;
