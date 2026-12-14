@@ -411,6 +411,25 @@ function kanalSec(it) {
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
 }
+// Apps og spil: officielle oplysninger fra App Store, oversat og forklaret for forældre.
+const ADV_EMNE = [[/Cartoon or Fantasy Violence/, 'tegnet vold'], [/Realistic Violence/, 'realistisk vold'], [/Profanity or Crude Humou?r/, 'grimt sprog eller grov humor'], [/Alcohol, Tobacco, or Drug/, 'alkohol, tobak eller stoffer'], [/Sexual Content/, 'seksuelt indhold eller nøgenhed'], [/Mature\/Suggestive/, 'voksne temaer'], [/Horror\/Fear/, 'uhygge'], [/Simulated Gambling/, 'simuleret gambling'], [/Medical\/Treatment/, 'medicinsk information'], [/Contests/, 'konkurrencer'], [/Loot Boxes/, 'lootbokse (betalte overraskelsespakker)'], [/Unrestricted Web/, 'fri adgang til internettet']];
+const advDa = a => { const t = (ADV_EMNE.find(([re]) => re.test(a)) || [, a])[1]; return /^Frequent|Intense/.test(a) ? `Meget ${t}` : /^Infrequent|Mild/.test(a) ? `Lidt ${t}` : t.charAt(0).toUpperCase() + t.slice(1); };
+const PRIV = { 'Data Used to Track You': ['Data bruges til at spore', 'Appen kan dele oplysninger med andre firmaer, fx til målrettede reklamer.'], 'Data Linked to You': ['Data knyttes til brugeren', 'Oplysninger gemmes sammen med brugerens konto eller enhed.'], 'Data Not Linked to You': ['Data indsamles anonymt', 'Oplysninger indsamles, men knyttes ikke til brugeren.'], 'Data Not Collected': ['Ingen data indsamles', 'Udvikleren siger, at appen ikke indsamler data.'] };
+function appSec(it) {
+  if (it.k !== 'app' && it.k !== 'spil') return '';
+  const ap = it.ap || {}, st = (it.pl || []).find(p => p.p === 'appstore');
+  if (!st && !ap.u && it.kb == null) return '';
+  const free = isFree(it), rows = [];
+  if (ap.u) rows.push(['Udgiver', esc(ap.u)]);
+  if (it.pr) rows.push(['Pris', free ? 'Gratis at hente' : esc(String(it.pr).replace(/^Free$/, 'Gratis'))]);
+  if (it.kb != null) rows.push(['Køb i appen', it.kb ? '<b>Ja</b>, der kan købes ting inde i appen. Slå køb fra eller kræv godkendelse under Skærmtid.' : 'Nej, ifølge App Store']);
+  if (ap.ag || it.mr) rows.push(['Alder', [ap.ag && `App Store: ${esc(ap.ag)}`, it.mr && `lavet til ${it.mr[0]}–${it.mr[1]} år`].filter(Boolean).join(' · ')]);
+  rows.push(['Indhold', (ap.adv || []).length ? esc(ap.adv.map(advDa).join(', ')) : 'App Store nævner intet særligt indhold']);
+  if ((ap.pv || []).length) rows.push(['Data', `<ul style="margin:0;padding-left:18px">${ap.pv.map(x => PRIV[x] ? `<li><b>${PRIV[x][0]}</b>: ${PRIV[x][1]}</li>` : `<li>${esc(x)}</li>`).join('')}</ul>`]);
+  return `<section class="sec"><h2 class="display">Fakta fra App Store</h2><div style="background:var(--green-soft);border-radius:16px;padding:14px 16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b>Det oplyser App Store</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">Officielt</span></div>
+    <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;line-height:1.45">${rows.map(([k, v]) => `<dt class="muted" style="font-weight:600">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl>
+    ${st ? `<p style="margin:10px 0 0;font-size:13px"><a href="${esc(st.url)}" target="_blank" rel="noopener">Se appen i App Store</a> · Data er udviklerens egne oplysninger til Apple</p>` : ''}</div></section>`;
+}
 function talk(it, age, lim) {
   const { sm, why } = reasons(it), game = it.k === 'spil' || it.k === 'app', small = age <= 5, hasWhy = why.length > 0;
   // Siger kilderne ikke hvorfor, så sig det ærligt.
@@ -491,7 +510,7 @@ function titleView(id) {
   ${guidesFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser appen ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
-  ${kanalSec(it)}
+  ${kanalSec(it)}${appSec(it)}
   ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   </div><div class="tside">
   ${godt.length ? `<section class="sec"><h2 class="display">Det gode</h2>${e.godt ? `<div class="stack">${godt.map(n => note(n, CHECK, 'var(--green-soft)', 'var(--green)')).join('')}</div>` : `<div class="facts">${godt.map(n => `<span style="background:var(--green-soft);color:#1F4D40">✓ ${esc(n.titel)}</span>`).join('')}</div>`}</section>` : ''}

@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v19: + ap (App Store: udgiver, advarsler, privatliv, aldersgrænse); app-beskrivelser op til 1200 tegn.
 // v18: yb op til 20 punkter à 400 tegn (dybe kanalprofiler).
 // v17: + yb (kanal_berigelse: kildemærkede oplysninger om YouTube-kanaler).
 // v16: + nm (strengeste enkelte naboland, når det er strengere end alderen).
@@ -67,6 +68,7 @@ Deno.serve(async () => {
         (select to_jsonb(n) from v2.nordisk_alder(t.id) n where n.alder is not null) as nord,
         (select to_jsonb(m) from v2.nabo_max(t.id) m) as nmax,
         (select f.value->'punkter' from v2.facts f where f.title_id=t.id and f.field='kanal_berigelse' order by f.fetched_at desc limit 1) as kb2,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='privatliv' and f.source='App Store-side' limit 1) as priv,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='billede' order by f.fetched_at desc limit 1) as bil,
         (select array_agg(a.alias) from v2.title_aliases a where a.title_id=t.id) as aliases,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
@@ -110,7 +112,7 @@ Deno.serve(async () => {
       const bil = r.bil && r.bil.url ? r.bil : null;
       return {
         id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: alder, as: asrc,
-        d: (r.description || "").slice(0, 400), ds: r.description_source, s: r.summary || undefined,
+        d: (r.description || "").slice(0, r.kind === "app" || r.kind === "spil" ? 1200 : 400), ds: r.description_source, s: r.summary || undefined,
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,
         p: r.positives ? ["laererigt", "roligt_tempo", "faelles"].filter((k) => r.positives[k]?.ja === true) : [],
@@ -138,6 +140,8 @@ Deno.serve(async () => {
         // v13: sociale medier: tjenestens egen mindstealder (vilkår), link og navn.
         sm: Array.isArray(r.sm) && r.sm[0] != null ? [Number(r.sm[0]), r.sm[1], r.sm[2]] : undefined,
         yt: r.yt || undefined,
+        // v19: officielle App Store-oplysninger til app-siden: udgiver, indholdsadvarsler, privatlivsetiketter.
+        ap: r.app ? { u: r.app.udgiver || undefined, adv: Array.isArray(r.app.advarsler) && r.app.advarsler.length ? r.app.advarsler : undefined, pv: Array.isArray(r.priv) ? r.priv : undefined, ag: r.app.aldersgraense || undefined } : undefined,
         // v17: kanal-oplysninger med kilde (officielle fra YouTube og ikke-officielle, fx medieomtale): [emne, tekst, kilde, url, dato, officiel 1/0].
         yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 20).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
         // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.
