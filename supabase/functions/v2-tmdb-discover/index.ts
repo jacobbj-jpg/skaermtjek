@@ -3,6 +3,8 @@
 // sorteret efter popularitet. Nye titler oprettes som kandidater og går gennem samme berigelse og QA som resten.
 // Aldersfilter: ingen gyser/thriller/krimi/krig; film med dansk 15/16 eller amerikansk R/NC-17 springes over.
 // ?dry=1 viser kun antal. ?max=N begrænser hvor mange nye titler en kørsel opretter (standard 60).
+// ?dansk=1 henter danske børne- og familiefilm og -serier (dansk originalsprog). De har få stemmer på TMDB og ligger tit
+// kun til leje/køb, så her er der ingen stemmegrænse, og leje/køb tæller med. Film: familie/animation film; serier: børn, eller familie uden underholdningsprogrammer (se dkSerieOk).
 // ?musthave=1 søger de film/serier fra v2.daekningsliste, der mangler, og tager dem med, også hvis de kun kan lejes/købes.
 import postgres from "npm:postgres@3.4.5";
 
@@ -13,6 +15,9 @@ const PROVIDERS: Record<string, string> = {
   "HBO Max": "hbomax", "Max": "hbomax", "SkyShowtime": "skyshowtime",
   "Amazon Prime Video": "primevideo", "Apple TV Plus": "appletv", "Apple TV+": "appletv",
   "Nordisk Film+": "nordiskfilmplus", "Nordisk Film Plus": "nordiskfilmplus", "Filmstriben": "filmstriben",
+  // Leje/køb (bruges kun ved must-have og danske titler)
+  "Apple TV": "appletv", "Apple TV Store": "appletv", "Google Play Movies": "googleplay", "Amazon Video": "primevideo",
+  "SF Anytime": "sfanytime", "Blockbuster": "blockbuster", "Rakuten TV": "rakuten",
 };
 const NO_GENRES = "27,53,80,10752"; // gyser, thriller, krimi, krig
 const TOO_OLD_DK = /^(15|16|18)$/;
@@ -46,6 +51,23 @@ const queries = (prov: string) => [
 ].map((q) => ({ type: q.type, p: { ...q.p, watch_region: "DK", with_watch_providers: prov, with_watch_monetization_types: "flatrate|free|ads",
   sort_by: "popularity.desc", include_adult: "false", "vote_count.gte": "20", language: "da-DK" } }));
 
+const today = () => new Date().toISOString().slice(0, 10);
+const danishQueries = (prov: string) => [
+  { type: "movie", p: { with_genres: "10751|16", without_genres: NO_GENRES } },
+  { type: "tv", p: { with_genres: "10762" } },
+  { type: "tv", p: { with_genres: "10751", without_genres: NO_GENRES } },
+].map((q) => ({ type: q.type, p: { ...q.p, with_original_language: "da", watch_region: "DK", with_watch_providers: prov,
+  with_watch_monetization_types: "flatrate|free|ads|rent|buy", sort_by: "popularity.desc", include_adult: "false", language: "da-DK",
+  ...(q.type === "movie" ? { "primary_release_date.lte": today() } : {}) } }));
+
+// TMDB mærker mange TV 2-underholdningsprogrammer (Vild med dans, Stormester) som "familie". Spring talk/reality/nyheder/dokumentar over,
+// og kræv for rene familie-serier enten børn, animation, fantasy, drama, eventyr eller jul/nisse i titlen (julekalendere).
+function dkSerieOk(h: any) {
+  const g: number[] = h.genre_ids || [];
+  if (g.some((x) => [10767, 10764, 10763, 99].includes(x))) return false;
+  return g.some((x) => [10762, 16, 10765, 18, 10759].includes(x)) || /jul|nisse/i.test(h.name || "");
+}
+
 function ratings(type: string, d: any) {
   const out: Record<string, string> = {};
   if (type === "movie") for (const r of d.release_dates?.results || []) {
@@ -75,8 +97,10 @@ async function addTitle(sql: any, type: string, id: number, rent = false) {
           const src = `https://www.themoviedb.org/${type}/${d.id}`;
           const desc = (d.overview || "").trim() || null;
           await sql.begin(async (tx: any) => {
-            const [t] = await tx`insert into v2.titles(kind, title_da, original_title, description, description_source, tmdb_id, tmdb_type, tmdb_match, status)
-              values (${kind}, ${name}, ${orig}, ${desc}, ${desc ? "TMDB" : null}, ${d.id}, ${type}, 'godkendt', 'kandidat') returning id`;
+            // Alder kun fra dansk mærkning (Medierådet, som TMDB gengiver): A=0 (vises som 2), 7, 11, 15. Uden dansk mærkning: ingen alder.
+            const age = ({ A: 0, "7": 7, "11": 11, "15": 15 } as Record<string, number>)[rt.DK || ""] ?? null;
+            const [t] = await tx`insert into v2.titles(kind, title_da, original_title, description, description_source, tmdb_id, tmdb_type, tmdb_match, status, min_age, age_source)
+              values (${kind}, ${name}, ${orig}, ${desc}, ${desc ? "TMDB" : null}, ${d.id}, ${type}, 'godkendt', 'kandidat', ${age}, ${age === null ? null : `Medierådet via TMDB: ${rt.DK}`}) returning id`;
             const aliases = new Set<string>([orig, name].filter(Boolean));
             for (const a of (d.alternative_titles?.results || d.alternative_titles?.titles || [])) if (a.title) aliases.add(a.title);
             for (const a of aliases) await tx`insert into v2.title_aliases(title_id, alias, source) values (${t.id}, ${a}, 'TMDB') on conflict do nothing`;
@@ -101,8 +125,8 @@ Deno.serve(async (req) => {
   try {
     const prov = (await providerIds()).join("|");
     if (dry) {
-      const out: any = { providers: prov };
-      for (const x of queries(prov)) { const r = await tmdb(`/discover/${x.type}`, x.p); out[x.type] = r.total_results; }
+      const out: any = { providers: prov, film: [], serie: [] };
+      for (const x of (q.get("dansk") === "1" ? danishQueries(prov) : queries(prov))) { const r = await tmdb(`/discover/${x.type}`, x.p); out[x.type === "movie" ? "film" : "serie"].push(r.total_results); }
       return Response.json(out);
     }
     if (q.get("musthave") === "1") {
@@ -126,10 +150,12 @@ Deno.serve(async (req) => {
       await sql`update v2.sync_runs set job='tmdb-musthave', finished_at=now(), status='ok', items_seen=${miss.length}, new_items=${added.length}, message=${`Must-have: ${added.join(", ") || "ingen nye"}`} where id=${run.id}`;
       return Response.json({ ok: true, manglede: miss.length, tilfoejet: added });
     }
+    const dansk = q.get("dansk") === "1";
     const known = new Set((await sql`select tmdb_type||':'||tmdb_id k from v2.titles where tmdb_id is not null`).map((r: any) => r.k));
     let created = 0, skipped = 0, seen = 0;
-    for (const x of queries(prov)) {
-      const stop = created + Math.ceil(max / (x.type === "movie" ? 2 : 4)); // halvdelen til film, resten til serier
+    const qs = dansk ? danishQueries(prov) : queries(prov);
+    for (const x of qs) {
+      const stop = created + Math.ceil(max / (dansk ? 3 : x.type === "movie" ? 2 : 4)); // halvdelen til film, resten til serier
       for (let page = 1; page <= 25 && created < stop; page++) {
         const r = await tmdb(`/discover/${x.type}`, { ...x.p, page: String(page) });
         if (!(r.results || []).length) break;
@@ -137,14 +163,15 @@ Deno.serve(async (req) => {
           if (created >= stop) break;
           seen++;
           if (known.has(`${x.type}:${h.id}`)) continue;
+          if (dansk && x.type === "tv" && !dkSerieOk(h)) { skipped++; continue; }
           known.add(`${x.type}:${h.id}`);
-          const res = await addTitle(sql, x.type, h.id);
+          const res = await addTitle(sql, x.type, h.id, dansk);
           if (res === "skip") { skipped++; continue; }
           created++;
         }
       }
     }
-    await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${seen}, new_items=${created}, message=${`${created} nye kandidater, ${skipped} sprunget over`} where id=${run.id}`;
+    await sql`update v2.sync_runs set finished_at=now(), job=${dansk ? "tmdb-dansk" : "tmdb-discover"}, status='ok', items_seen=${seen}, new_items=${created}, message=${`${created} nye kandidater, ${skipped} sprunget over`} where id=${run.id}`;
     return Response.json({ ok: true, set: seen, nye: created, sprunget_over: skipped });
   } catch (e) {
     if (run.id) await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e)} where id=${run.id}`;
