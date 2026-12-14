@@ -599,6 +599,6 @@ function route() {
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
   if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') about(); else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else home();
 }
-fetch(DATA_URL).then(r => r.json()).then(d => { DB = d; route(); window.addEventListener('hashchange', route); })
+fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});
