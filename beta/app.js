@@ -140,8 +140,8 @@ const isSee = it => it.k === 'film' || it.k === 'serie';
 const isFree = it => it.k === 'kanal' ? true : isSee(it) ? (it.pl || []).some(p => p.p === 'drtv' || p.p === 'filmstriben') : it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr || '');
 // Apps og spil påvirkes ikke af "jeres tjenester"; de hentes i App Store.
 const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.includes(p.p));
-// Uden køb i appen: kun apps, som App Store siger ikke har køb i appen. Film og serier påvirkes ikke.
-const noBuy = it => isSee(it) || it.k === 'kanal' || it.kb === false;
+// Uden køb: apps og spil, som App Store siger ikke har køb i appen (eller spil, hvor PEGI ikke nævner køb). Film, serier og kanaler påvirkes ikke.
+const noBuy = it => isSee(it) || it.k === 'kanal' || it.kb === false || (it.kb == null && it.k === 'spil' && (it.w || [])[3] === 0);
 const visKun = items => items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)));
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
 // Sortering. Standard er "Mest kendte": hvor mange der kender titlen ifølge kilderne (stemmer på TMDB, DR's liste over populære serier).
@@ -195,15 +195,15 @@ function filterRow(items) {
   return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]}</button>`).join('')}</div>`;
 }
 function filterSummary() {
-  const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps uden køb'].filter(Boolean);
+  const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps og spil uden køb'].filter(Boolean);
   return bits.length ? `<p class="muted" style="margin:8px 20px 0;font-size:13px">Viser ${bits.join(', ')} · <button class="linkbtn" data-clearall>Nulstil</button></p>` : '';
 }
 function openMine(rerender) {
   document.getElementById('mine')?.remove();
   const d = document.createElement('dialog'); d.id = 'mine'; d.className = 'sheet';
   d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Tilpas udvalget</h2><p class="muted" style="margin:0 0 14px;font-size:14px;line-height:1.45">Gemmes kun på denne enhed.</p>
-  <div class="opts" style="grid-template-columns:1fr;margin-bottom:14px"><label><input type="checkbox" name="gratis"${GRATIS ? ' checked' : ''}><span>Kun gratis</span></label><label><input type="checkbox" name="udenkoeb"${UKOEB ? ' checked' : ''}><span>Apps uden køb i appen</span></label></div>
-  <h3 style="margin:0 0 4px;font-size:16px">Jeres tjenester</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">Film og serier vises kun, hvis de findes på noget, I har. Vælg ingen for at se alt.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" name="svc" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Vis udvalg</button></div></form>`;
+  <div class="opts" style="grid-template-columns:1fr;margin-bottom:14px"><label style="padding-top:12px;padding-bottom:12px"><input type="checkbox" name="gratis"${GRATIS ? ' checked' : ''}><span>Kun gratis<small class="muted" style="display:block;font-size:12px;line-height:1.35;margin-top:2px">Gælder alt: film og serier på DR TV og Filmstriben, gratis apps og spil og YouTube-kanaler</small></span></label><label style="padding-top:12px;padding-bottom:12px"><input type="checkbox" name="udenkoeb"${UKOEB ? ' checked' : ''}><span>Uden køb i apps og spil<small class="muted" style="display:block;font-size:12px;line-height:1.35;margin-top:2px">Gælder kun apps og spil (ifølge App Store og PEGI). Film, serier og kanaler vises stadig</small></span></label></div>
+  <h3 style="margin:0 0 4px;font-size:16px">Jeres tjenester</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">Gælder kun film og serier: de vises kun, hvis de findes på noget, I har. Apps, spil og kanaler vises stadig. Vælg ingen for at se alt.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" name="svc" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Vis udvalg</button></div></form>`;
   document.body.append(d); d.showModal();
   // Vis, hvor mange titler valget giver, før man trykker.
   const ok = d.querySelector('button[value=ok]');
