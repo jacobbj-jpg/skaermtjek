@@ -1,0 +1,45 @@
+# Facitliste-test: hver mandag efter eksporten (06:13) og udgivelsen (08:00) tjekkes de håndtjekkede
+# titler i tests/facitliste.json mod det, skaermtjek.dk viser. Ved afvigelser oprettes et issue,
+# så GitHub sender en mail til ejeren (samme mønster som drift-vagt.yml).
+# Kører også på pull requests, der ændrer facitlisten eller testen, men opretter så intet issue.
+name: Facitliste
+on:
+  schedule:
+    - cron: '45 9 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/facitliste.json'
+      - 'scripts/tjek-facitliste.mjs'
+      - '.github/workflows/facitliste.yml'
+permissions:
+  contents: read
+  issues: write
+jobs:
+  tjek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sammenlign facitlisten med siden
+        run: node scripts/tjek-facitliste.mjs
+      - name: Opret issue ved afvigelser
+        if: failure() && github.event_name != 'pull_request' && hashFiles('afvigelser.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Facitliste in:title" --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Der er allerede et åbent facitliste-issue."; exit 0
+          fi
+          {
+            echo "@jacobbj-jpg"
+            echo
+            cat afvigelser.md
+            echo
+            echo "Det kan være en rigtig ændring (fx ny mærkning eller en tjeneste, der har fjernet titlen), eller en fejl i dataene."
+            echo "Bed Claude i projektet om at se på det. Ret enten dataene eller tests/facitliste.json, og luk issuet."
+          } > krop.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Facitliste: afvigelser på skærmtjek.dk" --body-file krop.md
