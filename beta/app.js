@@ -294,10 +294,24 @@ const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
 const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/beta/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}<div class="rail">${items.map(tile).join('')}</div></section>`;
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
+// "Det spørger børnene om" (PO 15/12): de mest omtalte titler OVER barnets alder, så forældre kan slå dem op uden at kende navnet.
+// Aldrig forslag: kortene viser "Vent til N år", ingen "Passer til", dæmpet stil. Rækkefølge = hvor meget børn typisk taler om dem.
+const SPOERGER = [/^TikTok/i, /^Snapchat/i, /^YouTube$/i, /^Instagram/i, /^Roblox$/i, /^Fortnite$/i, /^Discord/i, /^Brawl Stars/i, /^Grand Theft Auto/i, /^Call of Duty/i, /^EA SPORTS FC/i, /^WhatsApp/i, /^Among Us/i, /^Counter-Strike/i, /^Minecraft/i, /^Subway Surfers/i, /^BeReal/i, /^Twitch/i];
+function spoergerList(age) {
+  const over = it => { const e = eff(it); return e != null && e > age; }, out = [];
+  for (const re of SPOERGER) { const m = DB.items.filter(it => re.test(it.t) && over(it)).sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.y || 0) - (a.y || 0))[0]; if (m && !out.includes(m)) out.push(m); if (out.length >= 10) break; }
+  return out;
+}
+const ventBadge = it => voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Vent til ${eff(it)} år`;
+const spoergerTile = it => `<a class="tile dim" href="${href(it)}">${art(it)}<em class="age no">${esc(ventBadge(it))}</em></div><b>${esc(kortTitel(it.t).split(/\s[-–]\s|:\s/)[0])}</b><span>${esc(it.sm ? 'Socialt medie' : it.k === 'spil' ? 'Spil' : 'App')}</span></a>`;
+function spoergerShelf(age) {
+  const items = spoergerList(age); if (items.length < 4) return '';
+  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/beta/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/beta/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
+}
 function shelfOrder(age) {
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
-  return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'nyt']
-                  : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'viden', 'nyt', 'guide'];
+  return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'spoerger', 'nyt']
+                  : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'spoerger', 'viden', 'nyt', 'guide'];
 }
 function home() {
   const age = getAge(), first = !hasAge();
@@ -311,6 +325,7 @@ function home() {
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
   html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  if (!first) html.spoerger = spoergerShelf(age);
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
