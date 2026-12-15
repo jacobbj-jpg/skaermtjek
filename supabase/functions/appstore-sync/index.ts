@@ -27,6 +27,11 @@ const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "12290168
   // v10: sociale medier, som forældre spørger til (vises i søgningen; de fleste kræver 13 år efter tjenestens vilkår):
   // Instagram, BeReal, Discord, WhatsApp, Messenger, Facebook, Pinterest, Twitch, Threads, Reddit
   "389801252", "1459645446", "985746746", "310633997", "454638411", "284882215", "429047995", "460177396", "6446901002", "1064216828"];
+// v11 (15. dec. 2026): kendte apps til de 2–5-årige, som ikke er på toplisterne (Fox and Sheep, Avokiddo, Vectorpark, PlayHome,
+//     Hey Duggee, Peppa Pig, Toca Boca Jr, ALPA, Montessori Preschool, Fiete, Larven Aldrig Mæt). Hentes altid som 'app'
+//     med Apples egen aldersgrænse, men tvinges ikke til 'spil' som WATCHLIST.
+const SMAABOERN = ["434756152", "1218897494", "1002345611", "1350575450", "858010121", "439628153", "661758013", "1019167420",
+  "6743238624", "6474300843", "943869618", "6446890016", "1138436619", "978304432"];
 const DR_DEVELOPER = "327331170";
 const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
 const MIN_CANDIDATES = 100;
@@ -91,13 +96,14 @@ Deno.serve(async (req) => {
       return Response.json({ stopped: true, seen: ids.size });
     }
     for (const w of WATCHLIST) ids.add(w);
+    for (const w of SMAABOERN) ids.add(w);
     // DR's egne apps (Ramasjang, Minisjang m.fl.) - alle med 4+.
     const drApps = ((await json(`https://itunes.apple.com/lookup?id=${DR_DEVELOPER}&entity=software&country=dk&limit=100`)).results || [])
       .filter((a: any) => a.wrapperType === "software" && a.contentAdvisoryRating === "4+").map((a: any) => String(a.trackId));
     for (const d of drApps) ids.add(d);
     const list = [...ids]; const apps: any[] = [];
     for (let i = 0; i < list.length; i += 150) apps.push(...((await json(`https://itunes.apple.com/lookup?id=${list.slice(i, i + 150).join(",")}&country=dk`)).results || []));
-    const kids = apps.filter((a) => WATCHLIST.includes(String(a.trackId)) || drApps.includes(String(a.trackId)) || (a.contentAdvisoryRating === "4+" && KIDS.test(`${a.trackName} ${a.description}`)));
+    const kids = apps.filter((a) => WATCHLIST.includes(String(a.trackId)) || SMAABOERN.includes(String(a.trackId)) || drApps.includes(String(a.trackId)) || (a.contentAdvisoryRating === "4+" && KIDS.test(`${a.trackName} ${a.description}`)));
     let added = 0;
     for (const a of kids) {
       const watch = WATCHLIST.includes(String(a.trackId));
