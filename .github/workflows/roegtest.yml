@@ -1,0 +1,22 @@
+# Røgtest: kører ved hver pull request (og kan startes manuelt). Bygger titelsiderne ud fra det
+# rigtige katalog og tjekker, at kataloget har over 200 titler, at appens filer er gyldige, og at
+# 10 kendte titelsider findes. Koster ingen Netlify-credits.
+name: Røgtest
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  roegtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Byg titelsider
+        run: node scripts/build-titles.mjs
+      - name: Røgtest
+        run: node scripts/roegtest.mjs
