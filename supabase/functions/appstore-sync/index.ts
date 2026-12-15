@@ -26,7 +26,12 @@ const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "12290168
   "6483539426", "1669091583",
   // v10: sociale medier, som forældre spørger til (vises i søgningen; de fleste kræver 13 år efter tjenestens vilkår):
   // Instagram, BeReal, Discord, WhatsApp, Messenger, Facebook, Pinterest, Twitch, Threads, Reddit
-  "389801252", "1459645446", "985746746", "310633997", "454638411", "284882215", "429047995", "460177396", "6446901002", "1064216828"];
+  "389801252", "1459645446", "985746746", "310633997", "454638411", "284882215", "429047995", "460177396", "6446901002", "1064216828",
+  // v13 (15. dec. 2026): kendte mobilspil til 7–12 år: Monument Valley 2 og 3, Crossy Road, Cut the Rope, Angry Birds 2,
+  //     Geometry Dash Lite, Plants vs. Zombies, Hay Day, Clash Royale, Clash of Clans, Mario Kart Tour, Super Mario Run,
+  //     Alto's Odyssey, Pokémon Café ReMix, Candy Crush Saga.
+  "1187265767", "6443563379", "924373886", "1024506959", "880047117", "698255242", "893677096", "506627515", "1053012308",
+  "529479190", "1293634699", "1145275343", "1182456409", "1496738228", "553834731"];
 // v11 (15. dec. 2026): kendte apps til de 2–5-årige, som ikke er på toplisterne (Fox and Sheep, Avokiddo, Vectorpark, PlayHome,
 //     Hey Duggee, Peppa Pig, Toca Boca Jr, ALPA, Montessori Preschool, Fiete, Larven Aldrig Mæt). Hentes altid som 'app'
 //     med Apples egen aldersgrænse, men tvinges ikke til 'spil' som WATCHLIST.
@@ -37,7 +42,12 @@ const SMAABOERN = ["434756152", "1218897494", "1002345611", "1350575450", "85801
   "1378866718", "1460795223", "1129281724", "1615914101", "689774817", "6468573710", "583293856", "6740210196", "1551375407",
   "6746273276", "1488385103", "1126382960", "6469109492", "1052704329", "1448975389", "663827181", "1213648603", "1481293079",
   "1428573765", "1065440354", "586239095", "964743113", "1378959821", "1036517151", "968707176", "827657068", "591626572",
-  "804360921", "828392046", "936966605", "1126517945", "1090460956", "1223397201", "6498924680", "1337578317"];
+  "804360921", "828392046", "936966605", "1126517945", "1090460956", "1223397201", "6498924680", "1337578317",
+  // v13 (15. dec. 2026): skabende og lærende apps til 7–12 år (kodning, film, musik, tegning, skak, matematik):
+  //     ScratchJr, Stop Motion Studio, GarageBand, iMovie, Lightbot, Kahoot! DragonBox, Hopscotch, Tynker, Chess for Kids,
+  //     Chess.com, Prodigy, Procreate Pocket, Puppet Pals 2, Simple Machines, Sky Guide, LEGO Builder, Kahoot! Kids, Duolingo ABC.
+  "895485086", "441651297", "408709785", "377298193", "873943739", "1529174508", "617098629", "805869467", "629375826",
+  "329218549", "950795722", "916366645", "589141096", "936966570", "576588894", "1486159728", "6444439181", "1440502568"];
 const DR_DEVELOPER = "327331170";
 const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
 const MIN_CANDIDATES = 100;
