@@ -1,5 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
+// v24: + tw (Twitch, officiel Helix: url, kan støttes, mærker, udsendelser og timer 30 dage, seneste kategori, sidste stream).
 // v23: + nye godt til-mærker i p: dansk_tale, foelelser, kreativt, bevaegelse.
 // v22: + af (dr_afsnit: DR's egne afsnit, tekst kan være null = kun titel), ig (IGDB-beskrivelse på engelsk til spil).
 // v21: + ib (indhold_berigelse: handling fra Wikipedia, ikke officiel; punkter + forslag til niveau for uhygge/vold).
@@ -79,6 +80,7 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='indhold_berigelse' order by f.fetched_at desc limit 1) as ib2,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='dr_afsnit' order by f.fetched_at desc limit 1) as af2,
         (select jsonb_build_array(f.value->>'tekst', f.source_url) from v2.facts f where f.title_id=t.id and f.field='beskrivelse' and f.source='IGDB' limit 1) as ig2,
+        (select f.value from v2.facts f where f.title_id=t.id and f.field='twitch' order by f.fetched_at desc limit 1) as tw2,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
@@ -155,6 +157,7 @@ Deno.serve(async () => {
         // v22: DR's egne afsnitsbeskrivelser: [titel, tekst, nr].
         af: Array.isArray(r.af2) && r.af2.length ? r.af2.filter((x: any) => x?.tekst || x?.titel).slice(0, 8).map((x: any) => [x.titel || null, x.tekst ? String(x.tekst).slice(0, 300) : null, x.nr ?? null]) : undefined,
         ig: Array.isArray(r.ig2) && r.ig2[0] ? [String(r.ig2[0]).slice(0, 1500), r.ig2[1] || null] : undefined,
+        tw: r.tw2?.url ? { u: r.tw2.url, k: r.tw2.kan_stoettes ? 1 : 0, m: Array.isArray(r.tw2.maerker) ? r.tw2.maerker : [], n: r.tw2.udsendelser_30d ?? null, h: r.tw2.timer_30d ?? null, c: r.tw2.seneste_kategori || null, s: r.tw2.sidste_stream || null } : undefined,
         // v17: kanal-oplysninger med kilde (officielle fra YouTube og ikke-officielle, fx medieomtale): [emne, tekst, kilde, url, dato, officiel 1/0].
         yb: Array.isArray(r.kb2) && r.kb2.length ? r.kb2.filter((x: any) => x?.tekst && x?.kilde).slice(0, 20).map((x: any) => [x.emne || "andet", String(x.tekst).slice(0, 400), x.kilde, x.url || null, x.dato || null, x.officiel ? 1 : 0]) : undefined,
         // v16: ét enkelt naboland er strengere end alderen (fx Norge 6): appen viser "Se sammen" for de mindste.

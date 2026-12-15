@@ -478,12 +478,15 @@ function kanalSec(it) {
     y.rek ? `#reklame står i ${y.rek} af de seneste videoer` : null,
   ].filter(Boolean);
   const box = (bg, badge, title, body) => `<div style="background:${bg};border-radius:16px;padding:14px 16px;margin-top:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>${title}</b><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8)">${badge}</span></div>${body}</div>`;
+  // Twitch (officiel Helix-data, PO 15/12): livechat med fremmede, betaling til creatoren, Twitchs egne mærker og aktivitet.
+  const tw = it.tw, twBody = tw ? `<ul style="margin:0 0 6px;padding-left:18px;display:grid;gap:8px"><li>Streamer live på Twitch. Under udsendelserne er der livechat med fremmede.</li>${tw.k ? '<li>Seerne kan støtte med betalte abonnementer og Bits (rigtige penge).</li>' : ''}<li>${tw.m.length ? `Twitchs mærker: ${esc(tw.m.join(', '))}` : 'Twitch-mærker: ingen sat'}</li>${tw.n != null ? `<li>Sidste 30 dage: ${tw.n} ${tw.n === 1 ? 'udsendelse' : 'udsendelser'}${tw.h != null ? `, ca. ${Math.round(tw.h)} timer` : ''}${tw.c ? `, senest ${esc(tw.c)}` : ''}</li>` : ''}</ul><p style="margin:8px 0 0;font-size:13px"><a href="${esc(tw.u)}" target="_blank" rel="noopener">Se kanalen på Twitch</a></p>` : '';
   const offBody = `${facts.length ? `<ul style="margin:0 0 6px;padding-left:18px;display:grid;gap:8px">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${off.map(item).join('')}</ul>` : off.length ? `<ul style="margin:0 0 6px;padding-left:18px">${off.map(item).join('')}</ul>` : ''}
     ${(y.sen || []).length ? `<div class="muted" style="font-weight:600;margin:8px 0 4px">Seneste videoer</div><ul style="margin:0;padding-left:18px">${y.sen.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${ch ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(ch.url)}" target="_blank" rel="noopener">Se kanalen på YouTube</a></p>` : ''}`;
   const uoffBody = `<p style="margin:0 0 8px;font-size:13px">Det her kommer fra medier, andre kilder og Skærmtjeks egen gennemgang af videoerne, ikke fra YouTube eller kanalen selv. Det er vejledende og kan være forældet. Følg linket for at læse mere.</p><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${uoff.map(item).join('')}</ul>`;
   return `<section class="sec"><h2 class="display">Om kanalen</h2>
     ${box('var(--green-soft)', 'Officielt', off.some(x => x[2] !== 'YouTube') ? 'Fra YouTube og kanalen selv' : 'Fra YouTube', offBody)}
+    ${tw ? box('var(--green-soft)', 'Officielt', 'Fra Twitch', twBody) : ''}
     ${uoff.length ? box('var(--sun-soft)', 'Ikke officielt', 'Fra andre kilder', uoffBody) : ''}</section>`;
 }
 // Film og serier: handlingen kort fra Wikipedia (ikke officielt). Niveauet bruges kun, hvor vi ikke har et kildebaseret niveau, højst som 'Lidt' (så det kun giver 'Se sammen' for de mindste), og ændrer aldrig alderen.
