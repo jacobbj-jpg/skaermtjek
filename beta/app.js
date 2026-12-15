@@ -132,6 +132,7 @@ function bindAge(rerender) {
 }
 // "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
 let GODT = '';
+const POS_KORT = { foelelser:'Følelser' };
 const NYE_POS = ['dansk_tale', 'foelelser', 'kreativt', 'bevaegelse'];
 const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾', dansk_tale:'Æ', foelelser:'☺', kreativt:'✿', bevaegelse:'⚑' };
 // "Vis kun": familiens egne valg (gratis, jeres tjenester). Gemmes kun på telefonen og sorterer kun fra.
@@ -193,11 +194,11 @@ async function doShare(data) {
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
 const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0);
-// Én række: "Tilpas" (jeres tjenester, gratis, uden køb) og de tre "Godt til"-valg.
+// Række 1: "Tilpas" (jeres tjenester, gratis, uden køb) og sortering. Række 2: alle "Godt til"-valg synlige (ombrydes), så fx Dansk tale kan ses (PO 15/12).
 function filterRow(items) {
   const n = nFilter();
   const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
-  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:6px">${POS_ICON[c.k]}</span>${POS[c.k]}</button>`).join('')}</div>`;
+  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}</div>${godt.length ? `<div class="godtrow" role="group" aria-label="Godt til"><span class="lbl">Godt til</span>${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:5px">${POS_ICON[c.k]}</span>${POS_KORT[c.k] || POS[c.k]}</button>`).join('')}</div>` : ''}`;
 }
 function filterSummary() {
   const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps og spil uden køb'].filter(Boolean);
