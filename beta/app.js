@@ -279,6 +279,9 @@ const THEMES = {
   sommer: { name: 'Sommerferie', title: () => 'Sommerferie: til regnvejr og lange ture', badge: ['#E07A3F', '#fff', '☀'], on: isSommerNu,
     note: () => 'Film til hele familien og apps og spil uden køb. Udvalgt automatisk.',
     all: age => DB.items.filter(it => fits(it, age) && ((it.k === 'film' && (it.p.includes('faelles') || isFamilie(it))) || ((it.k === 'app' || it.k === 'spil') && it.kb === false))).sort((a,b) => score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
+  // Kun som "Se alle"-liste; på forsiden vises den af spoergerShelf().
+  spoerger: { name: 'Det spørger børnene om', badge: ['#E4E0D8', '#1E2A24', '?'], title: () => 'Det spørger børnene om',
+    note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
@@ -297,16 +300,24 @@ const shelf = (key, title, badge, items, note = '') => `<section class="row"><di
 // "Det spørger børnene om" (PO 15/12): de mest omtalte titler OVER barnets alder, så forældre kan slå dem op uden at kende navnet.
 // Aldrig forslag: kortene viser "Vent til N år", ingen "Passer til", dæmpet stil. Rækkefølge = hvor meget børn typisk taler om dem.
 const SPOERGER = [/^TikTok/i, /^Snapchat/i, /^YouTube$/i, /^Instagram/i, /^Roblox$/i, /^Fortnite$/i, /^Discord/i, /^Brawl Stars/i, /^Grand Theft Auto/i, /^Call of Duty/i, /^EA SPORTS FC/i, /^WhatsApp/i, /^Among Us/i, /^Counter-Strike/i, /^Minecraft/i, /^Subway Surfers/i, /^BeReal/i, /^Twitch/i];
+// Blandet: de kendte apps/spil (SPOERGER), kendte film og serier og YouTube-kanaler, der ikke er lavet til børn – alle over barnets alder.
 function spoergerList(age) {
-  const over = it => { const e = eff(it); return e != null && e > age; }, out = [];
-  for (const re of SPOERGER) { const m = DB.items.filter(it => re.test(it.t) && over(it)).sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.y || 0) - (a.y || 0))[0]; if (m && !out.includes(m)) out.push(m); if (out.length >= 10) break; }
-  return out;
+  const over = it => { const e = eff(it); return e != null && e > age; };
+  const A = []; for (const re of SPOERGER) { const m = DB.items.filter(it => re.test(it.t) && over(it)).sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.y || 0) - (a.y || 0))[0]; if (m && !A.includes(m)) A.push(m); }
+  const byPop = (a, b) => (b.pop || 0) - (a.pop || 0);
+  const C = DB.items.filter(it => (it.k === 'film' || it.k === 'serie') && over(it) && it.pop).sort(byPop);
+  const B = DB.items.filter(it => it.k === 'kanal' && over(it)).sort((a, b) => (+(b.yt?.ab) || 0) - (+(a.yt?.ab) || 0) || byPop(a, b));
+  const out = [], seen = new Set(), add = it => { if (it && !seen.has(it.id)) { seen.add(it.id); out.push(it); } };
+  for (let i = 0; i < 40; i++) { add(A[2 * i]); add(C[i]); add(A[2 * i + 1]); add(B[i]); }
+  DB.items.filter(it => (it.k === 'app' || it.k === 'spil') && over(it) && it.pop).sort(byPop).forEach(add);
+  return out.slice(0, 80);
 }
 const ventBadge = it => voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Vent til ${eff(it)} år`;
-const spoergerTile = it => `<a class="tile dim" href="${href(it)}">${art(it)}<em class="age no">${esc(ventBadge(it))}</em></div><b>${esc(kortTitel(it.t).split(/\s[-–]\s|:\s/)[0])}</b><span>${esc(it.sm ? 'Socialt medie' : it.k === 'spil' ? 'Spil' : 'App')}</span></a>`;
+const SP_TYPE = { film:'Film', serie:'Serie', kanal:'YouTube-kanal', spil:'Spil', app:'App' };
+const spoergerTile = it => `<a class="tile dim" href="${href(it)}">${art(it)}<em class="age no">${esc(ventBadge(it))}</em></div><b>${esc(it.k === 'app' || it.k === 'spil' ? kortTitel(it.t).split(/\s[-–]\s|:\s/)[0] : kortTitel(it.t))}</b><span>${esc(it.sm ? 'Socialt medie' : SP_TYPE[it.k] || '')}</span></a>`;
 function spoergerShelf(age) {
-  const items = spoergerList(age); if (items.length < 4) return '';
-  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/beta/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/beta/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
+  const items = spoergerList(age).slice(0, 15); if (items.length < 4) return '';
+  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2><a href="/beta/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/beta/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/beta/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
 }
 function shelfOrder(age) {
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
