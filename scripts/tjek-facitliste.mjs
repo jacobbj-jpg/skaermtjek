@@ -1,20 +1,32 @@
-// Facitliste-test: sammenligner de håndtjekkede titler i tests/facitliste.json med det, siden viser (katalog.json).
+// Facitliste-test: sammenligner de håndtjekkede titler i tests/facitliste.json med katalog.json, som siden bygger på.
+// Det er samme sammenligning som v2.facit_afvigelser() i databasen, men på det, der faktisk er udgivet.
+// Bemærk: app.js kan hæve et niveau, når siden vises (mergeW ud fra "Værd at vide"-punkter, ibW ud fra Wikipedia),
+// men aldrig sænke det. Testen tjekker de rå niveauer, så en ændring i dataene opdages, før den når forældrene.
 // Fejler (og skriver afvigelser.md), hvis
-//  - en titel mangler på siden,
+//  - en titel mangler på siden eller kun findes i søgningen (ks),
 //  - siden viser en LAVERE alder end facitlisten (en højere er i orden: eksporten bruger den strengeste mærkning),
 //  - et opmærksomhedspunkt (uhygge, vold, sprog, køb/reklamer, kontakt med fremmede) har fået et andet niveau,
 //  - en forventet tjeneste ikke længere er med.
 // Brug: node scripts/tjek-facitliste.mjs
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, rm } from 'node:fs/promises';
 
 const DATA_URL = 'https://numlafmwxgffshqcjxuc.supabase.co/storage/v1/object/public/site/katalog.json';
 const NAVNE = ['uhygge', 'vold', 'sprog', 'køb/reklamer', 'kontakt med fremmede'];
 const vis = (v) => (v == null ? 'ikke vurderet' : String(v));
 
+await rm('afvigelser.md', { force: true });
 const facit = JSON.parse(await readFile(new URL('../tests/facitliste.json', import.meta.url), 'utf8')).titler;
-const r = await fetch(DATA_URL);
-if (!r.ok) { console.error(`katalog.json kunne ikke hentes (HTTP ${r.status})`); process.exit(1); }
-const items = (await r.json()).items || [];
+let items;
+try {
+  const r = await fetch(DATA_URL);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  items = (await r.json()).items || [];
+} catch (e) {
+  const tekst = `Facitlisten kunne ikke tjekkes, fordi katalog.json ikke kunne hentes (${e.message}). Er Supabase-projektet sat på pause?\n`;
+  await writeFile('afvigelser.md', tekst);
+  console.error(tekst);
+  process.exit(1);
+}
 
 function afvigelser(it, [, , alder, watch, platforme]) {
   const ud = [];
@@ -34,6 +46,7 @@ for (const f of facit) {
   const [k, t] = f;
   const kandidater = items.filter((x) => x.k === k && x.t === t);
   if (!kandidater.length) { linjer.push(`- **${t}** (${k}): findes ikke længere på siden`); continue; }
+  if (kandidater.every((it) => it.ks)) { linjer.push(`- **${t}** (${k}): vises kun i søgningen (${kandidater[0].ks})`); continue; }
   // Findes titlen flere gange (fx to udgaver af Roblox), er det nok, at én af dem passer.
   const res = kandidater.map((it) => afvigelser(it, f)).sort((a, b) => a.length - b.length)[0];
   for (const a of res) linjer.push(`- **${t}** (${k}): ${a}`);
