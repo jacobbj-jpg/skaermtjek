@@ -238,6 +238,16 @@ function bindGodt(rerender) {
   });
 }
 // Temahylder: fuld liste pr. alder (forsiden viser de første, "Se alle" viser resten).
+// Sæsonhylder (PO 15/12): kører automatisk efter datoen. Højst én ad gangen, den første aktive i SEASONS.
+const today0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const isoUge = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); };
+const paaskeDag = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); };
+const isVinterNu = () => { const w = isoUge(today0()); return today0().getMonth() <= 2 && (w === 7 || w === 8); };
+const isPaaskeNu = () => { const t = today0(), p = paaskeDag(t.getFullYear()); return t >= new Date(+p - 7 * 864e5) && t <= new Date(+p + 864e5); };
+const isEfteraarNu = () => { const t = today0(); return (isoUge(t) === 42 && t.getMonth() === 9) || (t.getMonth() === 9 && t.getDate() >= 25); };
+const isSommerNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 627 && md <= 809; };
+const SEASONS = ['jul', 'vinter', 'paaske', 'efteraar', 'sommer'];
+const isFamilie = it => (it.g || []).includes('Familie');
 const isJulNu = () => { const now = new Date(), m = now.getMonth(), dd = now.getDate(); return (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6); };
 const JUL = /(^|[^a-zæøå])jul(?!i)/i;
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
@@ -252,6 +262,18 @@ function startList(age) {
 const THEMES = {
   jul: { name: 'Jul på skærmen', badge: ['#C8423A', '#fff', '❄'], on: isJulNu,
     all: age => DB.items.filter(it => it.k !== 'kanal' && (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
+  vinter: { name: 'Vinterferie', title: () => 'Vinterferie: til hele familien', badge: ['#3F7CC4', '#fff', '❅'], on: isVinterNu,
+    note: () => 'Film og spil, der er mærket "Godt sammen", eller som er familiefilm. Udvalgt automatisk.',
+    all: age => DB.items.filter(it => (it.k === 'film' || it.k === 'spil') && fits(it, age) && (it.p.includes('faelles') || (it.k === 'film' && isFamilie(it)))).sort((a,b) => (b.p.includes('faelles') - a.p.includes('faelles')) || score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
+  paaske: { name: 'Påskeferie', badge: ['#E3B23C', '#1E2A24', '✿'], on: isPaaskeNu,
+    note: () => 'Titler om påske og forår først, derefter film og spil til hele familien. Udvalgt automatisk.',
+    all: age => { const P = /påske|kylling|forår/i; return DB.items.filter(it => it.k !== 'kanal' && fits(it, age) && (P.test(it.t + ' ' + (it.d || '') + ' ' + (it.s || '')) || it.p.includes('faelles'))).sort((a,b) => (P.test(b.t + (b.s || '')) - P.test(a.t + (a.s || ''))) || score(b, age) - score(a, age)); } },
+  efteraar: { name: 'Efterårsferie', title: age => age <= 4 ? 'Efterårsferie: hyggeligt til de mindste' : 'Efterårsferie: lidt uhygge', badge: ['#C8682E', '#fff', '☾'], on: isEfteraarNu,
+    note: age => age <= 4 ? 'Rolige titler, man kan se sammen. Udvalgt automatisk.' : 'Lidt uhygge, der passer til alderen ifølge kilderne. Til jer, der vil hygge med Halloween.',
+    all: age => DB.items.filter(it => it.k !== 'kanal' && fits(it, age) && (age <= 4 ? it.p.includes('faelles') && !(it.w || [])[0] : (it.w || [])[0] === 1 && !voksen(it))).sort((a,b) => score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
+  sommer: { name: 'Sommerferie', title: () => 'Sommerferie: til regnvejr og lange ture', badge: ['#E07A3F', '#fff', '☀'], on: isSommerNu,
+    note: () => 'Film til hele familien og apps og spil uden køb. Udvalgt automatisk.',
+    all: age => DB.items.filter(it => fits(it, age) && ((it.k === 'film' && (it.p.includes('faelles') || isFamilie(it))) || ((it.k === 'app' || it.k === 'spil') && it.kb === false))).sort((a,b) => score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
@@ -268,18 +290,19 @@ const shelf = (key, title, badge, items, note = '') => `<section class="row"><di
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
 function shelfOrder(age) {
-  return age <= 5 ? ['jul', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'nyt']
-                  : ['jul', 'aktuelt', 'start', 'se', 'kanaler', 'spil', 'apps', 'naeste', 'viden', 'nyt', 'guide'];
+  // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
+  return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'nyt']
+                  : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'viden', 'nyt', 'guide'];
 }
 function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const html = {}, used = new Set();
-  for (const k of ['jul', 'aktuelt', 'start', 'naeste', 'nyt']) {
-    const T = THEMES[k]; if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && first) continue;
-    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, k === 'jul' || k === 'aktuelt' ? 15 : 12);
-    if (k === 'jul') items.forEach(x => used.add(x.id));
-    if (items.length >= 4) html[k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
+  for (const k of [...SEASONS, 'aktuelt', 'start', 'naeste', 'nyt']) {
+    const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && first) continue; if (sz && html.saeson) continue;
+    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
+    if (sz) items.forEach(x => used.add(x.id));
+    if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
   html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
