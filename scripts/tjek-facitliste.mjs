@@ -48,7 +48,7 @@ for (const f of facit) {
   if (!kandidater.length) { linjer.push(`- **${t}** (${k}): findes ikke længere på siden`); continue; }
   if (kandidater.every((it) => it.ks)) { linjer.push(`- **${t}** (${k}): vises kun i søgningen (${kandidater[0].ks})`); continue; }
   // Findes titlen flere gange (fx to udgaver af Roblox), er det nok, at én af dem passer.
-  const res = kandidater.map((it) => afvigelser(it, f)).sort((a, b) => a.length - b.length)[0];
+  const res = kandidater.filter((it) => !it.ks).map((it) => afvigelser(it, f)).sort((a, b) => a.length - b.length)[0];
   for (const a of res) linjer.push(`- **${t}** (${k}): ${a}`);
 }
 
