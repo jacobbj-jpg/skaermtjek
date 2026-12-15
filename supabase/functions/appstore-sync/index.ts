@@ -31,7 +31,13 @@ const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "12290168
 //     Hey Duggee, Peppa Pig, Toca Boca Jr, ALPA, Montessori Preschool, Fiete, Larven Aldrig Mæt). Hentes altid som 'app'
 //     med Apples egen aldersgrænse, men tvinges ikke til 'spil' som WATCHLIST.
 const SMAABOERN = ["434756152", "1218897494", "1002345611", "1350575450", "858010121", "439628153", "661758013", "1019167420",
-  "6743238624", "6474300843", "943869618", "6446890016", "1138436619", "978304432"];
+  "6743238624", "6474300843", "943869618", "6446890016", "1138436619", "978304432",
+  // v12 (15. dec. 2026): Alfons Åberg (Gro Play), Pippi, LEGO Bluey, PAW Patrol, Gabby's Dollhouse, Thomas, Bimi Boo, Yateland,
+  //     Labo, Hey Duggee 2, Yatatoy, Fox and Sheep, Avokiddo, Originator, Teach Your Monster, Tinybop, Miffy, Kiddopia, CoComelon, Talking Tom 2.
+  "1378866718", "1460795223", "1129281724", "1615914101", "689774817", "6468573710", "583293856", "6740210196", "1551375407",
+  "6746273276", "1488385103", "1126382960", "6469109492", "1052704329", "1448975389", "663827181", "1213648603", "1481293079",
+  "1428573765", "1065440354", "586239095", "964743113", "1378959821", "1036517151", "968707176", "827657068", "591626572",
+  "804360921", "828392046", "936966605", "1126517945", "1090460956", "1223397201", "6498924680", "1337578317"];
 const DR_DEVELOPER = "327331170";
 const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
 const MIN_CANDIDATES = 100;
