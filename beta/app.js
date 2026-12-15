@@ -810,7 +810,7 @@ function privacy() {
   <p>skaermtjek.dk drives af ${bag()}.</p>
   <h2>Hvad gemmes på din enhed?</h2>
   <p>Dine valg gemmes kun i browseren på din egen enhed (localStorage), så siden kan huske dem næste gang. De sendes ikke til os og kan ikke ses af andre:</p>
-  <ul><li>Barnets alder (fx 3 år)</li><li>Jeres streamingtjenester</li><li>Filtrene "Kun gratis" og "Apps uden køb"</li></ul>
+  <ul><li>Barnets alder (fx 3 år)</li><li>Jeres streamingtjenester</li><li>Filtrene "Kun gratis" og "Apps uden køb"</li><li>Antal besøg og om du har lukket tippet om at gemme siden som app (så tippet kun vises én gang)</li></ul>
   <p>Siden gemmer også en kopi af sig selv i browseren, så den virker hurtigt og uden net. Det er ikke cookies, og det kræver ikke samtykke, fordi det kun bruges til at levere den tjeneste, du selv beder om. Du kan slette det hele ved at rydde browserdata for skaermtjek.dk.</p>
   <h2>Hvem ser, at du besøger siden?</h2>
   <p>Når du åbner siden, sender din browser din IP-adresse til de servere, der leverer indholdet. Det sker ved alle hjemmesider. Vi bruger ikke oplysningerne til noget:</p>
@@ -854,6 +854,27 @@ function route() {
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
   if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
 }
+// Tip: gem siden som app (PO 15/12). Kun på mobil, fra andet besøg, ikke når den allerede kører som app, og aldrig igen efter luk.
+let installEv = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+function appTip() {
+  try {
+    if (!sessionStorage.getItem('talt')) { sessionStorage.setItem('talt', '1'); localStorage.setItem('besoeg', String((+localStorage.getItem('besoeg') || 0) + 1)); }
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const mobil = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+    if (standalone || !mobil || localStorage.getItem('apptip') || (+localStorage.getItem('besoeg') || 0) < 2) return;
+  } catch { return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const share = '<svg aria-label="Del" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+  const how = ios ? `Tryk på ${share} Del og vælg <b>Føj til hjemmeskærm</b>.` : `Åbn menuen <b>⋮</b> i browseren og vælg <b>Føj til startskærm</b> eller <b>Installer app</b>.`;
+  const d = document.createElement('div'); d.className = 'apptip'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Tip');
+  d.innerHTML = `<div style="flex:1"><b style="display:block;margin-bottom:2px">Gem skærmtjek som app</b><span>${how}</span>${!ios && installEv ? '<button type="button" class="chip" data-install style="height:34px;margin-top:8px;background:var(--ink);color:#fff;border-color:var(--ink)">Installer</button>' : ''}</div><button type="button" class="sheetx" aria-label="Luk tip" style="position:static;flex:0 0 auto;width:36px;height:36px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const luk = () => { try { localStorage.setItem('apptip', '1'); } catch {} d.remove(); };
+  d.querySelector('.sheetx').onclick = luk;
+  const ib = d.querySelector('[data-install]'); if (ib) ib.onclick = async () => { installEv.prompt(); await installEv.userChoice.catch(() => {}); luk(); };
+  setTimeout(() => document.body.append(d), 1500);
+}
+appTip();
 fetch(DATA_URL, { cache: 'no-cache' }).then(r => r.json()).then(d => { DB = d; DB.items.forEach(it => { mergeW(it); ibW(it); }); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});
