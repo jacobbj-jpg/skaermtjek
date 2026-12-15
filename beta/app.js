@@ -120,12 +120,19 @@ const AGES = [2,3,4,5,6,7,8,9,10,11,12];
 const chev = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 const agePill = age => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Barnets alder: ${age} år. Skift alder"><span class="muted" style="font-size:12px;font-weight:600">Barn</span> ${age} år ${chev}</button>`;
 const ageGrid = (age, sel) => `<div class="agegrid" role="group" aria-label="Barnets alder">${AGES.map(a => `<button class="chip" data-age="${a}" aria-pressed="${sel && a === age}">${a} år</button>`).join('')}</div>`;
+// Alle dialoger: lille kryds øverst til højre, og et tryk udenfor lukker (PO 15/12). Lukning uden "Vis" gemmer intet.
+function showSheet(d) {
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'sheetx'; x.setAttribute('aria-label', 'Luk');
+  x.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  x.onclick = () => d.close(); d.prepend(x);
+  d.addEventListener('click', ev => { if (ev.target !== d) return; const r = d.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) d.close(); });
+  document.body.append(d); d.showModal();
+}
 function openAge(rerender) {
   document.getElementById('agesheet')?.remove();
   const d = document.createElement('dialog'); d.id = 'agesheet'; d.className = 'sheet';
   d.innerHTML = `<h2 class="display" style="margin:0 0 6px;font-size:24px">Hvor gammelt er barnet?</h2><p class="muted" style="margin:0 0 14px;font-size:14px">Gemmes kun på denne enhed.</p>${ageGrid(getAge(), true)}<button type="button" class="chip" data-noage style="width:100%;margin-top:10px">Ryd alder – vis alle aldre</button>`;
-  document.body.append(d); d.showModal();
-  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+  showSheet(d);
   d.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { setAge(+b.dataset.age); d.close(); rerender(); });
   d.querySelector('[data-noage]').onclick = () => { clearAge(); d.close(); location.hash = '#/'; rerender(); };
   d.addEventListener('close', () => d.remove());
@@ -171,8 +178,7 @@ function openSort(rerender) {
   document.getElementById('sortsheet')?.remove();
   const d = document.createElement('dialog'); d.id = 'sortsheet'; d.className = 'sheet';
   d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Sortér</h2><p class="muted" style="margin:0 0 14px;font-size:13px;line-height:1.45">"Mest kendte" bygger på, hvor mange der kender titlen ifølge kilderne. Det siger ikke noget om kvalitet.</p><div class="opts" style="grid-template-columns:1fr">${Object.entries(SORTS).map(([k, v]) => `<label><input type="radio" name="sort" value="${k}"${k === SORT ? ' checked' : ''}><span>${v}</span></label>`).join('')}</div></form>`;
-  document.body.append(d); d.showModal();
-  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+  showSheet(d);
   d.querySelectorAll('input').forEach(i => i.onchange = () => { SORT = i.value; savePref('sortering', SORT); d.close(); rerender(); });
   d.addEventListener('close', () => d.remove());
 }
@@ -214,14 +220,13 @@ function openMine(rerender) {
   d.innerHTML = `<form method="dialog"><h2 class="display" style="margin:0 0 6px;font-size:24px">Tilpas udvalget</h2><p class="muted" style="margin:0 0 14px;font-size:14px;line-height:1.45">Gemmes kun på denne enhed.</p>
   <div class="opts" style="grid-template-columns:1fr;margin-bottom:14px"><label style="padding-top:12px;padding-bottom:12px"><input type="checkbox" name="gratis"${GRATIS ? ' checked' : ''}><span>Kun gratis<small class="muted" style="display:block;font-size:12px;line-height:1.35;margin-top:2px">Gælder alt: film og serier på DR TV og Filmstriben, gratis apps og spil og YouTube-kanaler</small></span></label><label style="padding-top:12px;padding-bottom:12px"><input type="checkbox" name="udenkoeb"${UKOEB ? ' checked' : ''}><span>Uden køb i apps og spil<small class="muted" style="display:block;font-size:12px;line-height:1.35;margin-top:2px">Gælder kun apps og spil (ifølge App Store og PEGI). Film, serier og kanaler vises stadig</small></span></label></div>
   <h3 style="margin:0 0 4px;font-size:16px">Jeres tjenester</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.45">Gælder kun film og serier: de vises kun, hvis de findes på noget, I har. Apps, spil og kanaler vises stadig. Vælg ingen for at se alt.</p><div class="opts">${STREAM.map(k => `<label><input type="checkbox" name="svc" value="${k}"${MINE.includes(k) ? ' checked' : ''}><span>${esc(svc(k))}</span></label>`).join('')}</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" class="chip" data-clear>Ryd</button><button class="chip" value="ok" style="flex:1;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600">Vis udvalg</button></div></form>`;
-  document.body.append(d); d.showModal();
+  showSheet(d);
   // Vis, hvor mange titler valget giver, før man trykker.
   const ok = d.querySelector('button[value=ok]');
   const count = () => { const keep = [MINE, GRATIS, UKOEB]; MINE = [...d.querySelectorAll('input[name=svc]:checked')].map(i => i.value); GRATIS = d.querySelector('[name=gratis]').checked; UKOEB = d.querySelector('[name=udenkoeb]').checked;
     const n = visKun(CUR_ALL).length; [MINE, GRATIS, UKOEB] = keep; ok.textContent = n ? `Vis ${n} ${n === 1 ? 'titel' : 'titler'}` : 'Ingen titler med de valg'; };
   d.addEventListener('change', count); count();
   d.querySelector('[data-clear]').onclick = () => { d.querySelectorAll('input').forEach(i => i.checked = false); count(); };
-  d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
   d.addEventListener('close', () => { if (d.returnValue === 'ok') { MINE = [...d.querySelectorAll('input[name=svc]:checked')].map(i => i.value); GRATIS = d.querySelector('[name=gratis]').checked; UKOEB = d.querySelector('[name=udenkoeb]').checked; savePref('tjenester', MINE); savePref('gratis', GRATIS); savePref('udenkoeb', UKOEB); rerender(); } d.remove(); });
 }
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
