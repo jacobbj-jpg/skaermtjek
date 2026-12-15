@@ -108,8 +108,12 @@ function shortV(it) {
   if (v.icon === '↑') return { t: 'Til større børn', c: '' };
   return { t: 'Ingen mærkning', c: '' };
 }
-const tile = it => `<a class="tile" href="${href(it)}">${art(it)}<em class="age ${shortV(it).c}">${esc(shortV(it).t)}</em></div><b>${esc(it.t)}</b><span>${esc(tagline(it))}</span></a>`;
-const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(it.t)}</b><span class="vpill ${sv.c}">${esc(sv.t)}</span><span>${esc(tagline(it))}</span></div></a>`; };
+// Kort: titel uden DR's undertitel efter "|" (PO 15/12). Når alderen er valgt, siger "Passer til N år" intet nyt; vis i stedet "Forsvinder snart" eller intet.
+const kortTitel = t => String(t || '').replace(/\s*\|.*$/, '') || t;
+const soonGone = it => it.fv && (new Date(it.fv) - Date.now()) < 21 * 864e5;
+function tileBadge(it) { const sv = shortV(it); if (sv.c === 'ok') return soonGone(it) ? { t: 'Forsvinder snart', c: 'mid' } : null; return sv; }
+const tile = it => { const tb = tileBadge(it); return `<a class="tile" href="${href(it)}">${art(it)}${tb ? `<em class="age ${tb.c}">${esc(tb.t)}</em>` : ''}</div><b>${esc(kortTitel(it.t))}</b><span>${esc(tagline(it))}</span></a>`; };
+const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(kortTitel(it.t))}</b><span class="vpill ${sv.c}">${esc(sv.t)}</span><span>${esc(tagline(it))}</span></div></a>`; };
 
 // Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
 const AGES = [2,3,4,5,6,7,8,9,10,11,12];
@@ -134,7 +138,7 @@ function bindAge(rerender) {
 let GODT = '';
 const POS_KORT = { foelelser:'Følelser' };
 const NYE_POS = ['dansk_tale', 'foelelser', 'kreativt', 'bevaegelse'];
-const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾', dansk_tale:'Æ', foelelser:'☺', kreativt:'✿', bevaegelse:'⚑' };
+const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾', dansk_tale:'💬', foelelser:'☺', kreativt:'✿', bevaegelse:'⚑' };
 // "Vis kun": familiens egne valg (gratis, jeres tjenester). Gemmes kun på telefonen og sorterer kun fra.
 const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skyshowtime','hbomax','appletv','nordiskfilmplus','filmstriben'];
 const svc = k => (PLATFORM[k] || k).split(' · ')[0];
@@ -198,7 +202,7 @@ const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0)
 function filterRow(items) {
   const n = nFilter();
   const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
-  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}</div>${godt.length ? `<div class="godtrow" role="group" aria-label="Godt til"><span class="lbl">Godt til</span>${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:5px">${POS_ICON[c.k]}</span>${POS_KORT[c.k] || POS[c.k]}</button>`).join('')}</div>` : ''}`;
+  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}</div>${godt.length ? `<div class="godtrow" role="group" aria-label="Godt til"><span class="lbl">Godt til</span><div class="godtscroll">${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:5px">${POS_ICON[c.k]}</span>${POS_KORT[c.k] || POS[c.k]}</button>`).join('')}</div></div>` : ''}`;
 }
 function filterSummary() {
   const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps og spil uden køb'].filter(Boolean);
@@ -282,10 +286,10 @@ function home() {
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
-  <div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
-  <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>
+  ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
+  <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>` : `<div aria-hidden="true" style="position:absolute;top:-110px;right:-80px;width:200px;height:200px;border-radius:50%;background:var(--sun);opacity:.5"></div>`}
   <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/beta/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
-  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:30px;line-height:1.05;max-width:300px">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
+  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0"><h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
   ${shelfOrder(age).map(k => html[k] || '').join('')}

@@ -29,7 +29,7 @@ button,input{font-family:inherit;color:inherit}
 .rail::-webkit-scrollbar{display:none}
 .rail>*{scroll-snap-align:start}
 .chip{flex:0 0 auto;height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500;cursor:pointer}
-.godtrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px 0}.godtrow .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}.godtrow .chip{height:34px;padding:0 12px;font-size:13px}
+.godtrow{display:flex;align-items:center;gap:8px;padding:10px 0 0 20px}.godtscroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-right:20px;min-width:0}.godtscroll::-webkit-scrollbar{display:none}.godtscroll .chip{flex:0 0 auto}.godtrow .lbl{flex:0 0 auto}.godtrow .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}.godtrow .chip{height:34px;padding:0 12px;font-size:13px}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 .gcard{flex:0 0 200px;display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:20px;background:var(--card);text-decoration:none;color:var(--ink);box-shadow:0 1px 0 rgba(30,42,36,.06)}
 .gcard .badge{width:32px;height:32px;border-radius:10px;background:var(--green-soft);color:var(--green);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
