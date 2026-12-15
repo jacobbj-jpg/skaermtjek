@@ -1,7 +1,7 @@
 -- Sikkerhedsrettelser (15. dec 2026). Retter Supabases sikkerhedsrådgiver og lukker det gamle sites åbne tabeller.
 -- Ændrer ingen data. Kan rulles tilbage med kommandoerne nederst.
 --
--- KØRES IKKE AUTOMATISK. Ejeren skal give ok, før den køres mod produktionen.
+-- Kørt i produktionen 15. dec 2026 kl. 13:29 UTC efter ejerens ok (version 20261215132920 i Supabases historik).
 
 -- 1. Fast search_path på funktioner, der manglede det (rådgiverens "Function Search Path Mutable").
 --    Alle tabeller i funktionerne er allerede skrevet med skema (v2.…), så en tom search_path ændrer ikke deres virkning.
