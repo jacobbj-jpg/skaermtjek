@@ -48,3 +48,14 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 - `beta/app.js` bør deles op i moduler (data, forside, titelside, filtre). Hold nye filer under ca. 500 linjer.
 - `docs/DATA_V2.md` er delvist forældet. TMDB-nøglen er for eksempel sat op nu.
 - Supabases sikkerhedsrådgiver: viewet `public.pending_enrichment` kører som SECURITY DEFINER, og 10 funktioner mangler fast `search_path`.
+
+## Second brain
+
+Dette projekt er en del af Jacobs second brain i Dropbox: `/Claude/Second brain/` (regler i `LÆSMIG.md`). Projektets mappe: `/Claude/Second brain/Skærmtjek/`.
+
+- Ved start af en ny opgave: tjek `Skærmtjek/indbakke/` og håndtér beskeder (flyt dem bagefter til `indbakke/behandlet/` med en linje om, hvad der blev gjort).
+- Efter større ændringer eller beslutninger: opdatér `Skærmtjek/status.md` (hvad kører, næste skridt, åbne punkter).
+- Når vi lærer noget nyt (en fejl, en god løsning, noget der tog lang tid): tilføj en dateret linje øverst i `Skærmtjek/erfaringer.md`.
+- Skal et andet projekt vide noget: læg en fil i dets indbakke, navn `ÅÅÅÅ-MM-DD-fra-skaermtjek-<emne>.md`.
+- Ingen nøgler, adgangskoder eller koder i filerne. Kort og på dansk.
+- Har sessionen ikke adgang til Dropbox: skriv i svaret, hvad der skulle have stået, så den månedlige gennemgang i "AI Udvikling (Jacob)" kan tage det med.
