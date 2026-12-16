@@ -135,7 +135,24 @@ try {
     await mkdir(`beta/viden/${v.k}`, { recursive: true });
     await writeFile(`beta/viden/${v.k}/index.html`, html);
   }
-  const vurls = VIDEN.map((v) => `<url><loc>${SITE}/beta/viden/${v.k}/</loc></url>`).join('');
+  // Skærmfri idéer (beta/aktiviteter.json) som én statisk side til søgemaskiner.
+  const AK = JSON.parse(await readFile('beta/aktiviteter.json', 'utf8'));
+  {
+    const url = `${SITE}/beta/aktiviteter/`, d = `${AK.aktiviteter.length} skærmfri idéer til ét barn eller få børn derhjemme: ${AK.aktiviteter.slice(0, 4).map((x) => x.t).join(', ')} og flere. Med sikkerhedsråd fra Sikkerhedsstyrelsen.`;
+    const head = `<title>Hvad laver vi i stedet? Skærmfri idéer til børn | skærmtjek</title>
+<meta name="description" content="${esc(d)}">
+<link rel="canonical" href="${url}">
+<meta property="og:title" content="Hvad laver vi i stedet? – skærmtjek">
+<meta property="og:description" content="${esc(d)}">
+<meta property="og:image" content="${SITE}/beta/og.png">`;
+    const src = (k) => AK.kilder[k] ? ` Kilde: <a href="${esc(AK.kilder[k][1])}">${esc(AK.kilder[k][0])}</a>` : '';
+    const art = `<article class="seo"><p><a href="/beta/">skærmtjek</a> › Godt at vide</p><h1>Hvad laver vi i stedet?</h1><p>Skærmfri idéer til ét barn eller få børn derhjemme. Forslag fra Skærmtjek. Tiderne er vores skøn.</p>${AK.aktiviteter.map((x) => `<h2>${esc(x.t)}</h2><p>${esc(x.lead)} Ca. ${x.tid} min. I skal bruge: ${esc(x.ting)}.</p><ol>${x.trin.map(([h, t]) => `<li>${esc(h)}: ${esc(t)}</li>`).join('')}</ol>${x.sikkerhed.map((k) => `<p>Sikkerhed: ${esc(k.p)}${src(k.k)}</p>`).join('')}`).join('')}</article>`;
+    let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
+    if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
+    await mkdir('beta/aktiviteter', { recursive: true });
+    await writeFile('beta/aktiviteter/index.html', html);
+  }
+  const vurls = `<url><loc>${SITE}/beta/aktiviteter/</loc></url>` + VIDEN.map((v) => `<url><loc>${SITE}/beta/viden/${v.k}/</loc></url>`).join('');
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/beta/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${vurls}${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);

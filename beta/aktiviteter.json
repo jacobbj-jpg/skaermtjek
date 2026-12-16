@@ -1,0 +1,145 @@
+{
+  "om": "Skærmfri aktiviteter til siden \"Hvad laver vi i stedet?\". Forslagene er Skærmtjeks egne og godkendes af redaktøren. Tid er vores skøn. Ingen aldersgrænser, fordi ingen kilde angiver dem. Sikkerhedsråd kun med navngiven kilde.",
+  "tjekket": "2026-12-16",
+  "kilder": {
+    "sik": ["Sikkerhedsstyrelsen: Børns sikkerhed (2025)", "https://www.sik.dk/sites/default/files/2018-10/B%C3%B8rns%2Bsikkerhed.pdf"],
+    "rb": ["Red Barnet: Leg på tværs af sprog", "https://taggodtimod.redbarnet.dk/legekatalog-frivillig/"],
+    "nst": ["Naturstyrelsen: Træerne i skoven, bingo", "https://naturstyrelsen.dk/media/mbslx3r3/bingo_skovens-traeer.pdf"]
+  },
+  "links": [
+    { "t": "Red Barnets legekatalog", "d": "30 lege med materialer og variationer, mest til grupper.", "u": "https://taggodtimod.redbarnet.dk/legekatalog-frivillig/" },
+    { "t": "udinaturen.dk", "d": "Naturstyrelsens kort over bålpladser, shelters og naturlegepladser.", "u": "https://udinaturen.dk/" },
+    { "t": "Danmarks Naturfredningsforening", "d": "Naturfamilier og Naturens Dag: ture og arrangementer for familier.", "u": "https://www.dn.dk/" }
+  ],
+  "aktiviteter": [
+    {
+      "id": "lava", "t": "Gulvet er lava!", "sted": "inde", "tid": 20, "hvem": [1, 4], "ting": "puder og tæpper",
+      "lead": "Puder og tæpper bliver til øer, og gulvet er glødende lava. Kom fra sofaen til døren uden at røre gulvet.",
+      "trin": [
+        ["Byg øerne", "Læg puder, tæpper og sammenfoldede håndklæder ud på gulvet. Lad børnene bestemme, hvor øerne skal ligge."],
+        ["Råb: Gulvet er lava!", "En voksen råber \"Gulvet er lava!\" og tæller ned fra 5."],
+        ["Hop fra ø til ø", "Kom fra sofaen til døren uden at røre lavaen. Den, der træder i lavaen, starter forfra."],
+        ["Gør det sværere", "Fjern en ø efter hver runde. Hvor langt kan I hoppe?"]
+      ],
+      "niveau": ["Store øer tæt på hinanden. En voksen holder i hånden ved de lange hop.", "Øerne ligger længere væk. Hver ø må kun bruges én gang, og man har tre liv pr. runde.", "Kun fire øer til hele banen. Tag tid og sæt rekord."],
+      "sikkerhed": [{ "p": "Fastgør reoler foroven, så de ikke vælter, hvis et barn klatrer. Stil ikke møbler tæt ved vinduer, hvor børn kan klatre op.", "k": "sik" }],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "hule", "t": "Byg en pudehule", "sted": "inde", "tid": 60, "hvem": [1, 4], "ting": "tæpper, puder, stole, tøjklemmer",
+      "lead": "Stole, tæpper og klemmer bliver til en hemmelig hule. Kravl ind med en lommelygte og en bog.",
+      "trin": [
+        ["Find byggematerialer", "Saml stole, et stort tæppe eller et lagen, puder og et par tøjklemmer."],
+        ["Lav taget", "Spænd tæppet ud mellem to stole eller over sofaryggen. Sæt det fast med tøjklemmer."],
+        ["Gør hulen hyggelig", "Læg puder på gulvet indenfor. Tag en lommelygte, en bog eller et spil med ind."],
+        ["Test konstruktionen", "Kravl ind og ud fem gange. Falder taget ned? Find ud af hvorfor, og byg det stærkere."],
+        ["Hulens regler", "Find på et hemmeligt løsen. Kun den, der kender det, må komme ind."]
+      ],
+      "niveau": ["Ét tæppe over spisebordet. Barnet indretter med puder, bamser og en lommelygte.", "Barnet bygger selv med stole og klemmer. Hulen skal holde, når man kravler ind og ud fem gange.", "Tegn en plan først. Hulen skal have to rum, en tunnel og en dør."],
+      "sikkerhed": [
+        { "p": "Fastgør reoler foroven, så de ikke vælter, hvis tæppet hænger i dem.", "k": "sik" },
+        { "p": "Batterier er farlige, hvis de bliver slugt. Lad en voksen skifte batterier i lommelygten.", "k": "sik" }
+      ],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "skattejagt", "t": "Skattejagt med tegnede ledetråde", "sted": "inde", "tid": 30, "hvem": [1, 4], "ting": "papir, farver, en lille skat",
+      "lead": "Gem en skat, og tegn små sedler, der fører fra sted til sted. Virker også for børn, der ikke kan læse endnu.",
+      "trin": [
+        ["Gem skatten", "En voksen gemmer en lille skat, fx en bog eller et kort med \"Du må vælge aftensmad\"."],
+        ["Tegn ledetrådene", "Tegn 4–6 sedler. Hver seddel viser stedet, hvor næste seddel ligger: en stol, køleskabet, en sko."],
+        ["Følg sporet", "Giv barnet den første seddel. Find stedet, find næste seddel, og fortsæt."],
+        ["Find skatten", "Den sidste seddel viser skatten. Byt så: nu gemmer barnet en skat til den voksne."]
+      ],
+      "niveau": ["Tre–fire sedler med en tegning af stedet. Skatten ligger tæt på.", "Seks–otte sedler. Tegningerne viser kun en del af stedet eller ser det fra en sjov vinkel.", "Gåder, en enkel kode (A=1, B=2) og et kort med kryds. Bagefter laver barnet en skattejagt til dig."],
+      "sikkerhed": [{ "p": "Små ting kan sluges eller sætte sig fast i luftvejene. Brug ikke små ting som skat til børn under 3 år.", "k": "sik" }],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "papirflyver", "t": "Papirflyver-konkurrence", "sted": "inde", "tid": 20, "hvem": [1, 4], "ting": "A4-papir, tape, målebånd",
+      "lead": "Fold flyvere, mål hvem der flyver længst, og byg om, til I har verdens bedste.",
+      "trin": [
+        ["Fold en flyver", "Fold et A4-ark på midten på langs, fold hjørnerne ind, og fold vingerne ned."],
+        ["Lav en startlinje", "Sæt et stykke tape på gulvet. Alle kaster derfra."],
+        ["Kast og mål", "Kast flyveren, og mål, hvor langt den nåede. Skriv rekorden op."],
+        ["Byg om og prøv igen", "Bøj vingespidserne, sæt en clips på næsen, eller fold en helt ny model."]
+      ],
+      "niveau": ["Den voksne folder, og barnet pynter og kaster. Mål afstanden i skridt.", "Barnet folder selv. Tre kast hver, og det bedste tæller. Mål i meter.", "Ændr kun én ting ad gangen, fx en papirclips på næsen, og skriv resultaterne i en tabel."],
+      "sikkerhed": [],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "kridtbane", "t": "Kridtbane", "sted": "ude", "tid": 30, "hvem": [1, 4], "ting": "fortovskridt",
+      "lead": "Tegn en forhindringsbane med kridt: hink, balancér, drej rundt og spring over floder.",
+      "trin": [
+        ["Find et sted", "Fliser i haven, en gård eller en legeplads."],
+        ["Tegn banen", "Tegn hinkeruder, en snoet linje at balancere på og en \"flod\" at springe over."],
+        ["Gennemfør banen", "Hink i ruderne, balancér på linjen, og spring over floden."],
+        ["Byt rolle", "Nu tegner barnet en bane til den voksne."]
+      ],
+      "niveau": ["En lang linje at gå på, store cirkler at hoppe i og en sol at løbe rundt om.", "Hinkerude, zigzag, en spiral og en station, hvor man drejer rundt tre gange.", "En bane med regler og stopur, eller en labyrint med blindgyder."],
+      "sikkerhed": [],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "statuer", "t": "Statuer", "sted": "begge", "tid": 10, "hvem": [2, 4], "ting": "ingenting",
+      "lead": "Alle bevæger sig rundt. Når den voksne klapper, fryser alle som statuer.",
+      "trin": [
+        ["Bevæg jer", "Alle danser, hopper eller går rundt. Den voksne kan synge eller nynne."],
+        ["Frys!", "Når den voksne klapper, fryser alle som statuer."],
+        ["Hvem bevægede sig?", "Den, der bevæger sig, bliver den næste, der klapper."]
+      ],
+      "niveau": ["Ingen er ude. Den voksne roser den sjoveste statue i stedet.", "Frys i en bestemt figur, fx et dyr, et bogstav eller en superhelt.", "Museumsvagten: én vender ryggen til. Statuerne sniger sig frem, men fryser, når vagten vender sig om."],
+      "sikkerhed": [],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "sokkebasket", "t": "Sokkebasket", "sted": "inde", "tid": 15, "hvem": [1, 3], "ting": "sokker, en spand eller kurv",
+      "lead": "Rul sokker sammen til bolde, og skyd dem i en spand. Flyt spanden længere væk, når det bliver for let.",
+      "trin": [
+        ["Rul sokkerne", "Rul sokker sammen to og to til bløde bolde."],
+        ["Stil kurven op", "Stil en spand eller vasketøjskurv et par meter væk."],
+        ["Skyd!", "Hvor mange sokker kan du ramme i kurven?"]
+      ],
+      "niveau": ["Kurven står helt tæt på. Hver scoring fejres.", "Tre kastelinjer med tape giver 1, 2 og 3 point. Barnet tæller selv.", "Trickskud og statistik på papir: hvor mange ud af ti?"],
+      "sikkerhed": [],
+      "om": "En kendt leg uden ophavsperson."
+    },
+    {
+      "id": "hvad-mangler", "t": "Hvad mangler?", "sted": "inde", "tid": 10, "hvem": [1, 3], "ting": "en bakke, 4–10 ting, et viskestykke",
+      "lead": "Læg ting på en bakke, kig godt, og dæk til. Én ting forsvinder. Kan du huske, hvad det var?",
+      "trin": [
+        ["Læg tingene frem", "Læg 4–10 ting på en bakke. Sig navnene højt sammen."],
+        ["Kig og dæk til", "Kig i et minut. Dæk så bakken til med et viskestykke."],
+        ["Hvad mangler?", "Den voksne fjerner én ting. Løft viskestykket: hvad mangler?"]
+      ],
+      "niveau": ["Tre–fire store ting. Kig i 30 sekunder.", "Seks–otte ting. Kig i 20 sekunder.", "10–15 ting og kun 10 sekunder."],
+      "sikkerhed": [{ "p": "Små ting kan sluges eller sætte sig fast i luftvejene. Brug store ting til børn under 3 år.", "k": "sik" }],
+      "om": "Samme princip som \"Huskeleg\" i Red Barnets legekatalog.", "omk": "rb"
+    },
+    {
+      "id": "naturbingo", "t": "Naturbingo på gåturen", "sted": "ude", "tid": 45, "hvem": [1, 4], "ting": "papir, blyant",
+      "lead": "Tag en bingoplade med på turen. Find et blad, en sten, en fjer og en kogle, og sæt kryds.",
+      "trin": [
+        ["Lav pladen", "Tegn 9 felter med ting, I kan finde: blade, en sten, en fjer, en kogle, noget rødt."],
+        ["Gå på opdagelse", "Tag pladen med på turen i skoven, parken eller haven."],
+        ["Sæt kryds", "Sæt kryds, når I finder noget. Bingo med tre på stribe."]
+      ],
+      "niveau": ["Seks felter med tegninger af kendte ting: en sten, en pind, et blad.", "Ni felter med farver og former: noget rødt, noget rundt, noget med pigge.", "16 felter med sanser og naturviden: noget, der lugter, et dyrespor, tre slags træer."],
+      "sikkerhed": [],
+      "om": "Naturstyrelsen har lavet en træbingo til skovture.", "omk": "nst"
+    },
+    {
+      "id": "ninja", "t": "Ninja-mester", "sted": "begge", "tid": 10, "hvem": [2, 4], "ting": "evt. et pandebånd",
+      "lead": "Ninja-mesteren giver kommandoer, og alle andre gør det samme: hop på ét ben, snig dig, frys, rul.",
+      "trin": [
+        ["Vælg en mester", "Én er ninja-mester og får et pandebånd på."],
+        ["Giv kommandoer", "Mesteren siger og viser: hop, snig, frys, gå baglæns, rul. Alle gør det samme."],
+        ["Byt mester", "Efter et par minutter går pandebåndet videre."]
+      ],
+      "niveau": ["Enkle kommandoer: hop, frys, snig, kravl.", "Kombinationer: hop to gange og frys. Mesteren skifter hvert minut.", "Hemmelige tegn: et klap betyder ned, et fløjt betyder frys. Husk en serie på fire bevægelser."],
+      "sikkerhed": [],
+      "om": "\"Ninja-leg\" i Red Barnets legekatalog.", "omk": "rb"
+    }
+  ]
+}
