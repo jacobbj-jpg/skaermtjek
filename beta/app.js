@@ -580,18 +580,24 @@ function mergeW(it) {
     if (w[i] == null || w[i] < lv) { w[i] = lv; if (!wg[i]) wg[i] = n.titel; } });
   it.w = w; it.wg = wg;
 }
-// Hent titelsidens detaljer (én fil pr. første tegn i id). Fejler det, hentes det fulde katalog.
+// Hent titelsidens detaljer (én fil pr. første tegn i id). Fejler det, prøves det fulde katalog.
+// Fejler begge (fx offline), vises en besked med "Prøv igen" i stedet for en halv titelside uden kilder.
 const DETALJER = {};
 function loadDetail(it) {
   const c = it.id[0];
-  DETALJER[c] = DETALJER[c] || getJSON(`${STORE}detaljer/${c}.json`).catch(() => getJSON(FULL_URL).then(d => ({ items: Object.fromEntries(d.items.map(x => [x.id, x])) })))
+  if (!DETALJER[c]) DETALJER[c] = getJSON(`${STORE}detaljer/${c}.json`).catch(() => getJSON(FULL_URL).then(d => ({ items: Object.fromEntries(d.items.map(x => [x.id, x])) })))
     .then(d => { DB.alle.forEach(x => { const f = d.items[x.id]; if (x.lt && f) { Object.assign(x, f); delete x.lt; mergeW(x); ibW(x); } }); })
-    .catch(() => {});
-  return DETALJER[c].then(() => { delete it.lt; });
+    .catch(e => { delete DETALJER[c]; throw e; });
+  return DETALJER[c];
 }
 function titleView(id) {
   const it = DB.alle.find(x => x.id === id || x.sl === id); if (!it) { app.innerHTML = '<p class="empty">Titlen findes ikke.</p>'; return; }
-  if (it.lt) { app.innerHTML = '<p class="loading">Henter titlen …</p>'; const h = location.href; return loadDetail(it).then(() => { if (location.href === h) titleView(id); }); }
+  if (it.lt) {
+    app.innerHTML = '<p class="loading">Henter titlen …</p>'; const h = location.href;
+    return loadDetail(it).then(() => { if (location.href === h) titleView(id); }, () => { if (location.href !== h) return;
+      app.innerHTML = '<p class="empty">Kunne ikke hente titlen. Tjek forbindelsen. <button type="button" class="linkbtn" data-retry>Prøv igen</button></p>';
+      app.querySelector('[data-retry]').onclick = () => titleView(id); });
+  }
   const known = hasAge(), age = getAge(), v = known && it.a != null ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
   const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y, it.yt?.kat, it.yt?.sp === 'dansk' ? 'På dansk' : ''].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];

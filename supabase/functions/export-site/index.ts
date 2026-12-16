@@ -183,7 +183,7 @@ Deno.serve(async () => {
     const lite = items.map((it: any) => {
       const o: any = { ...it, lt: 1 };
       for (const k of DETAIL) delete o[k];
-      if (o.d) o.d = o.d.slice(0, 300);
+      // d bevares helt: søgning og sæsonhylder (jul, påske, julekalender) læser beskrivelsen.
       if (o.e) {
         const e = o.e;
         o.e = { kort: e.kort, temaer: e.temaer, situationer: e.situationer, app: e.app, tempo: e.tempo,

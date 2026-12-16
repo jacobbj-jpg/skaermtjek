@@ -17,6 +17,13 @@
   to = "/beta/"
   status = 301
 
+# Minecraft-spillet hed App Store-navnet indtil 16/12-2026.
+[[redirects]]
+  from = "/beta/titel/minecraft-dream-it-build-it/*"
+  to = "/beta/titel/minecraft/"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/beta/*"
   to = "/beta/index.html"
