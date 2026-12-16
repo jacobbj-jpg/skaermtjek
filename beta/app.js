@@ -335,7 +335,7 @@ function home() {
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).slice(0, 2).map(videnCard).join('')}${aktCard}${videnOrder(age).slice(2).map(videnCard).join('')}</div></section>`;
   if (!first) html.spoerger = spoergerShelf(age);
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
@@ -787,6 +787,8 @@ const videnOrder = age => { const o = VIDEN_ORDEN[!age ? 'mellem' : age <= 4 ? '
 const TJEKKET = '14. dec. 2026';
 // Kort tal til forsiden for den valgte alder (fra Sundhedsstyrelsen og Børns Vilkår ovenfor).
 const tidFor = age => age <= 2 ? 'Højst en halv time om dagen, helst sammen med en voksen' : age <= 4 ? 'Højst 1 time om dagen (SST), helst under 45 minutter (Børns Vilkår)' : age <= 6 ? 'Højst 1–2 timer om dagen i fritiden (SST), helst under 45 minutter (Børns Vilkår)' : 'Højst 1–2 timer om dagen i fritiden ifølge Sundhedsstyrelsen';
+// Kort til de skærmfri idéer (beta/aktiviteter.js).
+const aktCard = `<a class="gcard" href="/beta/aktiviteter/"><span class="badge" aria-hidden="true">☀</span><b>Hvad laver vi i stedet?</b><span>10 skærmfri idéer til ét barn eller få børn derhjemme</span></a>`;
 const videnCard = v => `<a class="gcard" href="/beta/viden/${v.k}/"><span class="badge" aria-hidden="true">${v.ikon}</span><b>${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`;
 function videnView(key) {
   const one = VIDEN.find(v => v.k === key);
@@ -794,8 +796,8 @@ function videnView(key) {
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte svar på det, forældre spørger om.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${TJEKKET}.</p>
   ${one ? one.afsnit.map(a => `<section class="sec om"><h2 class="display">${esc(a.h)}</h2>${a.p.map(x => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p class="src" style="margin:8px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`).join('')
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
-      + `<section class="sec"><h2 class="display">Mere at vide</h2><div class="glist">${VIDEN.filter(v => v !== one).map(videnCard).join('')}</div></section>`
-    : `<div class="glist">${VIDEN.map(videnCard).join('')}</div>`}`;
+      + `<section class="sec"><h2 class="display">Mere at vide</h2><div class="glist">${key === 'skaermtid' ? aktCard : ''}${VIDEN.filter(v => v !== one).map(videnCard).join('')}${key === 'skaermtid' ? '' : aktCard}</div></section>`
+    : `<div class="glist">${VIDEN.map(videnCard).join('')}${aktCard}</div>`}`;
   document.title = `${one ? one.t : 'Godt at vide'} – skærmtjek`;
   window.scrollTo(0, 0);
 }
@@ -875,13 +877,14 @@ function route() {
   if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/beta\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/beta\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
   const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
   const mv = location.pathname.match(/^\/beta\/viden\/([^/]+)/);
+  if (/^\/beta\/aktiviteter\/?$/.test(location.pathname) && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return aktivView(); }
   if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else if (a === 'aktiviteter') aktivView(b); else home();
 }
 // Tip: gem siden som app (PO 15/12). Kun på mobil, fra andet besøg, ikke når den allerede kører som app, og aldrig igen efter luk.
 let installEv = null;

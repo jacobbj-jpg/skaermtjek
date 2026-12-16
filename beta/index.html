@@ -91,6 +91,24 @@ button,input{font-family:inherit;color:inherit}
 .muted{font-size:12px;color:var(--muted)}
 details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green);min-height:44px;display:flex;align-items:center}
 .sec{margin:24px 20px 0}
+.akt-top{background:var(--coral);color:#fff;padding:20px 20px 24px;border-radius:0 0 28px 28px}.akt-top .back,.akt-hero .back{position:static;display:inline-flex;margin-bottom:10px;box-shadow:none}.akt-hero .back{grid-column:1/-1;margin-bottom:-12px}.akt-top h1{margin:0 0 6px;font-size:clamp(32px,7vw,48px);line-height:1.02;color:#fff}.akt-top p{margin:0 0 14px;font-size:17px;line-height:1.45;max-width:58ch}
+.akt-btn{font-weight:700;font-size:16px;font-family:inherit;min-height:46px;padding:0 20px;border-radius:23px;border:0;background:var(--c,var(--coral));color:#fff;cursor:pointer}.akt-btn:disabled{opacity:.35;cursor:default}.akt-btn.akt-g{background:transparent;color:var(--ink);border:2px solid var(--line)}.akt-btn.akt-lys{background:#fff;color:#8A2F17}
+.akt-filter{display:grid;gap:8px;padding:16px 20px 6px}.akt-filter>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.akt-filter .lbl{width:4.2em;font-size:13px;font-weight:600;color:var(--muted)}.akt-filter .chip{height:38px;padding:0 14px;font-size:14px}
+.akt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px;padding:12px 20px 8px}
+.akt-tile{display:flex;flex-direction:column;background:var(--card);border-radius:24px;overflow:hidden;text-decoration:none;color:var(--ink);border:3px solid transparent;box-shadow:0 1px 0 rgba(30,42,36,.06);transition:transform .15s,border-color .15s}.akt-tile:hover{transform:translateY(-3px) rotate(-.4deg);border-color:var(--c)}
+.akt-pic{display:block;aspect-ratio:10/7;background:var(--c)}.akt-pic svg,.akt-art svg,.akt-stage svg{display:block;width:100%;height:100%}.akt-tb{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border-top:5px solid var(--c)}.akt-tb b{font-size:16px;line-height:1.2}
+.akt-tags{display:flex;flex-wrap:wrap;gap:5px}.akt-tags span{font-size:12px;font-weight:600;background:var(--green-soft);color:var(--green);border-radius:999px;padding:2px 9px}
+.akt-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:center;padding:18px 20px 0}@media(max-width:760px){.akt-hero{grid-template-columns:1fr}}
+.akt-kick{display:inline-block;background:var(--sun);color:#1E2A24;font-weight:700;border-radius:20px;padding:3px 13px;font-size:13px}.akt-hero h1{margin:10px 0 8px;font-size:clamp(32px,6.5vw,48px);line-height:1.04;color:var(--c)}.akt-hero p{margin:0 0 14px;font-size:18px;line-height:1.5}
+.akt-facts{display:flex;flex-wrap:wrap;gap:8px}.akt-facts span{background:var(--card);border-radius:16px;padding:8px 13px;font-weight:700;font-size:15px}.akt-facts small{display:block;font-weight:600;color:var(--muted);font-size:12px;line-height:1.2}
+.akt-art{border-radius:26px;overflow:hidden;border:4px solid var(--c)}
+.akt-steps{background:var(--card);border-radius:28px;padding:16px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:center}@media(max-width:760px){.akt-steps{grid-template-columns:1fr}}
+.akt-stage{border-radius:20px;overflow:hidden;aspect-ratio:10/7;background:var(--sun-soft)}.akt-num{font-weight:800;font-size:14px;color:var(--c)}.akt-steps h3{font-family:'Bricolage Grotesque',sans-serif;font-size:24px;margin:4px 0 6px;line-height:1.15}.akt-steps p{margin:0 0 14px;font-size:17px;line-height:1.5}
+.akt-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.akt-dots{display:flex;gap:6px;margin-left:auto}.akt-dots i{width:11px;height:11px;border-radius:50%;background:var(--line)}.akt-dots i.on{background:var(--c)}
+.akt-alle{margin:10px 4px 0;font-size:15px}.akt-alle summary{cursor:pointer;color:var(--muted);font-weight:600}.akt-alle ol{padding-left:22px}.akt-alle li{margin:0 0 8px;line-height:1.5}
+.akt-niv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.akt-niv>div{background:var(--card);border-radius:22px;padding:14px 16px}.akt-niv p{margin:10px 0 0;font-size:16px;line-height:1.5}
+.akt-sikker{background:var(--card);border:3px solid #C2410C;border-radius:22px;padding:14px 18px}.akt-sikker h2{color:#C2410C;margin:0 0 8px}.akt-sikker p{margin:0 0 8px;font-size:16px;line-height:1.55}
+@media(prefers-reduced-motion:no-preference){.akt-bob{animation:aktbob 2.6s ease-in-out infinite}@keyframes aktbob{50%{transform:translateY(-6px)}}}
 .sec h2{margin:0 0 12px;font-size:20px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
@@ -199,6 +217,8 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 <a href="/beta/#/soeg" data-nav="soeg"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a>
 <a href="/beta/#/om" data-nav="om"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Om</a>
 </nav>
+<script src="/beta/aktiviteter-tegninger.js" defer></script>
+<script src="/beta/aktiviteter.js" defer></script>
 <script src="/beta/app.js" defer></script>
 </body>
 </html>
