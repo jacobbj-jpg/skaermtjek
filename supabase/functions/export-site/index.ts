@@ -1,4 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v25: + katalog-lite.json (uden tunge felter, som kun bruges på titelsiden) og detaljer/<0-f>.json (hele titler delt på første tegn i id),
+//      så mobilen ikke henter hele kataloget ved hvert besøg. Korte adresser (sl) gives først til film, serier, apps og spil, derefter kanaler.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
 // v24: + tw (Twitch, officiel Helix: url, kan støttes, mærker, udsendelser og timer 30 dage, seneste kategori, sidste stream).
 // v23: + nye godt til-mærker i p: dansk_tale, foelelser, kreativt, bevaegelse.
@@ -106,8 +108,13 @@ Deno.serve(async () => {
     const lv = (w: any, k: string) => (w?.[k]?.level ?? null);
     const why = (w: any, k: string) => { const g = w?.[k]?.grund; return g && !/^Mærket til alle/.test(g) ? g : null; };
     const K = ["uhygge", "vold", "sprog", "koeb_reklamer", "kontakt_fremmede"];
+    // Korte adresser: film, serier, apps og spil før YouTube-kanaler (fx /titel/minecraft/ = spillet, ikke kanalen). Ellers ældste først.
+    const slugs = new Map<string, string>();
+    for (const r of [...live].sort((x: any, y: any) => Number(x.kind === "kanal") - Number(y.kind === "kanal"))) {
+      let sl = slugify(r.title_da); if (used.has(sl)) sl = `${sl}-${r.id.slice(0, 4)}`; used.add(sl); slugs.set(r.id, sl);
+    }
     const items = live.map((r: any) => {
-      let sl = slugify(r.title_da); if (used.has(sl)) sl = `${sl}-${r.id.slice(0, 4)}`; used.add(sl);
+      const sl = slugs.get(r.id)!;
       const card = pick(r.dr_images, ["poster", "square", "tile", "wallpaper"]);
       const hero = pick(r.dr_images, ["tile", "wallpaper", "square", "poster"]);
       const dk = /^\d+$/.test(r.dk_alder || "") ? Number(r.dk_alder) : null;
@@ -170,9 +177,37 @@ Deno.serve(async () => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { error } = await sb.storage.from("site").upload("katalog.json", new Blob([body], { type: "application/json" }), { upsert: true, cacheControl: "600", contentType: "application/json" });
     if (error) throw error;
-    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB, ${placeholders} pladsholderbilleder fravalgt`;
+
+    // v25: let udgave til forsiden, lister og søgning. Felter, der kun vises på titelsiden, ligger i detaljer/<c>.json.
+    const DETAIL = ["ds", "src", "vs", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
+    const lite = items.map((it: any) => {
+      const o: any = { ...it, lt: 1 };
+      for (const k of DETAIL) delete o[k];
+      if (o.d) o.d = o.d.slice(0, 300);
+      if (o.e) {
+        const e = o.e;
+        o.e = { kort: e.kort, temaer: e.temaer, situationer: e.situationer, app: e.app, tempo: e.tempo,
+          opmaerksom: Array.isArray(e.opmaerksom) ? e.opmaerksom.map((n: any) => ({ kategori: n?.kategori, titel: n?.titel, tekst: n?.tekst })) : undefined };
+      }
+      if (o.ib) o.ib = { n: o.ib.n };
+      if (o.yt) { const { sen, ...yt } = o.yt; o.yt = yt; }
+      return o;
+    });
+    const updated = JSON.parse(body).updated;
+    const liteBody = JSON.stringify({ updated, items: lite });
+    const up = async (name: string, txt: string) => {
+      const { error: err } = await sb.storage.from("site").upload(name, new Blob([txt], { type: "application/json" }), { upsert: true, cacheControl: "600", contentType: "application/json" });
+      if (err) throw err;
+    };
+    const shards = new Map<string, Record<string, any>>();
+    for (const it of items) { const c = it.id[0]; if (!shards.has(c)) shards.set(c, {}); shards.get(c)![it.id] = it; }
+    // Detaljer skrives før den lette fil, så appen aldrig peger på detaljer, der ikke findes endnu.
+    for (const [c, part] of shards) await up(`detaljer/${c}.json`, JSON.stringify({ updated, items: part }));
+    await up("katalog-lite.json", liteBody);
+
+    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB (let: ${Math.round(liteBody.length / 1024)} KB), ${placeholders} pladsholderbilleder fravalgt`;
     await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${items.length}, message=${msg} where id=${run.id}`;
-    return Response.json({ ok: true, titler: items.length, kb: Math.round(body.length / 1024), pladsholdere: placeholders });
+    return Response.json({ ok: true, titler: items.length, kb: Math.round(body.length / 1024), let_kb: Math.round(liteBody.length / 1024), pladsholdere: placeholders });
   } catch (e) {
     await sql`update v2.sync_runs set finished_at=now(), status='fejl', message=${String(e?.message || e)} where id=${run.id}`;
     return Response.json({ error: String(e?.message || e) }, { status: 500 });
