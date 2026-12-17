@@ -14,13 +14,16 @@ const KIND = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'Y
 const BEST = { film: 'filmen', serie: 'serien', app: 'appen', spil: 'spillet', kanal: 'kanalen' };
 const ROMAN = { II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
 // Navne, forældre søger på: "GTA 6" for "Grand Theft Auto VI", plus aliaser fra kataloget.
+// Apps med lange butiksnavne vises med det korte navn (kt, fra app.js' setKortNavne); butiksnavnet bliver et alias.
+const vn = (it) => it.kt || it.t;
 function aliases(it) {
   const out = new Set(it.al || []);
-  let t = it.t.replace(/\b(II|III|IV|V|VI|VII|VIII|IX|X)\b\s*$/, (m) => ROMAN[m]);
-  if (t !== it.t) out.add(t);
+  if (it.kt) out.add(it.t);
+  let t = vn(it).replace(/\b(II|III|IV|V|VI|VII|VIII|IX|X)\b\s*$/, (m) => ROMAN[m]);
+  if (t !== vn(it)) out.add(t);
   if (/^Grand Theft Auto/i.test(it.t)) out.add(t.replace(/^Grand Theft Auto/i, 'GTA'));
   if (/^EA SPORTS FC/i.test(it.t)) out.add(it.t.replace(/^EA SPORTS /i, ''));
-  out.delete(it.t);
+  out.delete(vn(it));
   return [...out].sort((a, b) => a.length - b.length).slice(0, 3);
 }
 const W = ['uhygge', 'vold', 'sprog', 'koeb_reklamer', 'kontakt_fremmede'];
@@ -28,7 +31,7 @@ const op = (it, k) => (it.e?.opmaerksom || []).filter((n) => n.kategori === k);
 const lvl = (it, k) => (it.w || [])[W.indexOf(k)];
 // Spørgsmål og svar til FAQ (vises på siden og som FAQPage-data). Kun svar, vi har kilder til.
 function faq(it) {
-  const t = it.t, out = [], al = aliases(it);
+  const t = vn(it), out = [], al = aliases(it);
   out.push([`Hvilken alder er ${t}${al.length ? ` (${al[0]})` : ''} til?`, `${ageText(it)}.${it.a >= 15 ? ` ${t} er ikke lavet til børn.` : ''}${it.e?.kort ? ' ' + it.e.kort : ''}`]);
   const kb = op(it, 'koeb_reklamer');
   if (kb.length) out.push([`Er der køb i ${t}?`, kb.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
@@ -49,6 +52,12 @@ function similar(it, items) {
 }
 
 // Henter appens egne aldersregler fra beta/app.js, så listerne her og i appen altid udvælger ens.
+function appKortNavne(src) {
+  const m = ['APPNAVN', 'appNavn'].map((n) => src.match(new RegExp(`^const ${n} = .*$`, 'm'))?.[0]);
+  const f = src.match(/^function setKortNavne\(items\) \{[\s\S]*?\n\}/m)?.[0];
+  if (m.some((x) => !x) || !f) return () => {}; // fejler aldrig: så bruges butiksnavnene
+  return new Function(`${m.join('\n')}\n${f}\nreturn setKortNavne;`)();
+}
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
   const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'fits', 'kendt'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
@@ -68,7 +77,7 @@ function body(it, items) {
   const sim = similar(it, items);
   return `<article class="seo">
   <p><a href="/">skærmtjek</a> › ${esc(KIND[it.k] || '')}</p>
-  <h1>${esc(it.t)}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
+  <h1>${esc(vn(it))}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
   <p>${esc(e.kort || it.s || it.d || '')}</p>
   ${(e.om || []).length ? `<h2>Om ${BEST[it.k] || 'titlen'}</h2>${e.om.map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}
@@ -76,7 +85,7 @@ function body(it, items) {
   ${(it.lk || []).length ? `<p>Kan lejes eller købes hos: ${esc(it.lk.join(', '))}</p>` : ''}
   ${list('Det gode', e.godt)}${list('Værd at vide', e.opmaerksom)}${list('Gør det trygt', e.tryg)}
   <h2>Spørgsmål fra forældre</h2>${faq(it).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
-  ${sim.length ? `<h2>Lignende ${esc((KIND[it.k] || '').toLowerCase())}</h2><ul>${sim.map((x) => `<li><a href="/titel/${x.sl}/">${esc(x.t)}</a> – ${esc(ageText(x))}</li>`).join('')}</ul>` : ''}
+  ${sim.length ? `<h2>Lignende ${esc((KIND[it.k] || '').toLowerCase())}</h2><ul>${sim.map((x) => `<li><a href="/titel/${x.sl}/">${esc(vn(x))}</a> – ${esc(ageText(x))}</li>`).join('')}</ul>` : ''}
 </article>`;
 }
 try {
@@ -84,21 +93,23 @@ try {
   if (process.env.KATALOG_FILE) data = JSON.parse(await readFile(process.env.KATALOG_FILE, 'utf8'));
   else { const r = await fetch(DATA_URL); if (!r.ok) throw new Error(`katalog ${r.status}`); data = await r.json(); }
   const { items } = data;
+  const appSrc = await readFile('beta/app.js', 'utf8');
+  appKortNavne(appSrc)(items);
   // Forsidens egen tekst (<!--forside-->) hører kun til forsiden og fjernes fra alle andre sider.
   const tpl = (await readFile('beta/index.html', 'utf8')).replace(/<!--forside-->[\s\S]*?<!--\/forside-->/, '');
   await rm('beta/titel', { recursive: true, force: true });
   for (const it of items) {
     if (!it.sl) continue;
     const url = `${SITE}/titel/${it.sl}/`;
-    const al = aliases(it), nm = al.length ? `${it.t} (${al[0]})` : it.t;
-    const desc = `Hvilken alder er ${al[0] || it.t} til? ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
+    const al = aliases(it), nm = al.length ? `${vn(it)} (${al[0]})` : vn(it);
+    const desc = `Hvilken alder er ${it.kt || al[0] || it.t} til? ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
     const ld = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'FAQPage', mainEntity: faq(it).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
-      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'skærmtjek', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: it.t, item: url }] }] };
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'skærmtjek', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: vn(it), item: url }] }] };
     const head = `<title>${esc(nm)} – alder og hvad forældre skal vide | skærmtjek</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}">
-<meta property="og:title" content="${esc(it.t)} – skærmtjek">
+<meta property="og:title" content="${esc(vn(it))} – skærmtjek">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(it.hero || it.img || SITE + '/og.png')}">
 <meta name="twitter:card" content="summary_large_image">
@@ -126,7 +137,6 @@ try {
     await writeFile(`beta/liste/${k}/${a}/index.html`, html);
   }
   // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
-  const appSrc = await readFile('beta/app.js', 'utf8');
   const blk = appSrc.slice(appSrc.indexOf('const SST ='), appSrc.indexOf('const TJEKKET'));
   const VIDEN = new Function(`${blk}; return VIDEN;`)();
   await rm('beta/viden', { recursive: true, force: true });
@@ -155,9 +165,9 @@ try {
     for (let a = 2; a <= 12; a++) await rm(`beta/${k}-til-${a}-aarige`, { recursive: true, force: true });
     for (let a = 2; a <= 12; a++) {
       const xs = alle.filter((it) => kinds.includes(it.k) && F.fits(it, a) && !(a < 7 && (it.w || []).some((l) => l === 2)))
-        .sort((x, y) => F.kendt(y) - F.kendt(x) || x.t.localeCompare(y.t, 'da'));
+        .sort((x, y) => F.kendt(y, a) - F.kendt(x, a) || x.t.localeCompare(y.t, 'da'));
       const url = `${SITE}/${k}-til-${a}-aarige/`, t = `${Navn} til ${a}-årige`;
-      const top = xs.slice(0, 3).map((x) => x.t).join(', ');
+      const top = xs.slice(0, 3).map((x) => vn(x)).join(', ');
       const d = `${xs.length} ${navn}, der passer til ${a} år ifølge den officielle aldersmærkning${top ? `, fx ${top}` : ''}. Med kilder og hvor de findes.`.slice(0, 158);
       const nok = xs.length >= 5; // tynde lister indekseres ikke
       const head = `<title>${esc(t)}: ${xs.length} ${esc(navn)} med aldersmærkning | skærmtjek</title>
@@ -167,7 +177,7 @@ try {
 <meta property="og:description" content="${esc(d)}">
 <meta property="og:image" content="${SITE}/og.png">
 <meta name="twitter:card" content="summary_large_image">${nok ? '' : '\n<meta name="robots" content="noindex">'}`;
-      const li = (x) => `<li><a href="/titel/${x.sl}/">${esc(x.t)}</a>${x.y ? ` (${esc(x.y)})` : ''} – ${esc(ageText(x))}${(x.pl || []).length ? ` · ${[...new Set(x.pl.map((p) => PLATFORM[p.p] || p.p))].slice(0, 3).map(esc).join(', ')}` : ''}</li>`;
+      const li = (x) => `<li><a href="/titel/${x.sl}/">${esc(vn(x))}</a>${x.y ? ` (${esc(x.y)})` : ''} – ${esc(ageText(x))}${(x.pl || []).length ? ` · ${[...new Set(x.pl.map((p) => PLATFORM[p.p] || p.p))].slice(0, 3).map(esc).join(', ')}` : ''}</li>`;
       const andre = Object.entries(LISTER).filter(([kk]) => kk !== k).map(([kk, [N]]) => `<a href="/${kk}-til-${a}-aarige/">${esc(N)} til ${a}-årige</a>`).join(' · ');
       const aldre = Array.from({ length: 11 }, (_, i) => i + 2).filter((b) => b !== a).map((b) => `<a href="/${k}-til-${b}-aarige/">${b} år</a>`).join(' · ');
       const art = `<article class="seo"><p><a href="/">skærmtjek</a> › ${esc(Navn)}</p><h1>${esc(t)}</h1>
