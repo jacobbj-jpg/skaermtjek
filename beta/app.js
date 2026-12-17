@@ -28,11 +28,13 @@ const colors = it => PALETTE[hash(it.id) % PALETTE.length];
 const MIN_AGE = 2;
 // Delt udvalg: et delt link bærer alder, filtre og sortering i adressen. Det vises uden at røre modtagerens egne gemte valg.
 let SHARED = null;
-const getAge = () => SHARED?.alder ? SHARED.alder : getOwnAge();
+// Lister pr. alder (fx /film-til-5-aarige/) viser sidens alder, men gemmer stadig forælderens egne valg.
+let SIDE_AGE = null;
+const getAge = () => SHARED?.alder ? SHARED.alder : SIDE_AGE || getOwnAge();
 const getOwnAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
-const hasAge = () => { if (SHARED?.alder) return true; try { return !!localStorage.getItem('alder'); } catch { return false; } };
+const hasAge = () => { if (SHARED?.alder || SIDE_AGE) return true; try { return !!localStorage.getItem('alder'); } catch { return false; } };
 const clearAge = () => { try { localStorage.removeItem('alder'); } catch {} };
-const setAge = a => { if (SHARED) { SHARED.alder = a; return; } try { localStorage.setItem('alder', a); } catch {} };
+const setAge = a => { if (SHARED) { SHARED.alder = a; return; } if (SIDE_AGE) SIDE_AGE = a; try { localStorage.setItem('alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
 const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder) : null; return r ? [Math.max(MIN_AGE, r[0]), Math.max(MIN_AGE, r[1])] : null; };
@@ -196,7 +198,7 @@ function applyShared(sp) {
   SORT = SORTS[sp.get('sort')] ? sp.get('sort') : 'kendte';
 }
 function ownChoices() { SHARED = null; MINE = pref('tjenester', []); GRATIS = pref('gratis', false); UKOEB = pref('udenkoeb', false); SORT = pref('sortering', 'kendte'); if (!SORTS[SORT]) SORT = 'kendte'; }
-const sharedBar = () => SHARED && !SHARED.side ? `<p class="sharedbar">Du ser et delt udvalg. Dine egne valg er ikke ændret. <button class="linkbtn" data-own>Brug mine egne valg</button></p>` : '';
+const sharedBar = () => SHARED ? `<p class="sharedbar">Du ser et delt udvalg. Dine egne valg er ikke ændret. <button class="linkbtn" data-own>Brug mine egne valg</button></p>` : '';
 function shareQs() {
   const q = new URLSearchParams();
   if (SORT !== 'kendte') q.set('sort', SORT); if (GRATIS) q.set('gratis', '1'); if (UKOEB) q.set('udenkoeb', '1'); if (MINE.length) q.set('tj', MINE.join(',')); if (GODT) q.set('godt', GODT);
@@ -360,7 +362,7 @@ function home() {
 function listView(key) {
   const age = getAge(), T = THEMES[key];
   const r = T ? null : (ROWS.find(x => x.key === key) || KIND_ROWS[key] || ROWS[0]);
-  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : SHARED?.side ? `${r.name} til ${age}-årige` : `${r.name} til ${age} år`;
+  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : SIDE_AGE ? `${r.name} til ${age}-årige` : `${r.name} til ${age} år`;
   const lower = T ? T.name.toLowerCase() : r.name.toLowerCase();
   const all = T ? T.all(age) : picks(r.kinds, age); CUR_ALL = all;
   const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
@@ -897,7 +899,7 @@ function route() {
   app.classList.remove('page-title'); document.title = HOME_TITLE;
   if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
   const lp = location.pathname.match(/^\/(film|serier|apps|spil)-til-(\d+)-aarige\/?$/);
-  if (lp && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); if (!SHARED) SHARED = { side: true }; SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lp[2])); return listView(lp[1]); }
+  if (lp && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); SIDE_AGE = Math.min(12, Math.max(MIN_AGE, +lp[2])); return listView(lp[1]); }
   const m = location.pathname.match(/^\/titel\/([^/]+)/);
   const mv = location.pathname.match(/^\/viden\/([^/]+)/);
   if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }

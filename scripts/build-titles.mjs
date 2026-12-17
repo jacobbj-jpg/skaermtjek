@@ -146,10 +146,11 @@ try {
   }
   // Lister pr. type og alder til søgemaskiner: /film-til-5-aarige/ osv. Samme udvalg som appens lister
   // (fits, mergeW og kendt hentes direkte fra app.js), sorteret efter "Mest kendte". Kun fakta: navn, år, mærkning og tjenester.
-  const F = appFns(appSrc);
-  const alle = items.filter((it) => !it.ks).map((it) => { const x = { ...it }; F.mergeW(x); return x; });
-  const LISTER = { film: ['Film', 'film', ['film']], serier: ['Serier', 'serier', ['serie']], apps: ['Apps', 'apps', ['app']], spil: ['Spil', 'spil', ['spil']] };
   const lurls = [];
+  try {
+  const F = appFns(appSrc);
+  const alle = items.filter((it) => it.sl && !it.ks).map((it) => { const x = { ...it }; F.mergeW(x); return x; });
+  const LISTER = { film: ['Film', 'film', ['film']], serier: ['Serier', 'serier', ['serie']], apps: ['Apps', 'apps', ['app']], spil: ['Spil', 'spil', ['spil']] };
   for (const [k, [Navn, navn, kinds]] of Object.entries(LISTER)) {
     for (let a = 2; a <= 12; a++) await rm(`beta/${k}-til-${a}-aarige`, { recursive: true, force: true });
     for (let a = 2; a <= 12; a++) {
@@ -179,6 +180,9 @@ try {
       await writeFile(`beta/${k}-til-${a}-aarige/index.html`, html);
       if (nok) lurls.push(`<url><loc>${url}</loc></url>`);
     }
+  }
+  } catch (e) {
+    console.log(`build-titles: lister pr. alder sprunget over (${e.message})`);
   }
   const vurls = `<url><loc>${SITE}/</loc></url>` + lurls.join('') + VIDEN.map((v) => `<url><loc>${SITE}/viden/${v.k}/</loc></url>`).join('');
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');

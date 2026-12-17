@@ -10,10 +10,19 @@
 
 # Gamle adresser under /beta/ sendes videre til den samme side uden /beta/ (siden lå der indtil 17/12-2026).
 # Ikke "force": filen beta/beta/sw.js findes og vinder, så gamle service workers kan afmelde sig selv.
+# /beta og /beta/ vises direkte (200) i stedet for at blive sendt videre: browsere, der har gemt den gamle
+# permanente omdirigering "/ til /beta/", ville ellers ryge i ring. Forsidens canonical peger på "/".
 [[redirects]]
   from = "/beta"
-  to = "/"
-  status = 301
+  to = "/index.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/beta/"
+  to = "/index.html"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/beta/*"
