@@ -106,7 +106,7 @@ function shortV(it) {
   const age = getAge(), v = verdict(it, age);
   if (v.icon === '✋') return { t: voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Ikke til ${age} år`, c: 'no' };
   if (v.icon === '♥') return { t: `${sammenVerb(it)} sammen`, c: 'mid' };
-  if (v.icon === '✓') return { t: `Passer til ${age} år`, c: 'ok' };
+  if (v.icon === '✓') return { t: v.t.startsWith('Aldersmærket') ? v.t : `Passer til ${age} år`, c: 'ok' };
   if (v.icon === '↓') return { t: 'Til yngre børn', c: '' };
   if (v.icon === '↑') return { t: 'Til større børn', c: '' };
   return { t: 'Ingen mærkning', c: '' };
@@ -399,7 +399,9 @@ function searchAll(q) {
   const titles = DB.alle.filter(exact).sort((a, b) => (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
   const seen = new Set(titles.map(x => x.id)), max = ns.length >= 7 ? 2 : ns.length >= 4 ? 1 : 0;
   const dist = it => Math.min(...names(it).flatMap(a => { const w = loose(a), c = w.replace(/ /g, ''); return [lev(ns, c.slice(0, ns.length), max), lev(ns, c, max), ...w.split(' ').map(x => lev(ns, x, max))]; }));
-  const fuzzy = max ? DB.alle.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).sort((a, b) => a[1] - b[1] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
+  // Hele navnet tæt på søgningen ("bluy" → Bluey) går forud for titler, hvor kun begyndelsen ligner (Bluey: Let's Play!).
+  const whole = it => Math.min(...names(it).map(a => lev(ns, loose(a).replace(/ /g, ''), max)));
+  const fuzzy = max ? DB.alle.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).map(([it, d]) => [it, d, whole(it)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
   fuzzy.forEach(x => seen.add(x.id));
   const words = l.split(' ').filter(w => w.length >= 3);
   const txt = it => loose([it.s, it.e?.kort, ...(it.e?.temaer || []), ...(it.g || []), ...(it.e?.situationer || []), ...it.p.map(k => POS[k]), it.d].filter(Boolean).join(' '));
