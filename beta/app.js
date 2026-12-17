@@ -284,7 +284,8 @@ const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 
 function startList(age) {
   // Kun titler med grøn dom for alderen: intet "Se sammen med" (fx Biler, som nabolandene mærker højere) i en liste, der skal være let at starte på.
   const ok = it => it.k !== 'kanal' && fits(it, age) && verdict(it, age).icon === '✓' && !(it.k === 'app' && it.kb === true && age <= 6) && (eff(it) ?? 0) >= Math.min(age - 4, 6);
-  const rank = it => (it.pop || 0) + (it.k === 'app' && it.mr ? 2 : 0) + (age <= 5 && it.e?.tempo?.niveau === 1 ? 1.5 : 0) + (it.e ? 1 : 0) + (it.kb === false ? 1 : 0);
+  // Samme kendthed som "Mest kendte" (lavet til alderen og roligt tempo først for de mindste), plus apps uden køb.
+  const rank = it => kendt(it, age) + (it.e ? 0.5 : 0) + (it.kb === false ? 1 : 0);
   const groups = [['film', 'serie'], ['app'], ['spil']].map(ks => DB.items.filter(it => ks.includes(it.k) && ok(it)).sort((a, b) => rank(b) - rank(a)));
   const out = []; for (let i = 0; out.length < 30 && groups.some(g => g[i]); i++) groups.forEach(g => g[i] && out.push(g[i]));
   return out;
