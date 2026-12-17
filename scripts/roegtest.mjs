@@ -2,6 +2,7 @@
 //  1. katalog.json kan hentes og har over 200 titler.
 //  2. Web-appens filer findes, og beta/app.js og beta/sw.js er gyldig JavaScript.
 //  3. Titelsiderne er bygget (node scripts/build-titles.mjs), og 10 kendte titler har en side med titlen i.
+//  4. Listerne pr. alder (fx /film-til-5-aarige/) er bygget og har titler.
 // Brug: node scripts/build-titles.mjs && node scripts/roegtest.mjs
 import { readFile, access } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +33,7 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['index.html', 'beta/index.html', 'beta/app.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
 for (const f of ['beta/app.js', 'beta/sw.js']) {
@@ -60,6 +61,13 @@ if (items.length) {
     }
   }
   if (fundet === KENDTE.length) ok(`${fundet} kendte titelsider er bygget og indeholder titlen`);
+  // 4. Lister pr. alder til søgemaskiner (fx /film-til-5-aarige/)
+  let lister = 0;
+  for (const k of ['film', 'serier', 'apps', 'spil']) {
+    try { const side = await readFile(`beta/${k}-til-5-aarige/index.html`, 'utf8'); if (/<li><a href="\/titel\//.test(side)) lister++; else fejl.push(`Listen ${k}-til-5-aarige har ingen titler`); }
+    catch { fejl.push(`Listen beta/${k}-til-5-aarige/index.html mangler`); }
+  }
+  if (lister === 4) ok('Lister til 5-årige (film, serier, apps, spil) er bygget med titler');
 }
 
 if (fejl.length) {

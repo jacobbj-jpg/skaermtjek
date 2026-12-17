@@ -1,4 +1,4 @@
-// skærmtjek web-app (beta). Læser det månedlige dataudtræk og viser udvalg, søgning og titelsider.
+// skærmtjek web-app. Læser det månedlige dataudtræk og viser udvalg, søgning og titelsider.
 const STORE = 'https://numlafmwxgffshqcjxuc.supabase.co/storage/v1/object/public/site/';
 // Let katalog til forside, lister og søgning; titelsidens tunge felter hentes fra detaljer/<c>.json, når en titel åbnes.
 // Findes den lette fil ikke (fx før første eksport), bruges det fulde katalog.
@@ -13,6 +13,9 @@ const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
 const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen', dansk_tale:'Dansk tale', foelelser:'Følelser og venskab', kreativt:'Kreativt', bevaegelse:'Bevægelse' };
 const LEVEL = ['Intet','Lidt','Tydeligt'];
+// Lister pr. type og alder til søgemaskiner (fx /film-til-5-aarige/). Siderne bygges af scripts/build-titles.mjs.
+const KIND_ROWS = { film:{ key:'film', name:'Film', kinds:['film'] }, serier:{ key:'serier', name:'Serier', kinds:['serie'] }, apps:{ key:'apps', name:'Apps', kinds:['app'] }, spil:{ key:'spil', name:'Spil', kinds:['spil'] } };
+const HOME_TITLE = 'skærmtjek – film, serier, apps og spil til børn efter alder';
 const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'kanaler', name:'YouTube-kanaler', kinds:['kanal'], color:'#D93025', icon:'▶', note:'Kun kanaler, som YouTube selv mærker som lavet til børn. Søg for at se andre kanaler.' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -98,7 +101,7 @@ function art(it, extra = '') {
   if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' || it.it ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
 }
-const href = it => it.sl ? `/beta/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/beta/#/t/${it.id}`;
+const href = it => it.sl ? `/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/#/t/${it.id}`;
 // Kort dom i barnets alder på kort og i lister (samme farver som titelsiden). Uden alder: den officielle mærkning.
 function shortV(it) {
   if (it.ks && it.a == null) return { t: 'Ingen dansk aldersmærkning', c: '' };
@@ -193,7 +196,7 @@ function applyShared(sp) {
   SORT = SORTS[sp.get('sort')] ? sp.get('sort') : 'kendte';
 }
 function ownChoices() { SHARED = null; MINE = pref('tjenester', []); GRATIS = pref('gratis', false); UKOEB = pref('udenkoeb', false); SORT = pref('sortering', 'kendte'); if (!SORTS[SORT]) SORT = 'kendte'; }
-const sharedBar = () => SHARED ? `<p class="sharedbar">Du ser et delt udvalg. Dine egne valg er ikke ændret. <button class="linkbtn" data-own>Brug mine egne valg</button></p>` : '';
+const sharedBar = () => SHARED && !SHARED.side ? `<p class="sharedbar">Du ser et delt udvalg. Dine egne valg er ikke ændret. <button class="linkbtn" data-own>Brug mine egne valg</button></p>` : '';
 function shareQs() {
   const q = new URLSearchParams();
   if (SORT !== 'kendte') q.set('sort', SORT); if (GRATIS) q.set('gratis', '1'); if (UKOEB) q.set('udenkoeb', '1'); if (MINE.length) q.set('tj', MINE.join(',')); if (GODT) q.set('godt', GODT);
@@ -235,7 +238,7 @@ function openMine(rerender) {
 const godtQs = () => GODT ? `?godt=${GODT}` : '';
 function bindGodt(rerender) {
   bindAge(rerender);
-  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/beta/#/'; });
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/#/'; });
   app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => openSort(rerender));
   app.querySelectorAll('[data-clearall]').forEach(b => b.onclick = () => { MINE = []; GRATIS = false; UKOEB = false; savePref('tjenester', MINE); savePref('gratis', false); savePref('udenkoeb', false); rerender(); });
   app.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => openMine(rerender));
@@ -297,7 +300,7 @@ const THEMES = {
 };
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
-const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/beta/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}<div class="rail">${items.map(tile).join('')}</div></section>`;
+const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}<div class="rail">${items.map(tile).join('')}</div></section>`;
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
 // "Det spørger børnene om" (PO 15/12): de mest omtalte titler OVER barnets alder, så forældre kan slå dem op uden at kende navnet.
@@ -320,7 +323,7 @@ const SP_TYPE = { film:'Film', serie:'Serie', kanal:'YouTube-kanal', spil:'Spil'
 const spoergerTile = it => `<a class="tile dim" href="${href(it)}">${art(it)}<em class="age no">${esc(ventBadge(it))}</em></div><b>${esc(it.k === 'app' || it.k === 'spil' ? kortTitel(it.t).split(/\s[-–]\s|:\s/)[0] : kortTitel(it.t))}</b><span>${esc(it.sm ? 'Socialt medie' : SP_TYPE[it.k] || '')}</span></a>`;
 function spoergerShelf(age) {
   const items = spoergerList(age).slice(0, 15); if (items.length < 4) return '';
-  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2><a href="/beta/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/beta/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/beta/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
+  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2><a href="/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
 }
 function shelfOrder(age) {
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
@@ -338,35 +341,36 @@ function home() {
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/beta/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
   if (!first) html.spoerger = spoergerShelf(age);
-  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/beta/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
+  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
   ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>` : `<div aria-hidden="true" style="position:absolute;top:-110px;right:-80px;width:200px;height:200px;border-radius:50%;background:var(--sun);opacity:.5"></div>`}
-  <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/beta/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
+  <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0"><h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${age}-årige</span></h1></section>`}
-  <form class="search" action="#/soeg" onsubmit="location.href='/beta/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
+  <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + filterRow(visKun(all)) + filterSummary()}
   ${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
-  <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/beta/#/om">Om</a> · <a href="/beta/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
+  <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
   bindGodt(home);
 }
 function listView(key) {
   const age = getAge(), T = THEMES[key];
-  const r = T ? null : (ROWS.find(x => x.key === key) || ROWS[0]);
-  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : `${r.name} til ${age} år`;
+  const r = T ? null : (ROWS.find(x => x.key === key) || KIND_ROWS[key] || ROWS[0]);
+  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : SHARED?.side ? `${r.name} til ${age}-årige` : `${r.name} til ${age} år`;
   const lower = T ? T.name.toLowerCase() : r.name.toLowerCase();
   const all = T ? T.all(age) : picks(r.kinds, age); CUR_ALL = all;
   const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
   const k = T ? key : r.key;
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
+  document.title = `${name} – skærmtjek`;
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
   ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${typeof (T || r).note === 'function' ? (T || r).note(age) : (T || r).note}</p>` : ''}
   ${sharedBar()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
-  app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/beta/liste/${k}/${age}/${shareQs()}` });
+  app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/liste/${k}/${age}/${shareQs()}` });
 }
 function searchView(q = '') {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier, apps og spil</p></header>
@@ -634,7 +638,7 @@ function titleView(id) {
   const note = (n, ic, b, c) => `<div class="note"><span class="ic" aria-hidden="true" style="background:${b};color:${c}">${ic}</span><div><b>${esc(clean(n.titel))}</b>${n.tekst ? `<p>${esc(clean(n.tekst))}</p>` : ''}</div></div>`;
   const srcs = it.es || (it.src || []).map(n => ({ navn: n }));
   app.innerHTML = `${hero}
-  <a href="/beta/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back">${backSvg}</a></section>
+  <a href="/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back">${backSvg}</a></section>
   <div class="tgrid"><div class="tmain">
   ${sharedBar() ? `<div style="position:relative;margin:-30px 0 40px">${sharedBar()}</div>` : ''}<section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(it.t)}</h1><span class="muted" style="font-size:13px">${esc(meta)}</span></div>
   <div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div>${over ? `<div style="font-size:13px;color:${v.ink};margin-top:4px">${esc(whyLine(it, lim))}</div>` : ''}</div></div>
@@ -649,7 +653,7 @@ function titleView(id) {
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
   <div>${shareBtn('Del siden')}</div>
-  ${guidesFor(it).length || videnFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/beta/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}${videnFor(it).map(v => `<a href="/beta/viden/${v.k}/">Godt at vide: ${esc(v.t)}</a>`).join('')}</div>` : ''}
+  ${guidesFor(it).length || videnFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}${videnFor(it).map(v => `<a href="/viden/${v.k}/">Godt at vide: ${esc(v.t)}</a>`).join('')}</div>` : ''}
   </section>
   ${(e.om || []).length ? `<section class="sec om"><h2 class="display">${OM_ORD[it.k] || 'Om titlen'}</h2>${e.om.map(x => `<p>${esc(clean(x))}</p>`).join('')}${seOgsaa(e).length ? `<p class="seog">Se også: ${seOgsaa(e).map(x => `<a href="${href(x)}">${esc(x.t)}</a> (${esc(maerke(x))})`).join(', ')}</p>` : ''}</section>` : ''}
   ${(it.ss || []).length ? `<section style="margin-top:24px"><h2 class="display" style="margin:0 20px 12px;font-size:20px">Sådan ser ${it.k === 'spil' ? 'spillet' : 'appen'} ud</h2><div class="shots">${it.ss.map(u => `<img src="${esc(u)}" alt="Skærmbillede fra ${esc(it.t)}" loading="lazy" onerror="this.remove()">`).join('')}</div></section>` : ''}
@@ -670,12 +674,12 @@ function titleView(id) {
   ${it.vs || (e.priser || []).length ? `<section class="sec"><h2 class="display">Hvad siger andre?</h2><div class="others">${it.vs ? `<a class="score" href="${esc(it.vs[2] || '#')}" target="_blank" rel="noopener"><strong>${String(it.vs[0]).replace('.', ',')}</strong><small>af 10 på TMDB</small><small>${it.vs[1].toLocaleString('da-DK')} stemmer</small></a>` : ''}${(e.priser || []).length ? `<div class="prizes">${e.priser.map(x => `<span><span aria-hidden="true">🏆</span>${esc(x)}</span>`).join('')}</div>` : it.vs ? `<div class="prizes muted" style="font-size:13px;line-height:1.45">Gennemsnit af brugernes bedømmelser på filmdatabasen TMDB. Siger noget om, hvor godt den er lavet, ikke om alder.</div>` : ''}</div></section>` : ''}
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   ${it.ig ? `<section class="sec"><details><summary>Beskrivelse fra IGDB (på engelsk)</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)" lang="en">${esc(it.ig[0])}</p>${it.ig[1] ? `<p class="src" style="margin:6px 0 0"><a href="${esc(it.ig[1])}" target="_blank" rel="noopener">Se spillet på IGDB</a></p>` : ''}</details></section>` : ''}
-  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/beta/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
+  <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
   ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
   document.title = `${it.t} – skærmtjek`;
-  app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/beta/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/beta/#/t/${it.id}` });
-  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/beta/#/'; });
+  app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/#/t/${it.id}` });
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/#/'; });
   app.classList.add('page-title');
   window.scrollTo(0, 0);
 }
@@ -707,7 +711,7 @@ const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.alle.find(x => x.id === id 
 const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om serien', kanal:'Om kanalen' };
 const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
 const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
-const guideCard = g => `<a class="gcard" href="/beta/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
+const guideCard = g => `<a class="gcard" href="/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
 // Vidensider: kun det, kilderne selv siger, med link og dato for hvornår vi sidst har tjekket dem.
 const SST = ['Sundhedsstyrelsen: Skærmbrug i fritiden', 'https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm/skaermbrug-i-fritiden-saadan-kan-du-goere'];
 const SST2 = ['Sundhedsstyrelsen: Brug af skærm', 'https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm'];
@@ -806,10 +810,10 @@ const videnOrder = age => { const o = VIDEN_ORDEN[!age ? 'mellem' : age <= 4 ? '
 const TJEKKET = '14. dec. 2026';
 // Kort tal til forsiden for den valgte alder (fra Sundhedsstyrelsen og Børns Vilkår ovenfor).
 const tidFor = age => age <= 2 ? 'Højst en halv time om dagen, helst sammen med en voksen' : age <= 4 ? 'Højst 1 time om dagen (SST), helst under 45 minutter (Børns Vilkår)' : age <= 6 ? 'Højst 1–2 timer om dagen i fritiden (SST), helst under 45 minutter (Børns Vilkår)' : 'Højst 1–2 timer om dagen i fritiden ifølge Sundhedsstyrelsen';
-const videnCard = v => `<a class="gcard" href="/beta/viden/${v.k}/"><span class="badge" aria-hidden="true">${v.ikon}</span><b>${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`;
+const videnCard = v => `<a class="gcard" href="/viden/${v.k}/"><span class="badge" aria-hidden="true">${v.ikon}</span><b>${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`;
 function videnView(key) {
   const one = VIDEN.find(v => v.k === key);
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/viden" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Godt at vide'}</h1></header>
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/viden" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Godt at vide'}</h1></header>
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte svar på det, forældre spørger om.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${TJEKKET}.</p>
   ${one ? one.afsnit.map(a => `<section class="sec om"><h2 class="display">${esc(a.h)}</h2>${a.p.map(x => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p class="src" style="margin:8px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`).join('')
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
@@ -821,7 +825,7 @@ function videnView(key) {
 function guideView(key) {
   const one = GUIDES.find(g => g.k === key);
   const list = one ? [one] : GUIDES;
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/beta/#/guide" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Sæt enheden trygt op'}</h1></header>
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/guide" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Sæt enheden trygt op'}</h1></header>
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte trin for de mest brugte enheder og tjenester.'} Trinnene bygger på producentens egen hjælpeside, som der linkes til.</p>
   ${one ? list.map(g => `<section class="sec"><ol class="steps">${g.trin.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol>
     <p class="src" style="margin:12px 0 0">Kilde: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.kilde)}</a>${g.ekstra ? ` · <a href="${esc(g.ekstra.url)}" target="_blank" rel="noopener">${esc(g.ekstra.navn)}</a>` : ''}. Menuernes navne kan variere lidt efter version.</p></section>`).join('')
@@ -848,7 +852,7 @@ function about() {
   <p>Ingen reklamer, ingen betaling fra udbydere, ingen affiliate-links og ingen sporing. Skærmtjek tjener ikke penge på, hvad du vælger.</p>
   <h2>Kontakt</h2>
   <p>Skriv til ${bag()}, eller brug "Meld en fejl" på hver titelside.</p>
-  <p><a href="/beta/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/beta/#/tilgaengelighed">Tilgængelighed</a> · <a href="/beta/#/viden">Godt at vide</a></p>
+  <p><a href="/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/#/tilgaengelighed">Tilgængelighed</a> · <a href="/#/viden">Godt at vide</a></p>
   <h2>Rettigheder og kilder</h2>
   <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
 }
@@ -882,18 +886,20 @@ let firstRoute = true;
 // Logo og "Udvalg": start forfra på forsiden (alder og Tilpas-valg bevares; delte links, Godt til-filter og søgning nulstilles).
 function goHome(e) {
   if (e) e.preventDefault();
-  if (location.pathname !== '/beta/' || location.search) { location.href = '/beta/#/'; return false; }
+  if (location.pathname !== '/' || location.search) { location.href = '/#/'; return false; }
   if (SHARED) ownChoices(); GODT = '';
-  if (location.hash && location.hash !== '#/') history.pushState(null, '', '/beta/#/');
+  if (location.hash && location.hash !== '#/') history.pushState(null, '', '/#/');
   route(); window.scrollTo(0, 0); document.getElementById('q')?.blur();
   return false;
 }
 window.goHome = goHome;
 function route() {
-  app.classList.remove('page-title'); document.title = 'skærmtjek';
-  if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/beta\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/beta\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
-  const m = location.pathname.match(/^\/beta\/titel\/([^/]+)/);
-  const mv = location.pathname.match(/^\/beta\/viden\/([^/]+)/);
+  app.classList.remove('page-title'); document.title = HOME_TITLE;
+  if (firstRoute) { firstRoute = false; const sp = new URLSearchParams(location.search); if (sp.has('alder') || /^\/liste\//.test(location.pathname)) { applyShared(sp); const lm = location.pathname.match(/^\/liste\/(\w+)\/(\d+)/); if (lm) { SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lm[2])); GODT = POS[sp.get('godt')] ? sp.get('godt') : ''; if (!location.hash) return listView(lm[1]); } } }
+  const lp = location.pathname.match(/^\/(film|serier|apps|spil)-til-(\d+)-aarige\/?$/);
+  if (lp && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); if (!SHARED) SHARED = { side: true }; SHARED.alder = Math.min(12, Math.max(MIN_AGE, +lp[2])); return listView(lp[1]); }
+  const m = location.pathname.match(/^\/titel\/([^/]+)/);
+  const mv = location.pathname.match(/^\/viden\/([^/]+)/);
   if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
@@ -926,4 +932,4 @@ appTip();
 const getJSON = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 getJSON(DATA_URL).catch(() => getJSON(FULL_URL)).then(d => { DB = d; DB.items.forEach(it => { mergeW(it); ibW(it); }); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/beta/sw.js', { scope: '/beta/' }).catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

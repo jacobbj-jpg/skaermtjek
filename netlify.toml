@@ -1,43 +1,41 @@
 # netlify.toml — Netlify konfiguration for SkærmTjek
 
 [build]
-  # Bygger statiske titelsider til søgemaskiner ud fra det månedlige dataudtræk (fejler aldrig buildet).
+  # Mappen beta/ er sidens rod: beta/app.js ligger på skaermtjek.dk/app.js (flyttet fra /beta/ 17/12-2026).
+  publish = "beta"
+  # Bygger statiske titelsider og lister pr. alder til søgemaskiner ud fra dataudtrækket (fejler aldrig buildet).
   command = "node scripts/build-titles.mjs"
   # Byg kun når commit-beskeden beder om det (Netlify Free-kvote). Se scripts/netlify-ignore.sh.
   ignore = "sh scripts/netlify-ignore.sh"
 
-[[redirects]]
-  from = "/"
-  to = "/beta/"
-  status = 301
-  force = true
-
+# Gamle adresser under /beta/ sendes videre til den samme side uden /beta/ (siden lå der indtil 17/12-2026).
+# Ikke "force": filen beta/beta/sw.js findes og vinder, så gamle service workers kan afmelde sig selv.
 [[redirects]]
   from = "/beta"
-  to = "/beta/"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/beta/*"
+  to = "/:splat"
   status = 301
 
 # Minecraft-spillet hed App Store-navnet indtil 16/12-2026.
 [[redirects]]
-  from = "/beta/titel/minecraft-dream-it-build-it/*"
-  to = "/beta/titel/minecraft/"
+  from = "/titel/minecraft-dream-it-build-it/*"
+  to = "/titel/minecraft/"
   status = 301
   force = true
 
-[[redirects]]
-  from = "/beta/*"
-  to = "/beta/index.html"
-  status = 200
-
-# Den gamle side er udfaset: gamle vurderings-adresser sendes til den nye app.
+# Den gamle side er udfaset: gamle vurderings-adresser sendes til forsiden.
 [[redirects]]
   from = "/vurdering/*"
-  to = "/beta/"
+  to = "/"
   status = 301
   force = true
 
-# Forsiden peger på den nye app (PO 14/12-2026). Gamle ukendte adresser sendes også dertil.
+# Web-appen klarer selv alle andre adresser (titler uden statisk side, delte lister osv.).
 [[redirects]]
   from = "/*"
-  to = "/beta/"
-  status = 301
+  to = "/index.html"
+  status = 200
