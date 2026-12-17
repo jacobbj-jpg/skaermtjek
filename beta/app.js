@@ -834,16 +834,15 @@ const TJEKKET = '14. dec. 2026';
 const tidFor = age => age <= 2 ? 'Højst en halv time om dagen, helst sammen med en voksen' : age <= 4 ? 'Højst 1 time om dagen (SST), helst under 45 minutter (Børns Vilkår)' : age <= 6 ? 'Højst 1–2 timer om dagen i fritiden (SST), helst under 45 minutter (Børns Vilkår)' : 'Højst 1–2 timer om dagen i fritiden ifølge Sundhedsstyrelsen';
 const videnCard = v => `<a class="gcard" href="/viden/${v.k}/"><span class="badge" aria-hidden="true">${v.ikon}</span><b>${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`;
 // Vidensider (etape 3): lettere at læse. Samme tekst fra kilderne, men som punkter i kort, tal fremhævet,
-// afsnit med råd ("Det kan I gøre" o.l.) i grønt, og "Kort fortalt" øverst med første punkt fra hvert afsnit.
+// afsnit med råd ("Det kan I gøre" o.l.) i grønt, og "På siden" øverst med genveje til afsnittene.
 const GOER = /gøre|hjælper|aftal|tale om|spørgsmål|lyt først|sammen er bedst|faste vaner|få hjælp|prøv det selv/i;
 const tal = x => esc(x).replace(/(\d+(?:[,.–-]\d+)?\s?(?:%|år|timer?|minutter|klasse|kr\.?)|\d+\s111|en halv time)/g, '<b>$1</b>');
-const forste = x => { const m = x.match(/^.+?[.!?](?=\s|$)/); return m ? m[0] : x; };
-const videnKort = v => v.afsnit.length < 2 ? '' : `<section class="vkort"><h2 class="display">Kort fortalt</h2><ul class="vlist">${v.afsnit.slice(0, 4).map(a => `<li>${tal(forste(a.p[0]))}</li>`).join('')}</ul></section>`;
+const videnKort = v => v.afsnit.length < 2 ? '' : `<nav class="vkort" aria-label="På siden"><h2 class="display">På siden</h2><div class="vhop">${v.afsnit.map((a, i) => `<button type="button" class="chip" onclick="document.getElementById('va${i}').scrollIntoView({behavior:'smooth'})">${esc(a.h)}</button>`).join('')}</div></nav>`;
 function videnView(key) {
   const one = VIDEN.find(v => v.k === key);
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/viden" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Godt at vide'}</h1></header>
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte svar på det, forældre spørger om.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${TJEKKET}.</p>
-  ${one ? videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
+  ${one ? videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}" id="va${i}" style="scroll-margin-top:16px"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
       + `<section class="sec"><h2 class="display">Mere at vide</h2><div class="glist">${VIDEN.filter(v => v !== one).map(videnCard).join('')}</div></section>`
     : `<div class="glist">${VIDEN.map(videnCard).join('')}</div>`}`;
