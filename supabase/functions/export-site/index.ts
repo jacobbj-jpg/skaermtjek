@@ -1,4 +1,5 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v27: tidsgrænse på billed-hashing (5 s pr. billede, 60 s i alt) + tider i sync_runs.
 // v25: + katalog-lite.json (uden tunge felter, som kun bruges på titelsiden) og detaljer/<0-f>.json (hele titler delt på første tegn i id),
 //      så mobilen ikke henter hele kataloget ved hvert besøg. Korte adresser (sl) gives først til film, serier, apps og spil, derefter kanaler.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
@@ -41,6 +42,7 @@ async function hashOf(url: string): Promise<string | null> {
 Deno.serve(async () => {
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
   const [run] = await sql`insert into v2.sync_runs(job) values ('export-site') returning id`;
+  const tStart = Date.now();
   try {
     const rows = await sql`
       select t.id, t.kind, t.title_da, t.original_title, t.min_age, t.age_source, t.description, t.description_source, t.created_at,
@@ -86,13 +88,14 @@ Deno.serve(async () => {
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
+    const tSql = Date.now() - tStart;
     const live = rows.filter((r: any) => (r.platforms || []).length || r.ks);
 
     // DR-billeder: find pladsholdere (samme indhold hos mange titler) og spring dem over.
     const urls: string[] = [];
     for (const r of live) for (const k of ["poster", "square", "tile", "wallpaper"]) if (r.dr_images?.[k]) urls.push(r.dr_images[k]);
     // v27: hvert billede max 5 s, og hashing stopper efter 60 s (resten regnes som gode),
-    // så eksporten altid bliver færdig inden for edge-funktionens grænse på 150 s.
+    // så eksporten bliver færdig inden for edge-funktionens grænse på 150 s.
     const h = new Map<string, string | null>();
     const t0 = Date.now();
     for (let i = 0; i < urls.length && Date.now() - t0 < 60000; i += 50) {
@@ -100,6 +103,7 @@ Deno.serve(async () => {
       const res = await Promise.all(part.map(hashOf));
       part.forEach((u, j) => h.set(u, res[j]));
     }
+    const tHash = Date.now() - t0;
     const count = new Map<string, number>();
     for (const v of h.values()) if (v) count.set(v, (count.get(v) || 0) + 1);
     const good = (u?: string) => !!u && (h.has(u) ? !!h.get(u) && (count.get(h.get(u)!) || 0) < 5 : true);
@@ -208,7 +212,7 @@ Deno.serve(async () => {
     for (const [c, part] of shards) await up(`detaljer/${c}.json`, JSON.stringify({ updated, items: part }));
     await up("katalog-lite.json", liteBody);
 
-    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB (let: ${Math.round(liteBody.length / 1024)} KB), ${placeholders} pladsholderbilleder fravalgt`;
+    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB (let: ${Math.round(liteBody.length / 1024)} KB), ${placeholders} pladsholderbilleder fravalgt (${h.size}/${urls.length} billeder tjekket; sql ${Math.round(tSql / 1000)} s, billeder ${Math.round(tHash / 1000)} s, i alt ${Math.round((Date.now() - tStart) / 1000)} s)`;
     await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${items.length}, message=${msg} where id=${run.id}`;
     return Response.json({ ok: true, titler: items.length, kb: Math.round(body.length / 1024), let_kb: Math.round(liteBody.length / 1024), pladsholdere: placeholders });
   } catch (e) {
