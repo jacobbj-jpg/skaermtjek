@@ -17,7 +17,7 @@ jobs:
         id: tjek
         run: |
           PROBLEMER=""
-          KODE=$(curl -s -o side.html -w '%{http_code}' -L https://skaermtjek.dk/beta/ || echo 000)
+          KODE=$(curl -s -o side.html -w '%{http_code}' -L https://skaermtjek.dk/ || echo 000)
           if [ "$KODE" != "200" ] || ! grep -qi 'skærmtjek' side.html; then
             PROBLEMER="$PROBLEMER\n- Forsiden svarer ikke normalt (HTTP $KODE). Er Netlify-kvoten brugt op, eller er siden nede?"
           fi
