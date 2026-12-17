@@ -396,7 +396,7 @@ function searchAll(q) {
   const names = it => [it.t, ...(it.al || [])];
   const ini = t => norm(t).split(' ').map(w => w[0]).join('');
   const exact = it => names(it).some(a => norm(a).includes(n) || loose(a).includes(l) || loose(a).replace(/ /g, '').includes(ns)) || (n.length >= 2 && !n.includes(' ') && ini(it.t).startsWith(n));
-  const titles = DB.alle.filter(exact).sort((a, b) => (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
+  const titles = DB.alle.filter(exact).sort((a, b) => (norm(b.t) === n ? 1 : 0) - (norm(a.t) === n ? 1 : 0) || (norm(b.t).startsWith(n) ? 1 : 0) - (norm(a.t).startsWith(n) ? 1 : 0) || kendt(b) - kendt(a)).slice(0, 40);
   const seen = new Set(titles.map(x => x.id)), max = ns.length >= 7 ? 2 : ns.length >= 4 ? 1 : 0;
   const dist = it => Math.min(...names(it).flatMap(a => { const w = loose(a), c = w.replace(/ /g, ''); return [lev(ns, c.slice(0, ns.length), max), lev(ns, c, max), ...w.split(' ').map(x => lev(ns, x, max))]; }));
   // Hele navnet tæt på søgningen ("bluy" → Bluey) går forud for titler, hvor kun begyndelsen ligner (Bluey: Let's Play!).
