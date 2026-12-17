@@ -67,7 +67,7 @@ function verdict(it, age) {
   const r = range(it), made = r ? `Lavet til ${r[0]}–${r[1]} år` : '';
   if (r && age < r[0]) return { t:`Vent til ${r[0]} år`, sub:made, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (r && age > r[1] + 1) return { t:'Mest til yngre børn', sub:made, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
-  if (r) return groen(age, `${it.mr ? 'App Store' : 'Udgiveren'}: lavet til ${r[0]}–${r[1]} år`);
+  if (r) return groen(age, it.mr ? `App Store: lavet til ${r[0]}–${r[1]} år` : made);
   if (it.a == null) return { t:'Ingen aldersmærkning', sub:'Vurder selv ud fra beskrivelsen', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'?' };
   if (maxAge(it) != null && age > maxAge(it) + 1) return { t:'Mest til yngre børn', sub: it.u ? `Fra DR ${it.u}, der er lavet til yngre børn` : '', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (it.a < minU(it) && age < minU(it)) return { t:'Mest til større børn', sub:`Fra DR ${it.u}, der er lavet til ${minU(it)}–12 år`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };

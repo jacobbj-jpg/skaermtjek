@@ -30,13 +30,14 @@ const size = (u: string | null | undefined, w: number, h: number) => u ? u.repla
 const slugify = (s: string) => (s || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa")
   .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "titel";
 
-async function hashOf(url: string): Promise<string | null> {
+// null = billedet findes ikke (fravælges); undefined = ikke tjekket (timeout/netfejl, beholdes).
+async function hashOf(url: string): Promise<string | null | undefined> {
   try {
     const r = await fetch(size(url, 32, 32)!, { signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
     const b = new Uint8Array(await crypto.subtle.digest("SHA-1", await r.arrayBuffer()));
     return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
-  } catch { return null; }
+  } catch { return undefined; }
 }
 
 Deno.serve(async () => {
@@ -94,14 +95,14 @@ Deno.serve(async () => {
     // DR-billeder: find pladsholdere (samme indhold hos mange titler) og spring dem over.
     const urls: string[] = [];
     for (const r of live) for (const k of ["poster", "square", "tile", "wallpaper"]) if (r.dr_images?.[k]) urls.push(r.dr_images[k]);
-    // v27: hvert billede max 5 s, og hashing stopper efter 60 s (resten regnes som gode),
+    // v27: hvert billede max 5 s, og hashing stopper efter 60 s (resten, og billeder der ikke svarer, regnes som gode),
     // så eksporten bliver færdig inden for edge-funktionens grænse på 150 s.
     const h = new Map<string, string | null>();
     const t0 = Date.now();
     for (let i = 0; i < urls.length && Date.now() - t0 < 60000; i += 50) {
       const part = urls.slice(i, i + 50);
       const res = await Promise.all(part.map(hashOf));
-      part.forEach((u, j) => h.set(u, res[j]));
+      part.forEach((u, j) => { if (res[j] !== undefined) h.set(u, res[j]!); });
     }
     const tHash = Date.now() - t0;
     const count = new Map<string, number>();
