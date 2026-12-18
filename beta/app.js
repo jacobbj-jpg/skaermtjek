@@ -389,7 +389,7 @@ function searchView(q = '') {
     const r = searchAll(q0), sec = (h, xs) => xs.length ? `<p class="muted" style="margin:14px 0 6px;font-weight:600;font-size:13px">${h}</p>${xs.map(li).join('')}` : '';
     res.innerHTML = r.titles.length || r.fuzzy.length || r.about.length
       ? r.titles.map(li).join('') + (r.fuzzy.length ? sec(r.titles.length ? 'Lignende stavning' : `Mente du ${esc(r.fuzzy[0].t)}?`, r.fuzzy) : '') + sec(`Handler om "${esc(q0)}"`, r.about)
-      : noHits(q0); };
+      : (taelMiss(q0), noHits(q0)); if (r.titles.length || r.fuzzy.length || r.about.length) clearTimeout(taelTimer); };
   inp.oninput = run; run(); if (!q) inp.focus();
 }
 // Søgning: titler og andre navne (også uden mellemrum og forkortelser), så stavefejl (1–2 bogstaver),
@@ -421,7 +421,15 @@ function searchAll(q) {
     .sort((a, b) => (hasAge() ? (fits(b, getAge()) ? 1 : 0) - (fits(a, getAge()) ? 1 : 0) : 0) || kendt(b) - kendt(a)).slice(0, 30) : [];
   return { titles, fuzzy, about };
 }
-// Ingen resultater: sig det ærligt, og vis hvor man selv kan slå alderen op. Appen gemmer ikke søgninger; "Meld titlen" åbner en mail.
+// Ingen resultater: sig det ærligt, og vis hvor man selv kan slå alderen op. "Meld titlen" åbner en mail.
+// Anonym tælling (PO ja 18/12): når en søgning ikke giver noget, og forælderen holder pause i 2 sek., sendes kun søgeordet
+// til public.tael_soegning (antal pr. måned, intet om hvem). Intet gemmes på enheden; hvert ord sendes højst én gang pr. besøg.
+const TAEL_URL = 'https://numlafmwxgffshqcjxuc.supabase.co/rest/v1/rpc/tael_soegning', TAEL_KEY = 'sb_publishable_GmrdOgMzsy3OB4E6nDXjkg_SEGHZGGr';
+const TALT = new Set(); let taelTimer = null;
+function taelMiss(q) {
+  clearTimeout(taelTimer); const n = norm(q); if (n.length < 2 || TALT.has(n)) return;
+  taelTimer = setTimeout(() => { TALT.add(n); fetch(TAEL_URL, { method: 'POST', keepalive: true, headers: { apikey: TAEL_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ soeg: q.trim().slice(0, 60) }) }).catch(() => {}); }, 2000);
+}
 function noHits(q) {
   return `<div class="w" style="padding:18px;gap:12px"><b style="font-size:17px">Vi har ikke vurderet "${esc(q)}" endnu</b>
   <p style="margin:0;font-size:14px;line-height:1.5;color:var(--muted)">Vi tilføjer nye titler hver måned. Indtil da kan du slå den officielle aldersmærkning op her:</p>
@@ -877,7 +885,9 @@ function privacy() {
   <p>Siden gemmer også en kopi af sig selv i browseren, så den virker hurtigt og uden net. Det er ikke cookies, og det kræver ikke samtykke, fordi det kun bruges til at levere den tjeneste, du selv beder om. Du kan slette det hele ved at rydde browserdata for skaermtjek.dk.</p>
   <h2>Hvem ser, at du besøger siden?</h2>
   <p>Når du åbner siden, sender din browser din IP-adresse til de servere, der leverer indholdet. Det sker ved alle hjemmesider. Vi bruger ikke oplysningerne til noget:</p>
-  <ul><li><b>Netlify</b> leverer selve siden (hosting). Netlify gemmer tekniske logfiler i kort tid af hensyn til drift og sikkerhed.</li><li><b>Supabase</b> leverer kataloget med titler.</li><li><b>DR</b> og <b>Apple</b> leverer billeder og app-ikoner direkte fra deres egne servere.</li></ul>
+  <ul><li><b>Netlify</b> leverer selve siden (hosting). Netlify gemmer tekniske logfiler i kort tid af hensyn til drift og sikkerhed.</li><li><b>Supabase</b> leverer kataloget med titler og modtager de anonyme søgeord.</li><li><b>DR</b> og <b>Apple</b> leverer billeder og app-ikoner direkte fra deres egne servere.</li></ul>
+  <h2>Søgninger uden resultat</h2>
+  <p>Finder en søgning ingen titler, tæller vi søgeordet anonymt, så vi kan se, hvilke titler forældre savner. Vi gemmer kun ordet og hvor mange gange det er søgt i måneden. Vi gemmer ikke, hvem der søgte, IP-adresse eller tidspunkt, og der gemmes intet på din enhed. Søgeord, der ligner mailadresser, telefonnumre eller links, bliver ikke gemt. Tallene slettes efter 13 måneder.</p>
   <p>Netlify og Supabase behandler data på vores vegne. Data kan blive behandlet i USA, under EU's standardkontraktbestemmelser og EU-US Data Privacy Framework. Skrifttyperne ligger på vores egen server, så der sendes intet til Google.</p>
   <h2>Links til andre sider</h2>
   <p>Når du klikker videre til fx DR TV, App Store eller Netflix, gælder deres egne regler for privatliv og cookies.</p>
