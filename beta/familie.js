@@ -96,7 +96,7 @@ function flereLink(it) {
   return `<a class="flere" href="/#/tjeneste/${p}">Flere til ${hvem} på ${esc(svc(p))} <span aria-hidden="true">→</span></a>`;
 }
 function tjenesteView(p) {
-  if (!STREAM.includes(p)) { location.hash = '#/'; return; }
+  if (!STREAM.includes(p) || !hasAge()) { location.hash = '#/'; return; }
   const age = getAge(), items = sortBy(paaTjeneste(p, age)), name = `Film og serier til ${bothAge() ? `${age}- og ${bothAge()}-årige` : `${age}-årige`} på ${svc(p)}`;
   document.title = `${name} – skærmtjek`;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:26px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
