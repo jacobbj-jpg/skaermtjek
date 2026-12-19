@@ -62,7 +62,8 @@ jobs:
           FRA=$(date -u +%Y-%m-01T00:00:00Z)
           N=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&since=$FRA&per_page=100" --jq '[.[] | select(.commit.message | test("\\[udgiv\\]|Månedlig genopbygning"; "i"))] | length' || echo 0)
           echo "Udgivelser på Netlify i denne måned: $N (ca. $((N * 15)) af 300 credits)"
-          if [ "$N" -ge 14 ]; then
+          # Kvoten gælder først fra januar 2027, hvor Netlify går på Free (december er stadig Pro).
+          if [ "$N" -ge 14 ] && [ "$(date -u +%Y%m)" -ge 202701 ]; then
             PROBLEMER="$PROBLEMER\n- Der er udgivet $N gange på Netlify i denne måned (ca. $((N * 15)) af 300 credits, og trafikken bruger også credits). Undgå flere [udgiv] resten af måneden, ellers kan siden blive sat på pause."
           fi
           printf '%b' "$PROBLEMER" > problemer.txt
