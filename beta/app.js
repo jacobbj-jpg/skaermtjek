@@ -628,7 +628,9 @@ function mergeW(it) {
 const DETALJER = {};
 function loadDetail(it) {
   const c = it.id[0];
-  if (!DETALJER[c]) DETALJER[c] = getJSON(`${STORE}detaljer/${c}.json`).catch(() => getJSON(FULL_URL).then(d => ({ items: Object.fromEntries(d.items.map(x => [x.id, x])) })))
+  // Er detaljerne allerede ved at blive hentet (statisk titelside, se FORUD), bruges den hentning.
+  const u = `${STORE}detaljer/${c}.json`, pre = FORUD[c]; delete FORUD[c];
+  if (!DETALJER[c]) DETALJER[c] = (pre ? pre.then(d => d || getJSON(u)) : getJSON(u)).catch(() => getJSON(FULL_URL).then(d => ({ items: Object.fromEntries(d.items.map(x => [x.id, x])) })))
     .then(d => { DB.alle.forEach(x => { const f = d.items[x.id]; if (x.lt && f) { Object.assign(x, f); delete x.lt; mergeW(x); ibW(x); } }); })
     .catch(e => { delete DETALJER[c]; throw e; });
   return DETALJER[c];
@@ -973,6 +975,9 @@ function appTip() {
 }
 appTip();
 const getJSON = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+// Statisk titelside (/titel/<navn>/): hent titlens detaljer samtidig med kataloget, så siden vises på én gang.
+const FORUD = {};
+{ const id = document.querySelector('#app>.seo[data-id]')?.dataset.id; if (id) FORUD[id[0]] = getJSON(`${STORE}detaljer/${id[0]}.json`).catch(() => null); }
 getJSON(DATA_URL).catch(() => getJSON(FULL_URL)).then(d => { DB = d; DB.items.forEach(it => { mergeW(it); ibW(it); }); DB.alle = DB.items; DB.items = DB.alle.filter(it => !it.ks); route(); window.addEventListener('hashchange', route); })
   .catch(() => { app.innerHTML = '<p class="empty">Kunne ikke hente data. Prøv igen om lidt.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
