@@ -112,7 +112,7 @@ try {
   // Delbare lister: /liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
   const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang', naeste: 'Klar til næste alder', nyt: 'Nyt' };
   await rm('beta/liste', { recursive: true, force: true });
-  for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 12; a++) {
+  for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 15; a++) {
     const t = `${name} til ${a}-årige`, d = `${name}, der passer til ${a} år, med officielle aldersmærkninger og kilder.`;
     const head = `<title>${esc(t)} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
@@ -152,8 +152,8 @@ try {
   const alle = items.filter((it) => it.sl && !it.ks).map((it) => { const x = { ...it }; F.mergeW(x); return x; });
   const LISTER = { film: ['Film', 'film', ['film']], serier: ['Serier', 'serier', ['serie']], apps: ['Apps', 'apps', ['app']], spil: ['Spil', 'spil', ['spil']] };
   for (const [k, [Navn, navn, kinds]] of Object.entries(LISTER)) {
-    for (let a = 2; a <= 12; a++) await rm(`beta/${k}-til-${a}-aarige`, { recursive: true, force: true });
-    for (let a = 2; a <= 12; a++) {
+    for (let a = 2; a <= 15; a++) await rm(`beta/${k}-til-${a}-aarige`, { recursive: true, force: true });
+    for (let a = 2; a <= 15; a++) {
       const xs = alle.filter((it) => kinds.includes(it.k) && F.fits(it, a) && !(a < 7 && (it.w || []).some((l) => l === 2)))
         .sort((x, y) => F.kendt(y) - F.kendt(x) || x.t.localeCompare(y.t, 'da'));
       const url = `${SITE}/${k}-til-${a}-aarige/`, t = `${Navn} til ${a}-årige`;
