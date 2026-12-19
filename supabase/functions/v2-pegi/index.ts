@@ -7,7 +7,7 @@ import postgres from "npm:postgres@3.4.5";
 
 const BASE = "https://pegi.info/search-pegi";
 const DESC: Record<string, string> = {
-  "violence": "vold", "bad-language": "stærkt sprog", "fear": "frygt", "sex": "sex", "drugs": "stoffer",
+  "violence": "vold", "bad-language": "stærkt sprog", "bad_language": "stærkt sprog", "horror": "uhygge", "fear": "frygt", "sex": "sex", "drugs": "stoffer",
   "discrimination": "diskrimination", "gambling": "gambling", "in-game-purchase": "køb i spillet",
   "in-game-purchases": "køb i spillet",
 };
