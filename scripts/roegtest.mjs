@@ -1,6 +1,6 @@
 // Røgtest: tjekker hurtigt, at SkærmTjek stadig hænger sammen. Køres i GitHub Actions ved hver pull request.
 //  1. katalog.json kan hentes og har over 200 titler.
-//  2. Web-appens filer findes, og beta/app.js og beta/sw.js er gyldig JavaScript.
+//  2. Web-appens filer findes, og beta/app.js, beta/familie.js og beta/sw.js er gyldig JavaScript.
 //  3. Titelsiderne er bygget (node scripts/build-titles.mjs), og 10 kendte titler har en side med titlen i.
 //  4. Listerne pr. alder (fx /film-til-5-aarige/) er bygget og har titler.
 // Brug: node scripts/build-titles.mjs && node scripts/roegtest.mjs
@@ -33,10 +33,10 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['beta/index.html', 'beta/app.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/familie.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
-for (const f of ['beta/app.js', 'beta/sw.js']) {
+for (const f of ['beta/app.js', 'beta/familie.js', 'beta/sw.js']) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok(`${f} er gyldig JavaScript`); }
   catch (e) { fejl.push(`${f} har en syntaksfejl:\n${String(e.stderr || e.message).slice(0, 500)}`); }
 }

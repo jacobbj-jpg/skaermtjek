@@ -1,4 +1,7 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v29: + av (brugernes bedømmelse i App Store: gennemsnit af 5, antal, link, hentet). Kun visning, påvirker ikke dommen.
+// v28: som v27 (udgivet fra PR #26 og deployet 17/12, nu også i main).
+// v27: tidsgrænse på billed-hashing (5 s pr. billede, 60 s i alt) + tider i sync_runs.
 // v25: + katalog-lite.json (uden tunge felter, som kun bruges på titelsiden) og detaljer/<0-f>.json (hele titler delt på første tegn i id),
 //      så mobilen ikke henter hele kataloget ved hvert besøg. Korte adresser (sl) gives først til film, serier, apps og spil, derefter kanaler.
 // Sikkerhed: skriver ikke, hvis der er færre end 200 titler.
@@ -29,18 +32,20 @@ const size = (u: string | null | undefined, w: number, h: number) => u ? u.repla
 const slugify = (s: string) => (s || "").toLowerCase().replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa")
   .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "titel";
 
-async function hashOf(url: string): Promise<string | null> {
+// null = billedet findes ikke (fravælges); undefined = ikke tjekket (timeout/netfejl, beholdes).
+async function hashOf(url: string): Promise<string | null | undefined> {
   try {
-    const r = await fetch(size(url, 32, 32)!);
+    const r = await fetch(size(url, 32, 32)!, { signal: AbortSignal.timeout(5000) });
     if (!r.ok) return null;
     const b = new Uint8Array(await crypto.subtle.digest("SHA-1", await r.arrayBuffer()));
     return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join("");
-  } catch { return null; }
+  } catch { return undefined; }
 }
 
 Deno.serve(async () => {
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
   const [run] = await sql`insert into v2.sync_runs(job) values ('export-site') returning id`;
+  const tStart = Date.now();
   try {
     const rows = await sql`
       select t.id, t.kind, t.title_da, t.original_title, t.min_age, t.age_source, t.description, t.description_source, t.created_at,
@@ -51,6 +56,8 @@ Deno.serve(async () => {
         (select p.raw->>'icon' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as icon,
         (select p.raw->'screenshots' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as shots,
         (select (p.raw->>'userRatingCount')::bigint from v2.platform_items p where p.title_id=t.id and p.platform='appstore' and p.raw ? 'userRatingCount' limit 1) as app_votes,
+        (select jsonb_build_array(p.raw->'averageUserRating', p.raw->'userRatingCount', p.url, p.last_seen) from v2.platform_items p
+           where p.title_id=t.id and p.platform='appstore' and p.raw ? 'averageUserRating' order by p.active desc, p.last_seen desc limit 1) as app_score,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='app_fakta' limit 1) as app,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb,
         (select f.source_url from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb_url,
@@ -86,20 +93,25 @@ Deno.serve(async () => {
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
+    const tSql = Date.now() - tStart;
     const live = rows.filter((r: any) => (r.platforms || []).length || r.ks);
 
     // DR-billeder: find pladsholdere (samme indhold hos mange titler) og spring dem over.
     const urls: string[] = [];
     for (const r of live) for (const k of ["poster", "square", "tile", "wallpaper"]) if (r.dr_images?.[k]) urls.push(r.dr_images[k]);
+    // v27: hvert billede max 5 s, og hashing stopper efter 60 s (resten, og billeder der ikke svarer, regnes som gode),
+    // så eksporten bliver færdig inden for edge-funktionens grænse på 150 s.
     const h = new Map<string, string | null>();
-    for (let i = 0; i < urls.length; i += 30) {
-      const part = urls.slice(i, i + 30);
+    const t0 = Date.now();
+    for (let i = 0; i < urls.length && Date.now() - t0 < 60000; i += 50) {
+      const part = urls.slice(i, i + 50);
       const res = await Promise.all(part.map(hashOf));
-      part.forEach((u, j) => h.set(u, res[j]));
+      part.forEach((u, j) => { if (res[j] !== undefined) h.set(u, res[j]!); });
     }
+    const tHash = Date.now() - t0;
     const count = new Map<string, number>();
     for (const v of h.values()) if (v) count.set(v, (count.get(v) || 0) + 1);
-    const good = (u?: string) => !!u && !!h.get(u) && (count.get(h.get(u)!) || 0) < 5;
+    const good = (u?: string) => !!u && (h.has(u) ? !!h.get(u) && (count.get(h.get(u)!) || 0) < 5 : true);
     const pick = (im: any, order: string[]) => order.map((k) => im?.[k]).find(good);
     const placeholders = [...count.values()].filter((c) => c >= 5).reduce((a, b) => a + b, 0);
 
@@ -137,6 +149,9 @@ Deno.serve(async () => {
         vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
         // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
         pop: r.kind === "app" || r.kind === "spil" ? (Number(r.app_votes) > 0 ? Number(r.app_votes) : undefined) : (r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined),
+        // v29: brugernes bedømmelse i App Store (Danmark): [gennemsnit af 5, antal, link, hentet]. Kun visning under "Hvad siger andre?", påvirker ikke dommen.
+        av: (r.kind === "app" || r.kind === "spil") && Array.isArray(r.app_score) && r.app_score[0] != null && Number(r.app_score[1]) >= 20
+          ? [Math.round(Number(r.app_score[0]) * 10) / 10, Number(r.app_score[1]), r.app_score[2] || null, r.app_score[3] ? String(r.app_score[3]).slice(0, 10) : null] : undefined,
         x: r.dr_extra || undefined,
         img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : bil?.url),
         hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : (bil?.baggrund || undefined)),
@@ -179,7 +194,7 @@ Deno.serve(async () => {
     if (error) throw error;
 
     // v25: let udgave til forsiden, lister og søgning. Felter, der kun vises på titelsiden, ligger i detaljer/<c>.json.
-    const DETAIL = ["ds", "src", "vs", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
+    const DETAIL = ["ds", "src", "vs", "av", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
     const lite = items.map((it: any) => {
       const o: any = { ...it, lt: 1 };
       for (const k of DETAIL) delete o[k];
@@ -205,7 +220,7 @@ Deno.serve(async () => {
     for (const [c, part] of shards) await up(`detaljer/${c}.json`, JSON.stringify({ updated, items: part }));
     await up("katalog-lite.json", liteBody);
 
-    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB (let: ${Math.round(liteBody.length / 1024)} KB), ${placeholders} pladsholderbilleder fravalgt`;
+    const msg = `${items.length} titler, ${Math.round(body.length / 1024)} KB (let: ${Math.round(liteBody.length / 1024)} KB), ${placeholders} pladsholderbilleder fravalgt (${h.size}/${urls.length} billeder tjekket; sql ${Math.round(tSql / 1000)} s, billeder ${Math.round(tHash / 1000)} s, i alt ${Math.round((Date.now() - tStart) / 1000)} s)`;
     await sql`update v2.sync_runs set finished_at=now(), status='ok', items_seen=${items.length}, message=${msg} where id=${run.id}`;
     return Response.json({ ok: true, titler: items.length, kb: Math.round(body.length / 1024), let_kb: Math.round(liteBody.length / 1024), pladsholdere: placeholders });
   } catch (e) {
