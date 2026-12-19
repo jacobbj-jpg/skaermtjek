@@ -36,7 +36,7 @@ let SIDE_AGE = null;
 const getAge = () => SHARED?.alder ? SHARED.alder : SIDE_AGE || (kidsOn() ? kidsAge() : getOwnAge());
 const getOwnAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
 const hasAge = () => { if (SHARED?.alder || SIDE_AGE) return true; try { return !!localStorage.getItem('alder'); } catch { return false; } };
-const clearAge = () => { try { ['alder', 'alder2', 'hvem'].forEach(k => localStorage.removeItem(k)); } catch {} };
+const clearAge = () => { try { ['alder', 'alder2', 'alder3', 'hvem'].forEach(k => localStorage.removeItem(k)); } catch {} };
 const setAge = a => { if (SHARED) { SHARED.alder = a; return; } if (SIDE_AGE) SIDE_AGE = a; try { localStorage.setItem(kidsOn() ? kidKey() : 'alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
@@ -48,7 +48,8 @@ const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisja
 const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 // Sociale medier (sm = [alder, vilkår-link, tjeneste]): tjenestens egen mindstealder gælder, hvis den er højere end App Store-mærket.
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
-const fits = (it, age) => { const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
+// Sociale medier og YouTube-kanaler, der ikke er til børn, får 13 år fra tjenestens egen tilmeldingsgrænse, ikke fra en indholdsmærkning: kun i søgning.
+const fits = (it, age) => { if ((it.sm && it.sm[0] >= 13) || (it.k === 'kanal' && it.a >= 13)) return false; const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, ikke i børneudvalget.
 // Mærket 15 år passer dog til en 15-årig (MAX_AGE); PEGI 16/18 og App Store 17+ er altid "Ikke til børn".
