@@ -127,7 +127,7 @@ const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)
 // Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
 const AGES = [2,3,4,5,6,7,8,9,10,11,12];
 const chev = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-const agePill = age => kidsOn() ? kidsPill() : `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Barnets alder: ${age} år. Skift alder"><span class="muted" style="font-size:12px;font-weight:600">Barn</span> ${age} år ${chev}</button>`;
+const agePill = age => kidsOn() ? kidsPill() : `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Barn ${age} år – skift alder"><span class="muted" style="font-size:12px;font-weight:600">Barn</span> ${age} år ${chev}</button>`;
 const ageGrid = (age, sel, attr = 'age', label = 'Barnets alder') => `<div class="agegrid" role="group" aria-label="${label}">${AGES.map(a => `<button class="chip" data-${attr}="${a}" aria-pressed="${sel && a === age}">${a} år</button>`).join('')}</div>`;
 // Alle dialoger: lille kryds øverst til højre, og et tryk udenfor lukker (PO 15/12). Lukning uden "Vis" gemmer intet.
 function showSheet(d) {

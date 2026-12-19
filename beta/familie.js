@@ -16,7 +16,7 @@ const kidsAge = () => { const [a, b] = kidAges(), h = hvem(); return h === '2' ?
 // "Begge": udvalget bygges til den yngste, og titlen skal også passe til den ældste.
 const bothAge = () => kidsOn() && hvem() === 'begge' ? Math.max(...kidAges()) : null;
 const kidsTxt = () => { const [a, b] = kidAges().sort((x, y) => x - y); return `${a} og ${b} år`; };
-const kidsPill = () => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Børnenes alder: ${kidsTxt()}. Skift alder"><span class="muted" style="font-size:12px;font-weight:600">Børn</span> ${kidsTxt()} ${chev}</button>`;
+const kidsPill = () => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Børn ${kidsTxt()} – skift alder"><span class="muted" style="font-size:12px;font-weight:600">Børn</span> ${kidsTxt()} ${chev}</button>`;
 // Valg over udvalget: barn 1, barn 2 eller begge (titler, der passer til dem begge).
 function kidsRow() {
   if (!kidsOn()) return '';
