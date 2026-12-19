@@ -1,4 +1,4 @@
-// Familie (etape 4, 17/12-2026): søskende og huskeliste. Indlæses før app.js og bruger dens funktioner, når siden kører.
+// Familie og vej videre (etape 4, 17.–19/12-2026): søskende, huskeliste og "Flere til N-årige på tjenesten". Indlæses før app.js og bruger dens funktioner, når siden kører.
 // Alt gemmes kun på enheden (localStorage): ingen konto, ingen cookies, intet sendes til os.
 //  - Søskende: 'alder' er barn 1, 'alder2' er barn 2. 'hvem' er, hvem udvalget vises til: '1', '2' eller 'begge'.
 //  - Huskeliste: 'huskeliste' er titlernes id'er, nyeste først.
@@ -16,7 +16,7 @@ const kidsAge = () => { const [a, b] = kidAges(), h = hvem(); return h === '2' ?
 // "Begge": udvalget bygges til den yngste, og titlen skal også passe til den ældste.
 const bothAge = () => kidsOn() && hvem() === 'begge' ? Math.max(...kidAges()) : null;
 const kidsTxt = () => { const [a, b] = kidAges().sort((x, y) => x - y); return `${a} og ${b} år`; };
-const kidsPill = () => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Børnenes alder: ${kidsTxt()}. Skift alder"><span class="muted" style="font-size:12px;font-weight:600">Børn</span> ${kidsTxt()} ${chev}</button>`;
+const kidsPill = () => `<button class="agepill" data-agepick aria-haspopup="dialog" aria-label="Børn ${kidsTxt()} – skift alder"><span class="muted" style="font-size:12px;font-weight:600">Børn</span> ${kidsTxt()} ${chev}</button>`;
 // Valg over udvalget: barn 1, barn 2 eller begge (titler, der passer til dem begge).
 function kidsRow() {
   if (!kidsOn()) return '';
@@ -81,5 +81,26 @@ function huskView() {
   ${gone > 0 ? `<p class="muted" style="margin:12px 20px 0;font-size:13px">${gone === 1 ? '1 titel' : `${gone} titler`} på listen er ikke længere med i kataloget.</p>` : ''}`;
   app.querySelectorAll('[data-unhusk]').forEach(b => b.onclick = () => { toggleHusk(b.dataset.unhusk); huskView(); toast('Fjernet fra huskelisten'); });
   bindAge(huskView);
+  window.scrollTo(0, 0);
+}
+
+// ---------- Vej videre fra en titel ----------
+// Film og serier: "Flere til 6-årige på Netflix" viser det, der passer til alderen på samme tjeneste.
+// Forælderens egne "Tilpas"-valg (jeres tjenester) ændres ikke; listen viser kun den ene tjeneste.
+const paaTjeneste = (p, age) => { const b = bothAge(); return picks(['film', 'serie'], age).filter(x => (x.pl || []).some(y => y.p === p) && (!b || fits(x, b))); };
+function flereLink(it) {
+  if (!hasAge() || SHARED || !isSee(it)) return '';
+  const age = getAge(), p = ((it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0] || {}).p;
+  if (!STREAM.includes(p) || paaTjeneste(p, age).filter(x => x.id !== it.id).length < 3) return '';
+  const hvem = bothAge() ? `${age}- og ${bothAge()}-årige` : `${age}-årige`;
+  return `<a class="flere" href="/#/tjeneste/${p}">Flere til ${hvem} på ${esc(svc(p))} <span aria-hidden="true">→</span></a>`;
+}
+function tjenesteView(p) {
+  if (!STREAM.includes(p) || !hasAge()) { location.hash = '#/'; return; }
+  const age = getAge(), items = sortBy(paaTjeneste(p, age)), name = `Film og serier til ${bothAge() ? `${age}- og ${bothAge()}-årige` : `${age}-årige`} på ${svc(p)}`;
+  document.title = `${name} – skærmtjek`;
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/" onclick="if(document.referrer.includes(location.host)&&history.length>1){history.back();return false}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:26px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
+  ${kidsRow()}<p class="muted" style="margin:12px 20px">${items.length} ${items.length === 1 ? 'titel' : 'titler'} · sorteret efter ${SORTS[SORT].toLowerCase()}</p><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler til denne alder endnu.</p>'}</div>`;
+  bindAge(() => tjenesteView(p));
   window.scrollTo(0, 0);
 }
