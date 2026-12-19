@@ -668,6 +668,7 @@ function titleView(id) {
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
+  ${flereLink(it)}
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
   ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
   <div class="tbtns">${huskBtn(it)}${shareBtn('Del siden')}</div>
@@ -873,7 +874,7 @@ function about() {
   <p>Skriv til ${bag()}, eller brug "Meld en fejl" på hver titelside.</p>
   <p><a href="/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/#/tilgaengelighed">Tilgængelighed</a> · <a href="/#/viden">Godt at vide</a></p>
   <h2>Rettigheder og kilder</h2>
-  <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
+  <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" style="display:inline-block;vertical-align:middle;margin-left:4px"><img src="/assets/tmdb.svg" alt="TMDB" width="40" height="40" style="display:block"></a> Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
 }
 function privacy() {
   page('Privatliv og cookies', `<p><b>Kort fortalt:</b> skærmtjek bruger ingen cookies, ingen sporing og ingen konti. Vi indsamler ikke oplysninger om dig.</p>
@@ -927,7 +928,7 @@ function route() {
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
   const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : a === 'huskeliste' ? 'husk' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'huskeliste') huskView(); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'huskeliste') huskView(); else if (a === 'tjeneste') tjenesteView(b); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
 }
 // Tip: gem siden som app (PO 15/12). Kun på mobil, fra andet besøg, ikke når den allerede kører som app, og aldrig igen efter luk.
 let installEv = null;
