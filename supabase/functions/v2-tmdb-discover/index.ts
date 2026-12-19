@@ -8,6 +8,8 @@
 // ?ids=movie:123,tv:456 tilføjer bestemte TMDB-titler (fx danske klassikere, hvor navnesøgningen ikke rammer). Leje/køb tæller med.
 // Med &uden_tjeneste=1 tilføjes de også uden dansk tjeneste, med fact kun_soegning (vises kun i søgning).
 // ?musthave=1 søger de film/serier fra v2.daekningsliste, der mangler, og tager dem med, også hvis de kun kan lejes/købes.
+// Titler med aldersgruppe 'ældre' (PO 19/12: det, teenagere taler om, fx Squid Game) springer aldersfilteret over. De får Medierådets
+// alder (typisk 15) og vises i appen kun i søgningen og på hylden "Det taler de om" for yngre børn.
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
@@ -80,10 +82,10 @@ function ratings(type: string, d: any) {
 }
 
 let whySkip = "";
-async function addTitle(sql: any, type: string, id: number, rent = false, uden = false) {
+async function addTitle(sql: any, type: string, id: number, rent = false, uden = false, aeldre = false) {
           const d = await tmdb(`/${type}/${id}`, { language: "da-DK", append_to_response: `watch/providers,alternative_titles,translations,${type === "movie" ? "release_dates" : "content_ratings"}` });
           const rt = ratings(type, d);
-          if (d.adult || TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")) { whySkip = "alder"; return "skip"; }
+          if (d.adult || (!aeldre && (TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")))) { whySkip = "alder"; return "skip"; }
           const dk = d["watch/providers"]?.results?.DK || {};
           const codes = [...new Set([...(dk.flatrate || []), ...(dk.free || []), ...(dk.ads || []), ...(rent ? [...(dk.rent || []), ...(dk.buy || [])] : [])].map((p: any) => PROVIDERS[p.provider_name]).filter(Boolean))];
           if (!uden && !codes.length && !(rent && (dk.rent || dk.buy))) { whySkip = "ingen dansk tjeneste"; return "skip"; }
@@ -150,7 +152,7 @@ Deno.serve(async (req) => {
     }
     if (q.get("musthave") === "1") {
       // Must-have-listen: kendte titler, der mangler. Her tæller også leje/køb (fx Apple TV, Prime Video-butik), da de er vigtige at kunne slå op.
-      const miss = await sql`select navn, kind, soeg from v2.daekning() d join v2.daekningsliste l using (navn, kind) where d.title_id is null and l.kind in ('film','serie')`;
+      const miss = await sql`select navn, kind, soeg, aldersgruppe from v2.daekning() d join v2.daekningsliste l using (navn, kind) where d.title_id is null and l.kind in ('film','serie')`;
       const added: string[] = [];
       for (const m of miss) {
         const type = m.kind === "serie" ? "tv" : "movie";
@@ -164,7 +166,7 @@ Deno.serve(async (req) => {
         if (!hit) continue;
         const known = await sql`select 1 from v2.titles where tmdb_type=${type} and tmdb_id=${hit.id}`;
         if (known.length) continue;
-        if ((await addTitle(sql, type, hit.id, true)) === "ok") added.push(m.navn);
+        if ((await addTitle(sql, type, hit.id, true, false, m.aldersgruppe === "ældre")) === "ok") added.push(m.navn);
       }
       await sql`update v2.sync_runs set job='tmdb-musthave', finished_at=now(), status='ok', items_seen=${miss.length}, new_items=${added.length}, message=${`Must-have: ${added.join(", ") || "ingen nye"}`} where id=${run.id}`;
       return Response.json({ ok: true, manglede: miss.length, tilfoejet: added });
