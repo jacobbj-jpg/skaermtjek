@@ -297,6 +297,10 @@ const THEMES = {
   sommer: { name: 'Sommerferie', title: () => 'Sommerferie: til regnvejr og lange ture', badge: ['#E07A3F', '#fff', '☀'], on: isSommerNu,
     note: () => 'Film til hele familien og apps og spil uden køb. Udvalgt automatisk.',
     all: age => DB.items.filter(it => fits(it, age) && ((it.k === 'film' && (it.p.includes('faelles') || isFamilie(it))) || ((it.k === 'app' || it.k === 'spil') && it.kb === false))).sort((a,b) => score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
+  // Fælles udvalg for flere børn (PO 19/12): det, man kan være flere om, først. byGodt/visKun sikrer, at titlen også passer til den ældste.
+  sammen: { name: 'Det kan I være flere om', title: () => 'Det kan I være flere om', badge: ['var(--green)', '#fff', '♥'], on: () => !!bothAge(),
+    note: () => 'Familiefilm og titler mærket "Godt sammen", som passer til alle børnene ifølge mærkningen.',
+    all: age => DB.items.filter(it => it.k !== 'kanal' && it.k !== 'app' && fits(it, age) && (it.p.includes('faelles') || (it.k === 'film' && isFamilie(it)))).sort((a,b) => (b.p.includes('faelles') - a.p.includes('faelles')) || (b.pop || 0) - (a.pop || 0) || score(b, age) - score(a, age)) },
   // Kun som "Se alle"-liste; på forsiden vises den af spoergerShelf().
   spoerger: { name: 'Det spørger børnene om', badge: ['#E4E0D8', '#1E2A24', '?'], title: () => 'Det spørger børnene om',
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
@@ -338,6 +342,8 @@ function spoergerShelf(age) {
   return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">Det spørger børnene om</h2><a href="/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
 }
 function shelfOrder(age) {
+  // Fælles udvalg for flere børn: ingen "Kom godt i gang", "Næste alder" eller "Det spørger børnene om", som kun handler om den yngste.
+  if (bothAge()) return ['sammen', 'saeson', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'viden', 'nyt', 'guide'];
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
   return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'spoerger', 'nyt']
                   : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'spoerger', 'viden', 'nyt', 'guide'];
@@ -346,14 +352,14 @@ function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const html = {}, used = new Set();
-  for (const k of [...SEASONS, 'aktuelt', 'start', 'naeste', 'nyt']) {
-    const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && first) continue; if (sz && html.saeson) continue;
+  for (const k of [...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
+    const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
     const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/#/viden">Se alle</a></div>${first ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/#/viden">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
   if (!first) html.spoerger = spoergerShelf(age);
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
@@ -361,7 +367,7 @@ function home() {
   ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>` : `<div aria-hidden="true" style="position:absolute;top:-110px;right:-80px;width:200px;height:200px;border-radius:50%;background:var(--sun);opacity:.5"></div>`}
   <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
-  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0"><h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1></section>`}
+  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Kun titler, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen. Det, I kan være flere om, står først.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
@@ -372,7 +378,7 @@ function home() {
 function listView(key) {
   const age = getAge(), T = THEMES[key];
   const r = T ? null : (ROWS.find(x => x.key === key) || KIND_ROWS[key] || ROWS[0]);
-  const name = T ? (T.title ? T.title(age) : `${T.name} til ${age} år`) : SIDE_AGE ? `${r.name} til ${age}-årige` : `${r.name} til ${age} år`;
+  const name = T ? (T.title ? T.title(age) : `${T.name} ${bothAge() ? 'til hele familien' : `til ${age} år`}`) : SIDE_AGE ? `${r.name} til ${age}-årige` : `${r.name} ${bothAge() ? 'til hele familien' : `til ${age} år`}`;
   const lower = T ? T.name.toLowerCase() : r.name.toLowerCase();
   const all = T ? T.all(age) : picks(r.kinds, age); CUR_ALL = all;
   const items = T ? themeSort(byGodt(all)) : sortBy(byGodt(all));
