@@ -66,7 +66,7 @@ function body(it, items) {
   const e = it.e || {}, al = aliases(it);
   const list = (h, xs) => xs?.length ? `<h2>${h}</h2><ul>${xs.map((n) => `<li><b>${esc(n.titel || n)}</b>${n.tekst ? ` – ${esc(n.tekst)}` : ''}</li>`).join('')}</ul>` : '';
   const sim = similar(it, items);
-  return `<article class="seo">
+  return `<article class="seo" data-id="${esc(it.id)}">
   <p><a href="/">skærmtjek</a> › ${esc(KIND[it.k] || '')}</p>
   <h1>${esc(it.t)}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
