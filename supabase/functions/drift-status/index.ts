@@ -6,7 +6,7 @@
 // Tjek:
 // 1. Seneste kørsel af hvert job (v2.sync_runs, 35 dage) endte med fejl eller sikkerhedsstop.
 // 2. En kørsel har stået som "kører" i over 3 timer (funktionen blev stoppet af tidsgrænsen).
-// 3. Fra den 7. i måneden: hvert månedligt job skal have mindst én vellykket kørsel siden den 1.
+// 3. Fra den 7. i måneden: hvert månedligt job skal have mindst én vellykket kørsel siden den 1. (qa fra den 11.)
 // 4. De ugentlige jobs (mandag) skal have kørt vellykket inden for 8 dage.
 // 5. pg_cron selv meldte fejl på et af SkærmTjeks jobs inden for 8 dage.
 import postgres from "npm:postgres@3.4.5";
@@ -15,8 +15,10 @@ import postgres from "npm:postgres@3.4.5";
 const MAANEDLIGE = [
   "dr-catalog", "appstore", "appstore-side", "tmdb-enrich", "tmdb-discover", "tmdb-dansk", "tmdb-musthave",
   "tmdb-certs", "felter", "youtube", "billeder", "tmdb-verify", "tmdb-refresh", "wiki", "dr-afsnit",
-  "igdb-tekst", "twitch", "qa", "export-site",
+  "igdb-tekst", "twitch", "export-site",
 ];
+// Kører først den 10. (kvalitetstjek før eksporten), så de tjekkes fra den 11.
+const DEN_10 = ["qa"];
 const UGENTLIGE = ["dr-aktuelt", "export-site"];
 // Jobs, der ikke længere kører automatisk, eller kun startes i hånden.
 const IGNORER = ["ai-rate", "tmdb-ids", "tmdb-revalidate"];
@@ -58,7 +60,7 @@ Deno.serve(async () => {
     if (dag >= 7) {
       const ok = await sql`select distinct job from v2.sync_runs where status = 'ok' and started_at >= date_trunc('month', now())`;
       const har = new Set(ok.map((r) => r.job));
-      const mangler = MAANEDLIGE.filter((j) => !har.has(j));
+      const mangler = [...MAANEDLIGE, ...(dag >= 11 ? DEN_10 : [])].filter((j) => !har.has(j));
       if (mangler.length) problemer.push(`Disse månedlige jobs har ikke kørt vellykket siden den 1.: ${mangler.join(", ")}. Tjek cron-jobbene i Supabase (select * from cron.job).`);
     }
     const uge = await sql`select distinct job from v2.sync_runs where status = 'ok' and started_at > now() - interval '8 days'`;
