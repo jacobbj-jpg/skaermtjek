@@ -4,6 +4,9 @@
 // - Spil uden App Store- eller Steam-billede (fx konsolspil): cover fra IGDB (Twitch), kun ved præcist navnematch. Nøgler i vault.
 // - YouTube-kanaler: kanalens profilbillede (fra fact youtube_kanal). Apps: App Store-ikonet.
 // value: { url, type: 'plakat'|'cover'|'avatar'|'ikon', baggrund?, kilde }. ?max=N titler fra TMDB pr. kørsel (standard 250).
+// v7 (19. dec. 2026): Steam-billedet tages fra butikkens eget header_image (nyere spil har en kode i stien, så den
+//     gamle faste adresse .../apps/<id>/header.jpg gav 404, fx F1 25 og NBA 2K26). Steam-billeder, der giver 404, slettes
+//     og hentes forfra i samme kørsel.
 // ?test=Navn&alias=Andet navn: viser IGDB-matchet for et spil uden at gemme noget (til at finde ud af, hvorfor et spil mangler billede).
 import postgres from "npm:postgres@3.4.5";
 
@@ -92,6 +95,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Steam-billeder, der ikke findes mere (404), slettes, så de hentes forfra herunder.
+    for (const f of await sql`select id, value->>'url' u from v2.facts where field='billede' and source='Steam'`) {
+      const r = await fetch(f.u, { method: "HEAD" }).catch(() => null);
+      if (r && r.status === 404) await sql`delete from v2.facts where id=${f.id}`;
+    }
     // Spil uden App Store: Steam-butikkens billede ved præcist navnematch (titel eller alias).
     const games = await sql`select t.id, t.title_da, array_agg(a.alias) filter (where a.alias is not null) aliases from v2.titles t
       left join v2.title_aliases a on a.title_id=t.id where t.kind='spil' and t.appstore_id is null and t.status<>'skjult'
@@ -102,7 +110,10 @@ Deno.serve(async (req) => {
       if (!r.ok) continue;
       const hit = ((await r.json()).items || []).find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
       if (!hit) continue;
-      await save(g.id, { url: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${hit.id}/header.jpg`, type: "cover", kilde: "Steam" },
+      const d = await (await fetch(`https://store.steampowered.com/api/appdetails?appids=${hit.id}&filters=basic&cc=dk`)).json().catch(() => null);
+      const header = d?.[hit.id]?.data?.header_image;
+      if (!header) continue;
+      await save(g.id, { url: header, type: "cover", kilde: "Steam" },
         "Steam", `https://store.steampowered.com/app/${hit.id}/`);
       n.steam++;
     }
