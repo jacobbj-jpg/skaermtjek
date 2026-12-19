@@ -377,6 +377,8 @@ function home() {
 }
 function listView(key) {
   const age = getAge(), T = THEMES[key];
+  // Det fælles udvalg giver kun mening med flere børn valgt (ikke ved delte links eller ét barn).
+  if (key === 'sammen' && !bothAge()) { location.hash = '#/'; return; }
   const r = T ? null : (ROWS.find(x => x.key === key) || KIND_ROWS[key] || ROWS[0]);
   const name = T ? (T.title ? T.title(age) : `${T.name} ${bothAge() ? 'til hele familien' : `til ${age} år`}`) : SIDE_AGE ? `${r.name} til ${age}-årige` : `${r.name} ${bothAge() ? 'til hele familien' : `til ${age} år`}`;
   const lower = T ? T.name.toLowerCase() : r.name.toLowerCase();
@@ -386,9 +388,9 @@ function listView(key) {
   document.title = `${name} – skærmtjek`;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
   ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${typeof (T || r).note === 'function' ? (T || r).note(age) : (T || r).note}</p>` : ''}
-  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${bothAge() ? '' : shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
   bindGodt(() => listView(key));
-  app.querySelector('[data-share]').onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/liste/${k}/${age}/${shareQs()}` });
+  const shb = app.querySelector('[data-share]'); if (shb) shb.onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/liste/${k}/${age}/${shareQs()}` });
 }
 function searchView(q = '') {
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px">Søg</h1><p class="muted" style="margin:6px 0 0">Film, serier, apps og spil</p></header>
