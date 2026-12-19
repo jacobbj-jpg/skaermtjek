@@ -331,14 +331,14 @@ const spoergerNavn = age => age >= 12 ? 'Det taler de om' : 'Det spørger børne
 // Blandet: de kendte apps/spil (SPOERGER), kendte film og serier og YouTube-kanaler, der ikke er lavet til børn – alle over barnets alder.
 function spoergerList(age) {
   const over = it => { const e = eff(it); return e != null && e > age; };
-  const A = []; for (const re of SPOERGER) { const m = DB.items.filter(it => re.test(it.t) && over(it) && !A.includes(it)).sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.y || 0) - (a.y || 0))[0]; if (m) A.push(m); }
+  const A = []; for (const re of SPOERGER) { const m = DB.items.filter(it => (it.k === 'app' || it.k === 'spil') && re.test(it.t) && over(it) && !A.includes(it)).sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.y || 0) - (a.y || 0))[0]; if (m) A.push(m); }
   const byPop = (a, b) => (b.pop || 0) - (a.pop || 0);
   const C = DB.items.filter(it => (it.k === 'film' || it.k === 'serie') && over(it) && it.pop).sort(byPop);
   const B = DB.items.filter(it => it.k === 'kanal' && over(it)).sort((a, b) => (+(b.yt?.ab) || 0) - (+(a.yt?.ab) || 0) || byPop(a, b));
   const out = [], seen = new Set(), add = it => { if (it && !seen.has(it.id)) { seen.add(it.id); out.push(it); } };
   for (let i = 0; i < 40; i++) { add(A[2 * i]); add(C[i]); add(A[2 * i + 1]); add(B[i]); }
-  // Resten af de apps og spil, der er over alderen. Konsolspil fra PEGI har tit ingen "kendthed", så de kommer med til sidst (nyeste først).
-  DB.items.filter(it => (it.k === 'app' || it.k === 'spil') && over(it)).sort((a, b) => byPop(a, b) || (b.y || 0) - (a.y || 0)).forEach(add);
+  // Resten af de kendte apps og alle spil over alderen. Konsolspil fra PEGI (fra must-have-listen) har tit ingen "kendthed", så de kommer med til sidst.
+  DB.items.filter(it => ((it.k === 'app' && it.pop) || it.k === 'spil') && over(it)).sort((a, b) => byPop(a, b) || (b.y || 0) - (a.y || 0)).forEach(add);
   return out.slice(0, 80);
 }
 const ventBadge = it => voksen(it) ? `Ikke til børn · ${maerke(it)}` : `Vent til ${eff(it)} år`;

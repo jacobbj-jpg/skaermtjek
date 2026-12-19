@@ -9,7 +9,8 @@
 // Med &uden_tjeneste=1 tilføjes de også uden dansk tjeneste, med fact kun_soegning (vises kun i søgning).
 // ?musthave=1 søger de film/serier fra v2.daekningsliste, der mangler, og tager dem med, også hvis de kun kan lejes/købes.
 // Titler med aldersgruppe 'ældre' (PO 19/12: det, teenagere taler om, fx Squid Game) springer aldersfilteret over. De får Medierådets
-// alder (typisk 15) og vises i appen kun i søgningen og på hylden "Det taler de om" for yngre børn.
+// alder (typisk 15), eller nabolandenes via v2-tmdb-certs. I appen vises de på hylden "Det taler de om" for yngre børn og i søgningen;
+// en titel mærket 15 passer til 15-årige og kan derfor også stå i deres almindelige udvalg (som alle andre titler mærket 15).
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
