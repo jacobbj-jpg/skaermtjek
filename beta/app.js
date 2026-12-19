@@ -35,7 +35,7 @@ const getAge = () => SHARED?.alder ? SHARED.alder : SIDE_AGE || (kidsOn() ? kids
 const getOwnAge = () => { try { return Math.max(MIN_AGE, +localStorage.getItem('alder') || 3); } catch { return 3; } };
 const hasAge = () => { if (SHARED?.alder || SIDE_AGE) return true; try { return !!localStorage.getItem('alder'); } catch { return false; } };
 const clearAge = () => { try { ['alder', 'alder2', 'hvem'].forEach(k => localStorage.removeItem(k)); } catch {} };
-const setAge = a => { if (SHARED) { SHARED.alder = a; return; } if (SIDE_AGE) SIDE_AGE = a; try { localStorage.setItem(kidsOn() && hvem() === '2' ? 'alder2' : 'alder', a); } catch {} };
+const setAge = a => { if (SHARED) { SHARED.alder = a; return; } if (SIDE_AGE) SIDE_AGE = a; try { localStorage.setItem(kidsOn() && (hvem() === '2' || (hvem() === 'begge' && getAge2() < getOwnAge())) ? 'alder2' : 'alder', a); } catch {} };
 // Apps: målalder fra berigelsen (fx 3–6 år). Uden målalder bruges App Stores 4+.
 // Apps: målalder fra App Store ("Made for Ages"), ellers fra berigelsen.
 const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder) : null; return r ? [Math.max(MIN_AGE, r[0]), Math.max(MIN_AGE, r[1])] : null; };
