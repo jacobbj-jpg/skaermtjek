@@ -4,6 +4,7 @@
 // - Spil uden App Store- eller Steam-billede (fx konsolspil): cover fra IGDB (Twitch), kun ved præcist navnematch. Nøgler i vault.
 // - YouTube-kanaler: kanalens profilbillede (fra fact youtube_kanal). Apps: App Store-ikonet.
 // value: { url, type: 'plakat'|'cover'|'avatar'|'ikon', baggrund?, kilde }. ?max=N titler fra TMDB pr. kørsel (standard 250).
+// ?test=Navn: viser IGDB's søgeresultater for navnet uden at gemme noget (til at finde ud af, hvorfor et spil mangler billede).
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
@@ -25,6 +26,20 @@ Deno.serve(async (req) => {
   const q = new URL(req.url).searchParams;
   const max = Math.min(+(q.get("max") || 250), 600);
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
+  const test = q.get("test");
+  if (test) {
+    try {
+      const [cid] = await sql`select decrypted_secret v from vault.decrypted_secrets where name='skaermtjek_twitch_client_id'`;
+      const [csec] = await sql`select decrypted_secret v from vault.decrypted_secrets where name='skaermtjek_twitch_client_secret'`;
+      const tok = await (await fetch("https://id.twitch.tv/oauth2/token", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: cid.v, client_secret: csec.v, grant_type: "client_credentials" }) })).json();
+      const r = await fetch("https://api.igdb.com/v4/games", { method: "POST",
+        headers: { "Client-ID": cid.v, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "text/plain" },
+        body: `search "${test.replace(/"/g, "")}"; fields name,url,cover.image_id; where cover != null; limit 10;` });
+      const hits = r.ok ? (await r.json()).map((i: any) => ({ name: i.name, norm: norm(i.name), url: i.url, cover: i.cover?.image_id })) : await r.text();
+      return Response.json({ test, norm: norm(test), status: r.status, hits });
+    } finally { await sql.end(); }
+  }
   const [run] = await sql`insert into v2.sync_runs(job) values ('billeder') returning id`;
   const n = { tmdb: 0, steam: 0, igdb: 0, youtube: 0, appstore: 0, uden: 0 };
   try {
