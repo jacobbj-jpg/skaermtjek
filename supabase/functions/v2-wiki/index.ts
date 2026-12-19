@@ -2,6 +2,7 @@
 // konkret uhygge, vold, sprog og temaer. Vej: TMDB external_ids → Wikidata → dansk eller engelsk Wikipedia-side → afsnittet
 // Handling/Plot/Synopsis/Premise. Gemmes i v2.wiki_handling (råtekst, kun til at skrive egne korte punkter med kilde).
 // Udvalg: godkendte film/serier uden niveau for vold/uhygge/sprog, mest kendte først (TMDB vote_count). ?max=N (standard 40, max 150).
+// ?alle=1: også titler, der allerede har niveau, men stadig mangler "Det sker i handlingen" (fact indhold_berigelse).
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
@@ -43,7 +44,9 @@ function afsnit(tekst: string, sprog: string): string {
 
 Deno.serve(async (req) => {
   if (!KEY) return Response.json({ error: "TMDB_API_KEY mangler" }, { status: 400 });
-  const max = Math.min(+(new URL(req.url).searchParams.get("max") || 40), 150);
+  const q = new URL(req.url).searchParams;
+  const max = Math.min(+(q.get("max") || 40), 150);
+  const alle = q.get("alle") === "1";
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
   const [run] = await sql`insert into v2.sync_runs(job) values ('wiki') returning id`;
   let fundet = 0, uden = 0;
@@ -53,7 +56,9 @@ Deno.serve(async (req) => {
       join v2.facts f on f.title_id=t.id and f.field='tmdb_detaljer'
       where t.status='godkendt' and t.kind in ('film','serie') and t.tmdb_id is not null
         and (not exists (select 1 from v2.wiki_handling w where w.title_id=t.id and (w.laengde >= 1500 or w.sprog='en' or w.hentet > now() - interval '1 hour')))
-        and not exists (select 1 from jsonb_each(r.watch) w where w.key in ('vold','uhygge','sprog') and w.value->>'level' is not null)
+        and not (${alle} and exists (select 1 from v2.wiki_handling w where w.title_id=t.id))
+        and (${alle} and not exists (select 1 from v2.facts x where x.title_id=t.id and x.field='indhold_berigelse')
+          or not exists (select 1 from jsonb_each(r.watch) w where w.key in ('vold','uhygge','sprog') and w.value->>'level' is not null))
       order by coalesce((f.value->>'vote_count')::int,0) desc limit ${max}`;
     for (const t of todo) {
       let qid = "", sprog = "", side = "", url = "", handling = "", fejl: string | null = null;
