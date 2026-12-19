@@ -4,13 +4,35 @@
 // - Spil uden App Store- eller Steam-billede (fx konsolspil): cover fra IGDB (Twitch), kun ved præcist navnematch. Nøgler i vault.
 // - YouTube-kanaler: kanalens profilbillede (fra fact youtube_kanal). Apps: App Store-ikonet.
 // value: { url, type: 'plakat'|'cover'|'avatar'|'ikon', baggrund?, kilde }. ?max=N titler fra TMDB pr. kørsel (standard 250).
-// ?test=Navn: viser IGDB's søgeresultater for navnet uden at gemme noget (til at finde ud af, hvorfor et spil mangler billede).
+// ?test=Navn&alias=Andet navn: viser IGDB-matchet for et spil uden at gemme noget (til at finde ud af, hvorfor et spil mangler billede).
 import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
 const norm = (s: string) => (s || "").replace(/[®™️]/g, "").toLowerCase().replace(/[^a-z0-9æøå]+/g, " ").trim();
 // Steam-udgaver af samme spil ("GTA V Enhanced", "… Definitive Edition") tæller som match.
 const udgave = (s: string) => norm(s).replace(/ (enhanced|legacy|remastered|definitive edition|complete edition|deluxe edition|standard edition|game of the year edition|goty)$/, "");
+
+// IGDB: først fritekstsøgning på titlen; giver den intet præcist navnematch (fx når udvidelser og events fylder de 10 svar,
+// som for Genshin Impact), så slås titel og aliaser op på præcist navn (~ er uden forskel på store og små bogstaver).
+async function igdbFind(cid: string, token: string, title: string, aliases: string[]) {
+  const names = new Set([title, ...aliases].map(norm));
+  const ask = async (body: string) => {
+    const r = await fetch("https://api.igdb.com/v4/games", { method: "POST",
+      headers: { "Client-ID": cid, Authorization: `Bearer ${token}`, "Content-Type": "text/plain" }, body });
+    return r.ok ? await r.json() : [];
+  };
+  const clean = (x: string) => x.replace(/["\\]/g, "");
+  const match = (list: any[]) => list.find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
+  const tried: string[] = [];
+  let hit = match(await ask(`search "${clean(title)}"; fields name,url,cover.image_id; where cover != null; limit 10;`));
+  for (const n of [title, ...aliases]) {
+    if (hit) break;
+    await new Promise((res) => setTimeout(res, 300)); // IGDB tillader 4 kald pr. sekund
+    tried.push(n);
+    hit = match(await ask(`fields name,url,cover.image_id; where name ~ "${clean(n)}" & cover != null; limit 5;`));
+  }
+  return { hit, tried };
+}
 
 async function tmdb(path: string, params: Record<string, string> = {}) {
   const u = new URL(`https://api.themoviedb.org/3${path}`);
@@ -33,11 +55,9 @@ Deno.serve(async (req) => {
       const [csec] = await sql`select decrypted_secret v from vault.decrypted_secrets where name='skaermtjek_twitch_client_secret'`;
       const tok = await (await fetch("https://id.twitch.tv/oauth2/token", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ client_id: cid.v, client_secret: csec.v, grant_type: "client_credentials" }) })).json();
-      const r = await fetch("https://api.igdb.com/v4/games", { method: "POST",
-        headers: { "Client-ID": cid.v, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "text/plain" },
-        body: `search "${test.replace(/"/g, "")}"; fields name,url,cover.image_id; where cover != null; limit 10;` });
-      const hits = r.ok ? (await r.json()).map((i: any) => ({ name: i.name, norm: norm(i.name), url: i.url, cover: i.cover?.image_id })) : await r.text();
-      return Response.json({ test, norm: norm(test), status: r.status, hits });
+      const aliases = q.getAll("alias");
+      const { hit, tried } = await igdbFind(cid.v, tok.access_token, test, aliases);
+      return Response.json({ test, aliases, tried, hit: hit ? { name: hit.name, url: hit.url, cover: hit.cover?.image_id } : null });
     } finally { await sql.end(); }
   }
   const [run] = await sql`insert into v2.sync_runs(job) values ('billeder') returning id`;
@@ -97,12 +117,7 @@ Deno.serve(async (req) => {
           and not exists (select 1 from v2.facts b where b.title_id=t.id and b.field='billede') group by t.id, t.title_da`;
       for (const g of rest) {
         await new Promise((res) => setTimeout(res, 300)); // IGDB tillader 4 kald pr. sekund
-        const names = new Set([g.title_da, ...(g.aliases || [])].map(norm));
-        const r = await fetch("https://api.igdb.com/v4/games", { method: "POST",
-          headers: { "Client-ID": cid.v, Authorization: `Bearer ${tok.access_token}`, "Content-Type": "text/plain" },
-          body: `search "${g.title_da.replace(/"/g, "")}"; fields name,url,cover.image_id; where cover != null; limit 10;` });
-        if (!r.ok) continue;
-        const hit = (await r.json()).find((i: any) => names.has(norm(i.name)) || names.has(udgave(i.name)));
+        const { hit } = await igdbFind(cid.v, tok.access_token, g.title_da, g.aliases || []);
         if (!hit) { n.uden++; continue; }
         await save(g.id, { url: `https://images.igdb.com/igdb/image/upload/t_cover_big/${hit.cover.image_id}.jpg`, type: "cover", kilde: "IGDB" }, "IGDB", hit.url || null);
         n.igdb++;
