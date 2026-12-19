@@ -23,6 +23,11 @@ const IGNORER = ["ai-rate", "tmdb-ids", "tmdb-revalidate"];
 // Kendte fejl, som ikke skal give alarm. pegi.info afviser kald fra Supabase (403, siden 15/12-2026);
 // PEGI-mærker hentes derfor i hånden via browseren, og de gemte mærker bliver stående.
 const kendt = (job: string, msg: string) => job === "pegi" && /PEGI 403/.test(msg);
+// Svaret er offentligt: fjern alt, der kunne ligne en nøgle, fra fejlbeskederne.
+const rens = (m: string) => (m || "")
+  .replace(/([?&](api_?key|key|token|access_token|client_secret|client_id)=)[^&\s"']+/gi, "$1***")
+  .replace(/(bearer\s+)\S+/gi, "$1***")
+  .replace(/[A-Za-z0-9_\-.]{32,}/g, "***");
 
 Deno.serve(async () => {
   const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
@@ -35,8 +40,9 @@ Deno.serve(async () => {
     for (const r of seneste) {
       if (IGNORER.includes(r.job)) continue;
       if (r.status === "fejl" || r.status === "stoppet") {
-        if (kendt(r.job, r.message)) noter.push(`${r.job}: ${r.message} (kendt, giver ikke alarm)`);
-        else problemer.push(`Jobbet ${r.job} fejlede ${dato(r.started_at)}: ${r.message || r.status}`);
+        const besked = rens(r.message);
+        if (kendt(r.job, besked)) noter.push(`${r.job}: ${besked} (kendt, giver ikke alarm)`);
+        else problemer.push(`Jobbet ${r.job} fejlede ${dato(r.started_at)}: ${besked || r.status}`);
       }
     }
     const haenger = await sql`
@@ -63,7 +69,7 @@ Deno.serve(async () => {
       from cron.job_run_details d join cron.job j using (jobid)
       where j.jobname like 'v2-%' and d.status = 'failed' and d.start_time > now() - interval '8 days'
       group by j.jobname`;
-    for (const r of cronFejl) problemer.push(`Cron-jobbet ${r.jobname} fejlede ${r.n} gang(e), senest ${dato(r.sidst)}: ${r.besked}`);
+    for (const r of cronFejl) problemer.push(`Cron-jobbet ${r.jobname} fejlede ${r.n} gang(e), senest ${dato(r.sidst)}: ${rens(r.besked)}`);
     return Response.json({
       tid: new Date().toISOString(),
       problemer,
@@ -71,7 +77,7 @@ Deno.serve(async () => {
       seneste: seneste.map((r) => ({ job: r.job, status: r.status, start: r.started_at, slut: r.finished_at })),
     });
   } catch (e) {
-    return Response.json({ problemer: [`drift-status kunne ikke læse databasen: ${String((e as Error)?.message || e)}`] }, { status: 500 });
+    return Response.json({ problemer: [`drift-status kunne ikke læse databasen: ${rens(String((e as Error)?.message || e))}`] }, { status: 500 });
   } finally {
     await sql.end();
   }
