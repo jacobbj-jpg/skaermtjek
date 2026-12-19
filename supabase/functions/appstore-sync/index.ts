@@ -31,7 +31,12 @@ const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "12290168
   //     Geometry Dash Lite, Plants vs. Zombies, Hay Day, Clash Royale, Clash of Clans, Mario Kart Tour, Super Mario Run,
   //     Alto's Odyssey, Pokémon Café ReMix, Candy Crush Saga.
   "1187265767", "6443563379", "924373886", "1024506959", "880047117", "698255242", "893677096", "506627515", "1053012308",
-  "529479190", "1293634699", "1145275343", "1182456409", "1496738228", "553834731"];
+  "529479190", "1293634699", "1145275343", "1182456409", "1496738228", "553834731",
+  // v14 (18. dec. 2026): flere kendte mobilspil: My Talking Tom 2 (før 'app' i SMAABOERN, nu 'spil'), Talking Tom Gold Run,
+  //     Hill Climb Racing 1 og 2, Temple Run 2, Fruit Ninja, Pokémon TCG Pocket, Bloons TD 6, Sonic Dash, Hungry Shark World,
+  //     Sky: Children of the Light, MONOPOLY GO!, Asphalt Legends, Bike Race.
+  "1337578317", "1089336971", "564540143", "1146465836", "572395608", "403858572", "6479970832", "1118115766", "582654048",
+  "1046846443", "1462117269", "1621328561", "805603214", "510461758"];
 // v11 (15. dec. 2026): kendte apps til de 2–5-årige, som ikke er på toplisterne (Fox and Sheep, Avokiddo, Vectorpark, PlayHome,
 //     Hey Duggee, Peppa Pig, Toca Boca Jr, ALPA, Montessori Preschool, Fiete, Larven Aldrig Mæt). Hentes altid som 'app'
 //     med Apples egen aldersgrænse, men tvinges ikke til 'spil' som WATCHLIST.
