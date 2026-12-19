@@ -177,7 +177,9 @@ const onMine = it => !MINE.length || !isSee(it) || (it.pl || []).some(p => MINE.
 // Uden køb: apps og spil, som App Store siger ikke har køb i appen (eller spil, hvor PEGI ikke nævner køb). Film, serier og kanaler påvirkes ikke.
 const noBuy = it => isSee(it) || it.k === 'kanal' || it.kb === false || (it.kb == null && it.k === 'spil' && (it.w || [])[3] === 0);
 // Søskende "begge": titlen skal også passe til den ældste (udvalget bygges til den yngste).
-const visKun = items => { const b = bothAge(); return items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)) && (!b || fits(it, b))); };
+// "Til hele familien" (PO 19/12): kun film og serier og spil mærket "Godt sammen"; apps og YouTube-kanaler bruges oftest alene.
+const familieOk = it => it.k === 'film' || it.k === 'serie' || (it.k === 'spil' && (it.p || []).includes('faelles'));
+const visKun = items => { const b = bothAge(); return items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)) && (!b || (fits(it, b) && familieOk(it)))); };
 const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
 // Sortering. Standard er "Mest kendte": hvor mange der kender titlen ifølge kilderne (stemmer på TMDB, DR's liste over populære serier).
 // Det er ikke en vurdering af kvalitet. Titler uden tal fra kilderne kommer bagefter i udvalgets rækkefølge.
@@ -298,9 +300,9 @@ const THEMES = {
     note: () => 'Film til hele familien og apps og spil uden køb. Udvalgt automatisk.',
     all: age => DB.items.filter(it => fits(it, age) && ((it.k === 'film' && (it.p.includes('faelles') || isFamilie(it))) || ((it.k === 'app' || it.k === 'spil') && it.kb === false))).sort((a,b) => score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
   // Fælles udvalg for flere børn (PO 19/12): det, man kan være flere om, først. byGodt/visKun sikrer, at titlen også passer til den ældste.
-  sammen: { name: 'Det kan I være flere om', title: () => 'Det kan I være flere om', badge: ['var(--green)', '#fff', '♥'], on: () => !!bothAge(),
-    note: () => 'Familiefilm og titler mærket "Godt sammen", som passer til alle børnene ifølge mærkningen.',
-    all: age => DB.items.filter(it => it.k !== 'kanal' && it.k !== 'app' && fits(it, age) && (it.p.includes('faelles') || (it.k === 'film' && isFamilie(it)))).sort((a,b) => (b.p.includes('faelles') - a.p.includes('faelles')) || (b.pop || 0) - (a.pop || 0) || score(b, age) - score(a, age)) },
+  sammen: { name: 'Det kan I se sammen', title: () => 'Det kan I se sammen', badge: ['var(--green)', '#fff', '♥'], on: () => !!bothAge(),
+    note: () => 'Familiefilm og film og serier mærket "Godt sammen", som passer til alle børnene ifølge mærkningen.',
+    all: age => DB.items.filter(it => (it.k === 'film' || it.k === 'serie') && fits(it, age) && (it.p.includes('faelles') || (it.k === 'film' && isFamilie(it)))).sort((a,b) => (b.p.includes('faelles') - a.p.includes('faelles')) || (b.pop || 0) - (a.pop || 0) || score(b, age) - score(a, age)) },
   // Kun som "Se alle"-liste; på forsiden vises den af spoergerShelf().
   spoerger: { name: 'Det spørger børnene om', badge: ['#E4E0D8', '#1E2A24', '?'], title: () => 'Det spørger børnene om',
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
@@ -343,7 +345,7 @@ function spoergerShelf(age) {
 }
 function shelfOrder(age) {
   // Fælles udvalg for flere børn: ingen "Kom godt i gang", "Næste alder" eller "Det spørger børnene om", som kun handler om den yngste.
-  if (bothAge()) return ['sammen', 'saeson', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'viden', 'nyt', 'guide'];
+  if (bothAge()) return ['sammen', 'saeson', 'se', 'aktuelt', 'spil', 'nyt', 'viden', 'guide'];
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
   return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'spoerger', 'nyt']
                   : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'spoerger', 'viden', 'nyt', 'guide'];
@@ -358,7 +360,7 @@ function home() {
     if (sz) items.forEach(x => used.add(x.id));
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
-  for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
+  for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = bothAge() && r.key === 'spil' ? shelf(r.key, 'Spil, I kan spille sammen', [r.color, '#fff', r.icon], items, 'Kun spil mærket "Godt sammen", som passer til alle børnene.') : shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
   html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/#/viden">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
   if (!first) html.spoerger = spoergerShelf(age);
   html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
@@ -367,7 +369,7 @@ function home() {
   ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
   <div aria-hidden="true" style="position:absolute;top:60px;right:40px;width:70px;height:70px;border-radius:50%;background:var(--coral);opacity:.8"></div>` : `<div aria-hidden="true" style="position:absolute;top:-110px;right:-80px;width:200px;height:200px;border-radius:50%;background:var(--sun);opacity:.5"></div>`}
   <header style="position:relative;padding:22px 20px 0;display:flex;align-items:center;justify-content:space-between"><a href="/#/" onclick="return goHome(event)" class="display" style="font-size:22px;color:inherit;text-decoration:none" aria-label="skærmtjek, start forfra">skærmtjek</a>${first ? '' : agePill(age)}</header>
-  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Kun titler, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen. Det, I kan være flere om, står først.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
+  ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Film og serier, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen, og spil I kan spille sammen. Apps vises, når I vælger ét barn.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
@@ -388,7 +390,7 @@ function listView(key) {
   document.title = `${name} – skærmtjek`;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
   ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${typeof (T || r).note === 'function' ? (T || r).note(age) : (T || r).note}</p>` : ''}
-  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${bothAge() ? '' : shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || '<p class="empty">Ingen titler endnu.</p>'}</div>`;
+  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${bothAge() ? '' : shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || `<p class="empty">${bothAge() && (k === 'apps' || k === 'kanaler') ? 'Apps og YouTube-kanaler vises, når I vælger ét barn øverst.' : 'Ingen titler endnu.'}</p>`}</div>`;
   bindGodt(() => listView(key));
   const shb = app.querySelector('[data-share]'); if (shb) shb.onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/liste/${k}/${age}/${shareQs()}` });
 }
