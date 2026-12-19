@@ -1,6 +1,6 @@
 # Røgtest: kører ved hver pull request (og kan startes manuelt). Bygger titelsiderne ud fra det
 # rigtige katalog og tjekker, at kataloget har over 200 titler, at appens filer er gyldige, og at
-# 10 kendte titelsider findes. Koster ingen Netlify-credits.
+# 10 kendte titelsider findes. Til sidst en tilgængelighedstest i en rigtig browser. Koster ingen Netlify-credits.
 name: Røgtest
 on:
   pull_request:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   roegtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,3 +20,8 @@ jobs:
         run: node scripts/build-titles.mjs
       - name: Røgtest
         run: node scripts/roegtest.mjs
+      # Tilgængelighed (WCAG 2.1 AA med axe-core) på forside, liste, søgning, huskeliste, Om, privatliv og en titelside.
+      - name: Installér browser til tilgængelighedstest
+        run: npm i --no-save --no-package-lock playwright@1 axe-core@4 && npx playwright install --with-deps chromium
+      - name: Tilgængelighed
+        run: node scripts/tilgaengelighed.mjs

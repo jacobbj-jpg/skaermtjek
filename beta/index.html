@@ -52,6 +52,7 @@ button,input{font-family:inherit;color:inherit}
 .kidh{margin:16px 0 8px;font-size:15px}.kidlbl{margin:0 0 -6px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .tbtns{display:flex;gap:8px;flex-wrap:wrap}.huskbtn{display:inline-flex;align-items:center;gap:6px}.huskbtn[aria-pressed=true]{background:var(--coral-soft);border-color:var(--coral-soft);color:#8A2F17}
 .hrow{position:relative}.hrow .li{padding-right:56px}.hrow .sheetx{top:50%;right:10px;transform:translateY(-50%);background:var(--bg)}
+.flere{font-weight:700;color:var(--green);text-decoration:none;font-size:15px}.flere:hover{text-decoration:underline}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--green);font-weight:600;text-decoration:underline;cursor:pointer}
 .chip .n{margin-left:4px;font-size:12px;font-weight:500;color:var(--muted)}
 .chip[aria-pressed=true] .n{color:#C9D1CC}
@@ -130,6 +131,13 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .talk small{display:block;margin-top:6px;font-size:11.5px;color:#4E3C99}
 .ibd{margin-top:8px;font-size:13.5px;line-height:1.45}.ibd summary{display:block;cursor:pointer;font-weight:600;color:var(--green);list-style:none}.ibd summary::-webkit-details-marker{display:none}.ibd summary::before{content:'▸ ';}.ibd[open] summary::before{content:'▾ '}.ibd summary span{display:block;font-weight:400;color:var(--muted);font-size:12px}.ibd p{margin:6px 0 0}.ibd small{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .ibsrc{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}.ibsrc span{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--sun-soft);color:#7A4E00;margin-right:4px}
+/* Titelsiden: "Værd at vide" i én kolonne med niveau til højre, også på mobil (etape 4). */
+.page-title .tside .grid{grid-template-columns:1fr;gap:8px}
+.page-title .tside .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;align-items:center;gap:6px 14px;padding:12px 14px}
+.page-title .tside .w .lvl{justify-self:end;align-self:center}
+.page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
+.page-title .tside .w .ibd{grid-column:1/-1;padding-left:36px;margin-top:0}.page-title .tside .w .ibd small{padding-left:0}
+.page-title .tside .note{padding:12px 14px}
 @media (max-width:899px){.page-title .tgrid{display:flex;flex-direction:column}.page-title .tmain{display:contents}.page-title .tmain>*{order:3}.page-title .tmain>.card,.page-title .tmain>div:first-child{order:1}.page-title .tside{order:2}}
 .agebar{position:relative;height:10px;border-radius:5px;background:#ECE6DA;margin:6px 0 4px}
 .agebar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--green)}
@@ -180,12 +188,6 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
   .page-title .tmain h2.display{margin-left:0!important}
   .page-title .tside .sec:first-child{margin-top:24px}
   .page-title .tside h2.display{font-size:20px}
-  .page-title .tside .grid{grid-template-columns:1fr;gap:8px}
-  .page-title .tside .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;align-items:center;gap:6px 14px;padding:12px 14px}
-  .page-title .tside .w .lvl{justify-self:end;align-self:center}
-  .page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
-  .page-title .tside .w .ibd{grid-column:1/-1;padding-left:36px;margin-top:0}.page-title .tside .w .ibd small{padding-left:0}
-  .page-title .tside .note{padding:12px 14px}
   .page-title .tpair{display:flex;gap:36px;max-width:1080px;margin:0 auto;padding:0 20px}
   .page-title .tpair>.sec{flex:1;max-width:none;margin:28px 0 0}
   .page-title .tpair:empty{display:none}
