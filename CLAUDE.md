@@ -28,7 +28,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 - **GitHub Actions:**
   - `ugentlig-udgivelse.yml`: mandag 08:00 UTC, tom commit med `[udgiv]`.
   - `maanedlig-genopbygning.yml`: den 10. kl. 08:00 UTC.
-  - `drift-vagt.yml`: mandag og den 11. Tjekker siden og katalog.json og opretter et issue ved fejl.
+  - `drift-vagt.yml`: mandag, den 2.-7. og den 11. Tjekker siden, katalog.json, Supabases kørsler (edge function `drift-status`, læser `v2.sync_runs` og `cron.job_run_details`) og antal Netlify-udgivelser i måneden. Opretter et issue (mail til ejeren) ved fejl. Nye månedlige jobs skal tilføjes i `MAANEDLIGE` i `supabase/functions/drift-status/index.ts`.
   - `check-guides.yml`: den 11. Tjekker links i opsætningsguiderne (`GUIDES` i `beta/app.js`).
 - **Sikkerhedsstop:** DR-kørslen stopper ved under 200 titler eller over 20 % tab. Eksporten skriver ikke ved under 200 titler. Bevar disse stop.
 

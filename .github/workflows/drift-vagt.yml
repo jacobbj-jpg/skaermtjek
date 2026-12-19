@@ -1,20 +1,26 @@
-# Fejlvagt: tjekker hver mandag (efter eksport og udgivelse) og den 11. i måneden (efter
-# månedens kørsler), at siden svarer, og at kataloget er blevet opdateret. Hvis noget er galt,
-# opretter den et issue her i repoet, så GitHub sender en mail til ejeren.
+# Fejlvagt: tjekker, at siden svarer, at kataloget er blevet opdateret, at Supabases automatiske
+# kørsler er gået godt (edge function drift-status), og at Netlify-kvoten ikke bliver brugt op.
+# Hvis noget er galt, opretter den et issue her i repoet, så GitHub sender en mail til ejeren.
+# Er der allerede et åbent drift-issue, skrives nye problemer som en kommentar (det giver også en mail).
+# Kører: mandag efter eksport og udgivelse, dagligt den 2.-7. (mens månedens dataindsamling kører,
+# så en fejl opdages før eksporten den 10.) og den 11. (efter eksporten).
 name: Drift-vagt
 on:
   schedule:
     - cron: '30 9 * * 1'
-    - cron: '0 7 11 * *'
+    - cron: '0 7 2-7,11 * *'
   workflow_dispatch:
 permissions:
+  contents: read
   issues: write
 jobs:
   tjek:
     runs-on: ubuntu-latest
     steps:
-      - name: Tjek side og katalog
+      - name: Tjek side, katalog, kørsler og kvote
         id: tjek
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           PROBLEMER=""
           KODE=$(curl -s -o side.html -w '%{http_code}' -L https://skaermtjek.dk/ || echo 000)
@@ -37,6 +43,28 @@ jobs:
           else
             PROBLEMER="$PROBLEMER\n- Kataloget kan ikke hentes fra Supabase. Er projektet sat på pause?"
           fi
+          # Supabases kørsler (cron-jobs og edge functions), se supabase/functions/drift-status.
+          if curl -s --max-time 60 https://numlafmwxgffshqcjxuc.supabase.co/functions/v1/drift-status -o drift.json; then
+            RES=$(python3 -c "
+          import json
+          try:
+              d = json.load(open('drift.json'))
+              print('\\n'.join('- ' + p for p in d.get('problemer', [])))
+              for n in d.get('noter', []): print('Note: ' + n, file=__import__('sys').stderr)
+          except Exception:
+              print('- drift-status svarede ikke med gyldige data. Er funktionen deployet i Supabase?')
+          ")
+            [ -n "$RES" ] && PROBLEMER="$PROBLEMER\n$RES"
+          else
+            PROBLEMER="$PROBLEMER\n- drift-status i Supabase svarer ikke."
+          fi
+          # Netlify Free: 300 credits/md, 15 pr. produktionsudgivelse. Tæl udgivelser på main i denne måned.
+          FRA=$(date -u +%Y-%m-01T00:00:00Z)
+          N=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&since=$FRA&per_page=100" --jq '[.[] | select(.commit.message | test("\\[udgiv\\]|Månedlig genopbygning"; "i"))] | length' || echo 0)
+          echo "Udgivelser på Netlify i denne måned: $N (ca. $((N * 15)) af 300 credits)"
+          if [ "$N" -ge 14 ]; then
+            PROBLEMER="$PROBLEMER\n- Der er udgivet $N gange på Netlify i denne måned (ca. $((N * 15)) af 300 credits, og trafikken bruger også credits). Undgå flere [udgiv] resten af måneden, ellers kan siden blive sat på pause."
+          fi
           printf '%b' "$PROBLEMER" > problemer.txt
           cat problemer.txt
       - name: Opret issue ved problemer
@@ -45,8 +73,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ -s problemer.txt ] || exit 0
-          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Drift-vagt in:title" --json number --jq 'length' | grep -qv '^0$'; then
-            echo "Der er allerede et åbent drift-issue."; exit 0
+          AABEN=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Drift-vagt in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$AABEN" ]; then
+            # Skriv kun, hvis der er noget nyt i forhold til issuet og dets kommentarer.
+            gh issue view "$AABEN" --repo "$GITHUB_REPOSITORY" --json body,comments --jq '.body, .comments[].body' > set.txt
+            NYT=$(grep -vxFf set.txt problemer.txt | grep . || true)
+            if [ -z "$NYT" ]; then echo "Intet nyt i forhold til issue #$AABEN."; exit 0; fi
+            { echo "Drift-vagten har fundet nye problemer:"; echo; echo "$NYT"; } > kommentar.md
+            gh issue comment "$AABEN" --repo "$GITHUB_REPOSITORY" --body-file kommentar.md
+            exit 0
           fi
           {
             echo "@jacobbj-jpg Drift-vagten fandt et problem med skærmtjek.dk:"
