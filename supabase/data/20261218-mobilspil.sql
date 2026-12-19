@@ -1,7 +1,14 @@
 -- 18. dec. 2026: profiler og vurderinger for 13 kendte mobilspil (appstore-sync v14, WATCHLIST).
 -- Kilde: App Store-teksten, Apples aldersgrænse/advarsler og privatlivsmærker (facts 'app_fakta', 'koeb_i_appen', 'privatliv').
 -- Reklamer nævnes kun, hvor App Store-teksten selv siger det. My Talking Tom 2 havde profil i forvejen (nu kind 'spil').
--- Kørsel: indsæt profiler -> v2.r2_set -> select v2.qa_run();
+-- Rækkefølge: deploy appstore-sync v14 og kør den (og ?side=1), så titlerne findes -> denne fil -> select v2.qa_run();
+-- Filen stopper med en fejl, hvis ikke alle 13 titler findes.
+do $$ begin
+  if (select count(*) from v2.titles where appstore_id in ('1089336971','564540143','1146465836','572395608','403858572','6479970832',
+      '1118115766','582654048','1046846443','1462117269','1621328561','805603214','510461758')) < 13
+  then raise exception 'Kør appstore-sync v14 først: ikke alle 13 mobilspil findes i v2.titles'; end if;
+end $$;
+
 with d(appstore_id, c, resume) as (values
 ('1089336971', $j${"kort":"Barnet løber som Talking Tom gennem byer, undviger forhindringer og samler guld for at fange en tyv.","app":{"oever":["Reaktion"],"kraever_laesning":false},"tempo":{"niveau":2,"grund":"Hurtigt løbespil"},"temaer":["Løbespil","Kendte figurer"],"godt":[{"titel":"Kendte figurer","tekst":"Talking Tom og vennerne fra Outfit7."}],"opmaerksom":[{"titel":"Køb","tekst":"Har køb i spillet, ifølge App Store.","kategori":"koeb_reklamer"},{"titel":"Sporing","tekst":"Ifølge App Store bruges data til at spore brugeren.","kategori":"koeb_reklamer"},{"titel":"Løb mod andre","tekst":"Har løb mod andre spillere og ranglister, ifølge App Store-teksten.","kategori":"andet"},{"titel":"Svært at stoppe","tekst":"Hver tur er kort, så det er let at tage én til.","kategori":"andet"}],"tryg":["Slå køb i apps fra under Skærmtid, og sæt en tidsgrænse for spil."],"snak_om":["Hvem er din yndlingsfigur?"]}$j$, 'Gratis løbespil med Talking Tom. Har køb og sporing; svært at stoppe.'),
 ('564540143', $j${"kort":"Barnet kører en bil op og ned ad bakker, holder balancen og samler mønter til at bygge bilen bedre.","app":{"oever":["Fysik","Balance"],"kraever_laesning":false},"tempo":{"niveau":2,"grund":"Korte ture"},"temaer":["Biler","Fysik"],"godt":[{"titel":"Kan spilles offline","tekst":"Kan spilles helt uden internet, ifølge App Store-teksten."}],"opmaerksom":[{"titel":"Lootbokse","tekst":"Har køb og tilfældige præmier (lootbokse), ifølge App Store.","kategori":"koeb_reklamer"},{"titel":"Sporing","tekst":"Ifølge App Store bruges data til at spore brugeren.","kategori":"koeb_reklamer"},{"titel":"Tegneserievold","tekst":"App Store angiver hyppig tegneserievold og aldersgrænsen 12+.","kategori":"vold"}],"tryg":["Slå køb i apps fra under Skærmtid, og sæt en tidsgrænse for spil."],"snak_om":["Hvilken bil kommer længst?"]}$j$, 'App Store 12+. Gratis bilspil op ad bakker. Har lootbokse og sporing.'),
@@ -20,6 +27,29 @@ with d(appstore_id, c, resume) as (values
   insert into v2.enrichment(title_id, version, content, sources, made_by)
   select t.id, 'e2', d.c::jsonb, jsonb_build_array(jsonb_build_object('navn','App Store','url','https://apps.apple.com/dk/app/id'||d.appstore_id)), 'claude-max'
   from d join v2.titles t on t.appstore_id=d.appstore_id
-  on conflict (title_id) do nothing returning title_id
+  on conflict (title_id) do update set content=excluded.content, sources=excluded.sources, made_by=excluded.made_by returning title_id
 )
 select t.title_da, v2.r2_set(t.id, d.resume, '{}'::jsonb, '{}'::jsonb, array['App Store']) from d join v2.titles t on t.appstore_id=d.appstore_id;
+
+-- Trin 2 (/code-review 19/12): niveauer i ai_ratings ud fra profilens egne "Værd at vide"-punkter, så lister og filtre
+-- (fx "uden køb" og Kom godt i gang) ser dem, også før titelsidens detaljer er hentet. Niveau 1 med punktets titel som grund;
+-- appen hæver selv til 2 ved stærke ord (STAERK i beta/app.js). Positive mærker kun, hvor profilen bygger på App Store-teksten:
+-- roligt tempo (tempo-niveau 1) og godt sammen (Fruit Ninja: spil mod en ven på samme enhed).
+select t.title_da, v2.r2_set(t.id, r.summary,
+  coalesce((select jsonb_object_agg(k, jsonb_build_array(1, g)) from (
+     select distinct on (o->>'kategori') o->>'kategori' k, o->>'titel' g
+     from jsonb_array_elements(e.content->'opmaerksom') with ordinality x(o, i)
+     where o->>'kategori' in ('uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede') order by o->>'kategori', i) z), '{}'::jsonb),
+  case when (e.content->'tempo'->>'niveau')::int = 1 then jsonb_build_object('roligt_tempo', e.content->'tempo'->>'grund') else '{}'::jsonb end
+    || case when t.appstore_id = '403858572' then '{"faelles":"Kan spilles mod en ven på samme enhed, ifølge App Store-teksten."}'::jsonb else '{}'::jsonb end,
+  array['App Store'])
+from v2.titles t join v2.enrichment e on e.title_id=t.id join v2.ai_ratings r on r.title_id=t.id
+where t.appstore_id in ('1089336971','564540143','1146465836','572395608','403858572','6479970832','1118115766','582654048',
+  '1046846443','1462117269','1621328561','805603214','510461758');
+-- Lootbokse og lignende tæller som niveau 2, ligesom appens STAERK-regel for køb/reklamer.
+update v2.ai_ratings r set watch = jsonb_set(r.watch, '{koeb_reklamer,level}', '2')
+from v2.titles t join v2.enrichment e on e.title_id=t.id
+where r.title_id=t.id and t.appstore_id in ('1089336971','564540143','1146465836','572395608','403858572','6479970832','1118115766',
+  '582654048','1046846443','1462117269','1621328561','805603214','510461758')
+  and exists (select 1 from jsonb_array_elements(e.content->'opmaerksom') o where o->>'kategori'='koeb_reklamer'
+    and (o->>'titel')||' '||(o->>'tekst') ~* '(tilfældig|lootboks|kasino|gambling|pakker|spilleautomat)');
