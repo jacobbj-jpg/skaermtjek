@@ -71,7 +71,7 @@ function ageText(it) {
   return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${it.as || ''})`;
 }
 
-function body(it, items) {
+function body(it, items, smlov) {
   const e = it.e || {}, al = aliases(it);
   const list = (h, xs) => xs?.length ? `<h2>${h}</h2><ul>${xs.map((n) => `<li><b>${esc(n.titel || n)}</b>${n.tekst ? ` – ${esc(n.tekst)}` : ''}</li>`).join('')}</ul>` : '';
   const sim = similar(it, items);
@@ -80,6 +80,7 @@ function body(it, items) {
   <h1>${esc(vn(it))}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
   <p>${esc(e.kort || it.s || it.d || '')}</p>
+  ${it.sm ? smlov(it) : ''}
   ${(e.om || []).length ? `<h2>Om ${BEST[it.k] || 'titlen'}</h2>${e.om.map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}
   ${(it.pl || []).length ? `<p>Findes på: ${[...new Set(it.pl.map((p) => PLATFORM[p.p] || p.p))].map(esc).join(', ')}</p>` : ''}
   ${(it.lk || []).length ? `<p>Kan lejes eller købes hos: ${esc(it.lk.join(', '))}</p>` : ''}
@@ -95,6 +96,10 @@ try {
   const { items } = data;
   const appSrc = await readFile('beta/app.js', 'utf8');
   appKortNavne(appSrc)(items);
+  // Vidensider og noten om 15-årsgrænsen skrives kun ét sted: i app.js.
+  const blk = appSrc.slice(appSrc.indexOf('const SMLOV ='), appSrc.indexOf('const TJEKKET'));
+  const { VIDEN, SMLOV, smlovEgen } = new Function(`${blk}; return { VIDEN, SMLOV, smlovEgen };`)();
+  const smlov = (it) => `<h2>${esc(SMLOV.t)}</h2><p>${esc(SMLOV.kort)} ${esc(smlovEgen(it))}</p><p>Kilder: ${SMLOV.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`;
   // Forsidens egen tekst (<!--forside-->) hører kun til forsiden og fjernes fra alle andre sider.
   const tpl = (await readFile('beta/index.html', 'utf8')).replace(/<!--forside-->[\s\S]*?<!--\/forside-->/, '');
   await rm('beta/titel', { recursive: true, force: true });
@@ -115,7 +120,7 @@ try {
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head)
-      .replace('<p class="loading">Henter udvalg …</p>', body(it, items));
+      .replace('<p class="loading">Henter udvalg …</p>', body(it, items, smlov));
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/titel/${it.sl}`, { recursive: true });
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
@@ -137,8 +142,6 @@ try {
     await writeFile(`beta/liste/${k}/${a}/index.html`, html);
   }
   // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
-  const blk = appSrc.slice(appSrc.indexOf('const SST ='), appSrc.indexOf('const TJEKKET'));
-  const VIDEN = new Function(`${blk}; return VIDEN;`)();
   await rm('beta/viden', { recursive: true, force: true });
   for (const v of VIDEN) {
     const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Med kilder fra Sundhedsstyrelsen, Børns Vilkår, Medierådet og PEGI.`;
