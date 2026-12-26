@@ -49,7 +49,7 @@
     ["serie", "Tintin", 0, [null, 1, null, null, null], ["drtv"]],
     ["spil", "Among Us!", 9, [1, 1, null, 2, 2], ["appstore"]],
     ["spil", "Brawl Stars", 9, [null, 1, null, 2, 2], ["appstore"]],
-    ["spil", "Minecraft: Dream it, Build it!", 9, [1, 1, null, 1, 2], ["appstore"]],
+    ["spil", "Minecraft", 9, [1, 1, null, 1, 2], ["appstore"]],
     ["spil", "Roblox", 12, [1, 2, null, 2, 2], ["appstore"]]
   ]
 }
