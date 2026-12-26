@@ -113,6 +113,21 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .w p.wn{margin:8px 0 0;font-size:13px;line-height:1.45}
 .w p.wn b{display:block;font-size:13px}
 .sec.om p{margin:0 0 10px;font-size:16px;line-height:1.6}
+.vkort{margin:18px max(20px,calc((100% - 720px) / 2)) 0;padding:16px 18px;border-radius:22px;background:var(--sun-soft)}
+.vkort h2{margin:0 0 8px;font-size:17px;color:#7A4E00}
+.vcard{padding:18px 18px 14px;border-radius:22px;background:var(--card);box-shadow:0 1px 0 rgba(30,42,36,.06)}
+.vcard.goer{background:var(--green-soft)}
+.vcard h2{display:flex;align-items:center;gap:10px}
+.vcard h2>span{flex:0 0 30px;height:30px;border-radius:10px;background:var(--green-soft);color:var(--green);font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.vcard.goer h2>span{background:var(--green);color:#fff}
+.vlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.vlist li{position:relative;padding-left:20px;font-size:15.5px;line-height:1.5}
+.vlist li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--green)}
+.vhop{display:flex;flex-wrap:wrap;gap:8px}
+.vhop .chip{background:#fff}
+.vcard.goer .vlist li{padding-left:26px;color:#1F4D40}
+.vcard.goer .vlist li::before{content:"✓";width:auto;height:auto;background:none;top:0;left:2px;font-weight:800;color:var(--green)}
+.vlist b{font-weight:700}
 .hero img.poster{position:absolute;left:50%;top:50%;height:78%;max-width:70%;object-fit:contain;transform:translate(-50%,-50%);border-radius:14px;box-shadow:0 14px 34px rgba(30,42,36,.25)}
 .hero img.bigicon{position:absolute;left:50%;top:46%;width:132px;height:132px;transform:translate(-50%,-50%);border-radius:30px;box-shadow:0 14px 34px rgba(30,42,36,.25)}
 .facts{display:flex;flex-wrap:wrap;gap:6px}
