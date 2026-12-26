@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF7F0">
 <title>skærmtjek – film, serier, apps og spil til børn efter alder</title>
-<!--og--><meta name="description" content="Hvad kan mit barn se? Film, serier, apps og spil til 2–12 år med officielle aldersmærkninger og kilder.">
+<!--og--><meta name="description" content="Hvad kan mit barn se? Film, serier, apps og spil til 2–15 år med officielle aldersmærkninger og kilder.">
 <link rel="canonical" href="https://skaermtjek.dk/">
 <meta property="og:title" content="skærmtjek – hvad kan mit barn se?">
-<meta property="og:description" content="Film, serier, apps og spil til 2–12 år med officielle aldersmærkninger og kilder.">
+<meta property="og:description" content="Film, serier, apps og spil til 2–15 år med officielle aldersmærkninger og kilder.">
 <meta property="og:image" content="https://skaermtjek.dk/og.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image"><!--/og-->
@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="skærmtjek">
 <link href="/fonts/fonts.css" rel="stylesheet">
+<script>document.documentElement.classList.add('js')</script>
 <style>
 :root{--bg:#FBF7F0;--ink:#1E2A24;--muted:#5C665F;--line:#E6DFD2;--card:#FFFFFF;--green:#2F6B5A;--green-soft:#E4F1EC;--coral:#F27B5A;--coral-soft:#FDE3DA;--sun:#F6C552;--sun-soft:#FDEBC4;--lilac:#7A62C4}
 *{box-sizing:border-box}
@@ -48,6 +49,11 @@ button,input{font-family:inherit;color:inherit}
 .sheet input{width:18px;height:18px;accent-color:var(--green)}
 .agepill{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:700;cursor:pointer;position:relative;z-index:1;flex:0 0 auto}
 .agegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.agegrid .chip{width:100%;padding:0;height:44px;font-size:15px}
+.kidsrow{display:flex;align-items:center;gap:8px;margin:14px 20px 0;flex-wrap:wrap}.kidsrow .lbl{font-size:13px;font-weight:600;color:var(--muted);margin-right:2px}.kidsrow .chip{height:36px;padding:0 14px}
+.kidh{margin:16px 0 8px;font-size:15px}.kidlbl{margin:0 0 -6px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tbtns{display:flex;gap:8px;flex-wrap:wrap}.huskbtn{display:inline-flex;align-items:center;gap:6px}.huskbtn[aria-pressed=true]{background:var(--coral-soft);border-color:var(--coral-soft);color:#8A2F17}
+.hrow{position:relative}.hrow .li{padding-right:56px}.hrow .sheetx{top:50%;right:10px;transform:translateY(-50%);background:var(--bg)}
+.flere{font-weight:700;color:var(--green);text-decoration:none;font-size:15px}.flere:hover{text-decoration:underline}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--green);font-weight:600;text-decoration:underline;cursor:pointer}
 .chip .n{margin-left:4px;font-size:12px;font-weight:500;color:var(--muted)}
 .chip[aria-pressed=true] .n{color:#C9D1CC}
@@ -95,6 +101,10 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .sec h2{margin:0 0 12px;font-size:20px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 .loading{padding:80px 20px;text-align:center;color:var(--muted)}
+/* Ingen blink ved indlæsning: den statiske tekst til søgemaskiner og "Henter …" vises kun, hvis appen er længe om at gå i gang. */
+@keyframes vis{to{visibility:visible}}
+.loading{visibility:hidden;animation:vis 0s .8s forwards}
+.js #app>.seo{visibility:hidden;animation:vis 0s 4s forwards}
 .art img.cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art img.icon{position:absolute;left:50%;top:50%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22%;box-shadow:0 8px 20px rgba(30,42,36,.18);object-fit:cover}
 .li .art img.icon{width:78%;border-radius:22%;box-shadow:none}
@@ -141,6 +151,13 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .talk small{display:block;margin-top:6px;font-size:11.5px;color:#4E3C99}
 .ibd{margin-top:8px;font-size:13.5px;line-height:1.45}.ibd summary{display:block;cursor:pointer;font-weight:600;color:var(--green);list-style:none}.ibd summary::-webkit-details-marker{display:none}.ibd summary::before{content:'▸ ';}.ibd[open] summary::before{content:'▾ '}.ibd summary span{display:block;font-weight:400;color:var(--muted);font-size:12px}.ibd p{margin:6px 0 0}.ibd small{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .ibsrc{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}.ibsrc span{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--sun-soft);color:#7A4E00;margin-right:4px}
+/* Titelsiden: "Værd at vide" i én kolonne med niveau til højre, også på mobil (etape 4). */
+.page-title .tside .grid{grid-template-columns:1fr;gap:8px}
+.page-title .tside .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;align-items:center;gap:6px 14px;padding:12px 14px}
+.page-title .tside .w .lvl{justify-self:end;align-self:center}
+.page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
+.page-title .tside .w .ibd{grid-column:1/-1;padding-left:36px;margin-top:0}.page-title .tside .w .ibd small{padding-left:0}
+.page-title .tside .note{padding:12px 14px}
 @media (max-width:899px){.page-title .tgrid{display:flex;flex-direction:column}.page-title .tmain{display:contents}.page-title .tmain>*{order:3}.page-title .tmain>.card,.page-title .tmain>div:first-child{order:1}.page-title .tside{order:2}}
 .agebar{position:relative;height:10px;border-radius:5px;background:#ECE6DA;margin:6px 0 4px}
 .agebar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--green)}
@@ -191,12 +208,6 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
   .page-title .tmain h2.display{margin-left:0!important}
   .page-title .tside .sec:first-child{margin-top:24px}
   .page-title .tside h2.display{font-size:20px}
-  .page-title .tside .grid{grid-template-columns:1fr;gap:8px}
-  .page-title .tside .w{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;align-items:center;gap:6px 14px;padding:12px 14px}
-  .page-title .tside .w .lvl{justify-self:end;align-self:center}
-  .page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
-  .page-title .tside .w .ibd{grid-column:1/-1;padding-left:36px;margin-top:0}.page-title .tside .w .ibd small{padding-left:0}
-  .page-title .tside .note{padding:12px 14px}
   .page-title .tpair{display:flex;gap:36px;max-width:1080px;margin:0 auto;padding:0 20px}
   .page-title .tpair>.sec{flex:1;max-width:none;margin:28px 0 0}
   .page-title .tpair:empty{display:none}
@@ -209,12 +220,14 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><p class="loading">Henter udvalg …</p><!--forside--><article class="seo"><h1>Film, serier, apps og spil til børn efter alder</h1><p>Hvad kan mit barn se? skærmtjek samler officielle aldersmærkninger (danske film- og seriemærkninger, DR, App Store og PEGI), så du kan se, hvilken alder en titel er til, hvad den indeholder, og hvor den findes. Alle oplysninger har en kilde.</p><h2>Film til børn</h2><p><a href="/film-til-2-aarige/">2 år</a> · <a href="/film-til-3-aarige/">3 år</a> · <a href="/film-til-4-aarige/">4 år</a> · <a href="/film-til-5-aarige/">5 år</a> · <a href="/film-til-6-aarige/">6 år</a> · <a href="/film-til-7-aarige/">7 år</a> · <a href="/film-til-8-aarige/">8 år</a> · <a href="/film-til-9-aarige/">9 år</a> · <a href="/film-til-10-aarige/">10 år</a> · <a href="/film-til-11-aarige/">11 år</a> · <a href="/film-til-12-aarige/">12 år</a></p><h2>Serier til børn</h2><p><a href="/serier-til-2-aarige/">2 år</a> · <a href="/serier-til-3-aarige/">3 år</a> · <a href="/serier-til-4-aarige/">4 år</a> · <a href="/serier-til-5-aarige/">5 år</a> · <a href="/serier-til-6-aarige/">6 år</a> · <a href="/serier-til-7-aarige/">7 år</a> · <a href="/serier-til-8-aarige/">8 år</a> · <a href="/serier-til-9-aarige/">9 år</a> · <a href="/serier-til-10-aarige/">10 år</a> · <a href="/serier-til-11-aarige/">11 år</a> · <a href="/serier-til-12-aarige/">12 år</a></p><h2>Apps til børn</h2><p><a href="/apps-til-2-aarige/">2 år</a> · <a href="/apps-til-3-aarige/">3 år</a> · <a href="/apps-til-4-aarige/">4 år</a> · <a href="/apps-til-5-aarige/">5 år</a> · <a href="/apps-til-6-aarige/">6 år</a> · <a href="/apps-til-7-aarige/">7 år</a> · <a href="/apps-til-8-aarige/">8 år</a> · <a href="/apps-til-9-aarige/">9 år</a> · <a href="/apps-til-10-aarige/">10 år</a> · <a href="/apps-til-11-aarige/">11 år</a> · <a href="/apps-til-12-aarige/">12 år</a></p><h2>Spil til børn</h2><p><a href="/spil-til-2-aarige/">2 år</a> · <a href="/spil-til-3-aarige/">3 år</a> · <a href="/spil-til-4-aarige/">4 år</a> · <a href="/spil-til-5-aarige/">5 år</a> · <a href="/spil-til-6-aarige/">6 år</a> · <a href="/spil-til-7-aarige/">7 år</a> · <a href="/spil-til-8-aarige/">8 år</a> · <a href="/spil-til-9-aarige/">9 år</a> · <a href="/spil-til-10-aarige/">10 år</a> · <a href="/spil-til-11-aarige/">11 år</a> · <a href="/spil-til-12-aarige/">12 år</a></p></article><!--/forside--></div>
+<div class="wrap" id="app"><p class="loading">Henter udvalg …</p><!--forside--><article class="seo"><h1>Film, serier, apps og spil til børn efter alder</h1><p>Hvad kan mit barn se? skærmtjek samler officielle aldersmærkninger (danske film- og seriemærkninger, DR, App Store og PEGI), så du kan se, hvilken alder en titel er til, hvad den indeholder, og hvor den findes. Alle oplysninger har en kilde.</p><h2>Film til børn</h2><p><a href="/film-til-2-aarige/">2 år</a> · <a href="/film-til-3-aarige/">3 år</a> · <a href="/film-til-4-aarige/">4 år</a> · <a href="/film-til-5-aarige/">5 år</a> · <a href="/film-til-6-aarige/">6 år</a> · <a href="/film-til-7-aarige/">7 år</a> · <a href="/film-til-8-aarige/">8 år</a> · <a href="/film-til-9-aarige/">9 år</a> · <a href="/film-til-10-aarige/">10 år</a> · <a href="/film-til-11-aarige/">11 år</a> · <a href="/film-til-12-aarige/">12 år</a> · <a href="/film-til-13-aarige/">13 år</a> · <a href="/film-til-14-aarige/">14 år</a> · <a href="/film-til-15-aarige/">15 år</a></p><h2>Serier til børn</h2><p><a href="/serier-til-2-aarige/">2 år</a> · <a href="/serier-til-3-aarige/">3 år</a> · <a href="/serier-til-4-aarige/">4 år</a> · <a href="/serier-til-5-aarige/">5 år</a> · <a href="/serier-til-6-aarige/">6 år</a> · <a href="/serier-til-7-aarige/">7 år</a> · <a href="/serier-til-8-aarige/">8 år</a> · <a href="/serier-til-9-aarige/">9 år</a> · <a href="/serier-til-10-aarige/">10 år</a> · <a href="/serier-til-11-aarige/">11 år</a> · <a href="/serier-til-12-aarige/">12 år</a> · <a href="/serier-til-13-aarige/">13 år</a> · <a href="/serier-til-14-aarige/">14 år</a> · <a href="/serier-til-15-aarige/">15 år</a></p><h2>Apps til børn</h2><p><a href="/apps-til-2-aarige/">2 år</a> · <a href="/apps-til-3-aarige/">3 år</a> · <a href="/apps-til-4-aarige/">4 år</a> · <a href="/apps-til-5-aarige/">5 år</a> · <a href="/apps-til-6-aarige/">6 år</a> · <a href="/apps-til-7-aarige/">7 år</a> · <a href="/apps-til-8-aarige/">8 år</a> · <a href="/apps-til-9-aarige/">9 år</a> · <a href="/apps-til-10-aarige/">10 år</a> · <a href="/apps-til-11-aarige/">11 år</a> · <a href="/apps-til-12-aarige/">12 år</a> · <a href="/apps-til-13-aarige/">13 år</a> · <a href="/apps-til-14-aarige/">14 år</a> · <a href="/apps-til-15-aarige/">15 år</a></p><h2>Spil til børn</h2><p><a href="/spil-til-2-aarige/">2 år</a> · <a href="/spil-til-3-aarige/">3 år</a> · <a href="/spil-til-4-aarige/">4 år</a> · <a href="/spil-til-5-aarige/">5 år</a> · <a href="/spil-til-6-aarige/">6 år</a> · <a href="/spil-til-7-aarige/">7 år</a> · <a href="/spil-til-8-aarige/">8 år</a> · <a href="/spil-til-9-aarige/">9 år</a> · <a href="/spil-til-10-aarige/">10 år</a> · <a href="/spil-til-11-aarige/">11 år</a> · <a href="/spil-til-12-aarige/">12 år</a> · <a href="/spil-til-13-aarige/">13 år</a> · <a href="/spil-til-14-aarige/">14 år</a> · <a href="/spil-til-15-aarige/">15 år</a></p></article><!--/forside--></div>
 <nav class="nav" aria-label="Hovedmenu">
 <a href="/#/" data-nav="home" onclick="return window.goHome ? goHome(event) : true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>Udvalg</a>
 <a href="/#/soeg" data-nav="soeg"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a>
+<a href="/#/huskeliste" data-nav="husk"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0112 6a5 5 0 019.2 5C19 15.6 12 20 12 20z"/></svg>Huskeliste</a>
 <a href="/#/om" data-nav="om"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Om</a>
 </nav>
+<script src="/familie.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

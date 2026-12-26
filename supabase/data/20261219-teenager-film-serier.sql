@@ -1,0 +1,35 @@
+-- 19. dec. 2026 (PO: flere titler til teenagere i "Det taler de om"): kendte serier og film, som unge taler om.
+-- Hentes med v2-tmdb-discover?musthave=1 (aldersgruppe 'ældre' springer aldersfilteret over). Alder fra Medierådet via TMDB
+-- (ellers nabolandene). Derefter resumé ud fra TMDB-beskrivelsen (v2.r2_set), v2.qa_run(), v2-billeder og export-site.
+insert into v2.daekningsliste(navn, kind, gruppe, aldersgruppe, soeg) values
+('Squid Game', 'serie', 'Teenagere dec. 2026', 'ældre', array['Squid Game']),
+('Stranger Things', 'serie', 'Teenagere dec. 2026', 'ældre', array['Stranger Things']),
+('Wednesday', 'serie', 'Teenagere dec. 2026', 'ældre', array['Wednesday']),
+('Adolescence', 'serie', 'Teenagere dec. 2026', 'ældre', array['Adolescence']),
+('Euphoria', 'serie', 'Teenagere dec. 2026', 'ældre', array['Euphoria']),
+('The Last of Us', 'serie', 'Teenagere dec. 2026', 'ældre', array['The Last of Us']),
+('Sex Education', 'serie', 'Teenagere dec. 2026', 'ældre', array['Sex Education']),
+('13 Reasons Why', 'serie', 'Teenagere dec. 2026', 'ældre', array['13 Reasons Why','Tretten grunde']),
+('Elite', 'serie', 'Teenagere dec. 2026', 'ældre', array['Elite','Élite']),
+('You', 'serie', 'Teenagere dec. 2026', 'ældre', array['You']),
+('Outer Banks', 'serie', 'Teenagere dec. 2026', 'ældre', array['Outer Banks']),
+('La Casa de Papel', 'serie', 'Teenagere dec. 2026', 'ældre', array['La casa de papel','Money Heist']),
+('Peaky Blinders', 'serie', 'Teenagere dec. 2026', 'ældre', array['Peaky Blinders']),
+('Breaking Bad', 'serie', 'Teenagere dec. 2026', 'ældre', array['Breaking Bad']),
+('Game of Thrones', 'serie', 'Teenagere dec. 2026', 'ældre', array['Game of Thrones']),
+('The Boys', 'serie', 'Teenagere dec. 2026', 'ældre', array['The Boys']),
+('Cobra Kai', 'serie', 'Teenagere dec. 2026', 'ældre', array['Cobra Kai']),
+('Arcane', 'serie', 'Teenagere dec. 2026', 'ældre', array['Arcane']),
+('Ginny & Georgia', 'serie', 'Teenagere dec. 2026', 'ældre', array['Ginny & Georgia']),
+('Bridgerton', 'serie', 'Teenagere dec. 2026', 'ældre', array['Bridgerton']),
+('It', 'film', 'Teenagere dec. 2026', 'ældre', array['It','Det']),
+('Deadpool & Wolverine', 'film', 'Teenagere dec. 2026', 'ældre', array['Deadpool & Wolverine']),
+('Five Nights at Freddy''s', 'film', 'Teenagere dec. 2026', 'ældre', array['Five Nights at Freddy''s']),
+('M3GAN', 'film', 'Teenagere dec. 2026', 'ældre', array['M3GAN']),
+('Smile', 'film', 'Teenagere dec. 2026', 'ældre', array['Smile']),
+('Terrifier', 'film', 'Teenagere dec. 2026', 'ældre', array['Terrifier']),
+('Scream', 'film', 'Teenagere dec. 2026', 'ældre', array['Scream']),
+('The Conjuring', 'film', 'Teenagere dec. 2026', 'ældre', array['The Conjuring']),
+('Joker', 'film', 'Teenagere dec. 2026', 'ældre', array['Joker']),
+('The Hunger Games', 'film', 'Teenagere dec. 2026', 'ældre', array['The Hunger Games','Hunger Games'])
+on conflict do nothing;

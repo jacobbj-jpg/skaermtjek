@@ -1,0 +1,30 @@
+-- 19. dec. 2026: flere kendte konsol- og pc-spil på must-have-listen. Alder og indhold hentes af v2-pegi fra PEGI.
+-- Kør derefter v2-pegi (?max=40), så profiler (v2.enrichment + v2.r2_set), v2.qa_run(), v2-billeder og export-site.
+insert into v2.daekningsliste(navn, kind, gruppe, aldersgruppe, soeg) values
+('Pokémon Sword', 'spil', 'Kendte spil dec. 2026', 'børn', array['Pokémon Sword','Pokemon Sword']),
+('Pokémon: Let''s Go, Pikachu!', 'spil', 'Kendte spil dec. 2026', 'børn', array['Pokémon: Let''s Go, Pikachu!','Pokemon Lets Go Pikachu']),
+('Pokémon UNITE', 'spil', 'Kendte spil dec. 2026', 'børn', array['Pokémon UNITE','Pokemon Unite']),
+('Super Mario Galaxy 2', 'spil', 'Kendte spil dec. 2026', 'børn', array['Super Mario Galaxy 2']),
+('Mario & Luigi: Brothership', 'spil', 'Kendte spil dec. 2026', 'børn', array['Mario & Luigi: Brothership','Mario & Luigi Brothership']),
+('Mario vs. Donkey Kong', 'spil', 'Kendte spil dec. 2026', 'børn', array['Mario vs. Donkey Kong','Mario vs Donkey Kong']),
+('Sonic Racing: CrossWorlds', 'spil', 'Kendte spil dec. 2026', 'børn', array['Sonic Racing: CrossWorlds','Sonic Racing CrossWorlds']),
+('Sonic X Shadow Generations', 'spil', 'Kendte spil dec. 2026', 'børn', array['Sonic X Shadow Generations']),
+('Disney Speedstorm', 'spil', 'Kendte spil dec. 2026', 'børn', array['Disney Speedstorm']),
+('Disney Epic Mickey: Rebrushed', 'spil', 'Kendte spil dec. 2026', 'børn', array['Disney Epic Mickey: Rebrushed','Epic Mickey Rebrushed']),
+('LEGO 2K Drive', 'spil', 'Kendte spil dec. 2026', 'børn', array['LEGO 2K Drive']),
+('LEGO Batman: Legacy of the Dark Knight', 'spil', 'Kendte spil dec. 2026', 'børn', array['LEGO Batman: Legacy of the Dark Knight','LEGO Batman Legacy of the Dark Knight']),
+('Hollow Knight: Silksong', 'spil', 'Kendte spil dec. 2026', 'børn', array['Hollow Knight: Silksong','Hollow Knight Silksong']),
+('Jurassic World Evolution 3', 'spil', 'Kendte spil dec. 2026', 'børn', array['Jurassic World Evolution 3']),
+('F1 25', 'spil', 'Kendte spil dec. 2026', 'børn', array['F1 25','F1® 25']),
+('NBA 2K26', 'spil', 'Kendte spil dec. 2026', 'børn', array['NBA 2K26']),
+('Need for Speed Unbound', 'spil', 'Kendte spil dec. 2026', 'børn', array['Need for Speed Unbound']),
+('The Crew Motorfest', 'spil', 'Kendte spil dec. 2026', 'børn', array['The Crew Motorfest']),
+('Palworld', 'spil', 'Kendte spil dec. 2026', 'børn', array['Palworld']),
+('Poppy Playtime', 'spil', 'Kendte spil dec. 2026', 'børn', array['Poppy Playtime','Poppy Playtime - Chapter 1','Poppy Playtime Chapter 1']),
+('Dragon Ball: Sparking! ZERO', 'spil', 'Kendte spil dec. 2026', 'børn', array['Dragon Ball: Sparking! ZERO','DRAGON BALL: Sparking! ZERO']),
+('Stray', 'spil', 'Kendte spil dec. 2026', 'børn', array['Stray']),
+('Hades II', 'spil', 'Kendte spil dec. 2026', 'børn', array['Hades II','Hades 2']),
+('Marvel''s Spider-Man: Miles Morales', 'spil', 'Kendte spil dec. 2026', 'ældre', array['Marvel''s Spider-Man: Miles Morales','Spider-Man Miles Morales']),
+('Battlefield 6', 'spil', 'Kendte for ældre', 'ældre', array['Battlefield 6']),
+('Assassin''s Creed Shadows', 'spil', 'Kendte for ældre', 'ældre', array['Assassin''s Creed Shadows'])
+on conflict do nothing;

@@ -1,4 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v29: + av (brugernes bedømmelse i App Store: gennemsnit af 5, antal, link, hentet). Kun visning, påvirker ikke dommen.
+// v28: som v27 (udgivet fra PR #26 og deployet 17/12, nu også i main).
 // v27: tidsgrænse på billed-hashing (5 s pr. billede, 60 s i alt) + tider i sync_runs.
 // v25: + katalog-lite.json (uden tunge felter, som kun bruges på titelsiden) og detaljer/<0-f>.json (hele titler delt på første tegn i id),
 //      så mobilen ikke henter hele kataloget ved hvert besøg. Korte adresser (sl) gives først til film, serier, apps og spil, derefter kanaler.
@@ -54,6 +56,8 @@ Deno.serve(async () => {
         (select p.raw->>'icon' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as icon,
         (select p.raw->'screenshots' from v2.platform_items p where p.title_id=t.id and p.platform='appstore' limit 1) as shots,
         (select (p.raw->>'userRatingCount')::bigint from v2.platform_items p where p.title_id=t.id and p.platform='appstore' and p.raw ? 'userRatingCount' limit 1) as app_votes,
+        (select jsonb_build_array(p.raw->'averageUserRating', p.raw->'userRatingCount', p.url, p.last_seen) from v2.platform_items p
+           where p.title_id=t.id and p.platform='appstore' and p.raw ? 'averageUserRating' order by p.active desc, p.last_seen desc limit 1) as app_score,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='app_fakta' limit 1) as app,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb,
         (select f.source_url from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' limit 1) as tmdb_url,
@@ -145,6 +149,9 @@ Deno.serve(async () => {
         vs: r.tmdb?.vote_count >= 20 ? [Math.round(r.tmdb.vote_average * 10) / 10, r.tmdb.vote_count, r.tmdb_url] : undefined,
         // Kendthed til sortering: antal stemmer på TMDB (film/serier) eller bedømmelser i App Store (apps). Ingen vurdering, kun hvor mange der kender titlen.
         pop: r.kind === "app" || r.kind === "spil" ? (Number(r.app_votes) > 0 ? Number(r.app_votes) : undefined) : (r.tmdb?.vote_count > 0 ? r.tmdb.vote_count : undefined),
+        // v29: brugernes bedømmelse i App Store (Danmark): [gennemsnit af 5, antal, link, hentet]. Kun visning under "Hvad siger andre?", påvirker ikke dommen.
+        av: (r.kind === "app" || r.kind === "spil") && Array.isArray(r.app_score) && r.app_score[0] != null && Number(r.app_score[1]) >= 20
+          ? [Math.round(Number(r.app_score[0]) * 10) / 10, Number(r.app_score[1]), r.app_score[2] || null, r.app_score[3] ? String(r.app_score[3]).slice(0, 10) : null] : undefined,
         x: r.dr_extra || undefined,
         img: r.icon || (card ? (card === r.dr_images?.poster ? size(card, 360, 540) : size(card, 540, 540)) : bil?.url),
         hero: r.icon ? undefined : (hero ? size(hero, 960, 540) : (bil?.baggrund || undefined)),
@@ -187,7 +194,7 @@ Deno.serve(async () => {
     if (error) throw error;
 
     // v25: let udgave til forsiden, lister og søgning. Felter, der kun vises på titelsiden, ligger i detaljer/<c>.json.
-    const DETAIL = ["ds", "src", "vs", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
+    const DETAIL = ["ds", "src", "vs", "av", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
     const lite = items.map((it: any) => {
       const o: any = { ...it, lt: 1 };
       for (const k of DETAIL) delete o[k];
