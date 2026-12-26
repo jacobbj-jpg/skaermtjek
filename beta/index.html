@@ -158,6 +158,8 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 .page-title .tside .w small{grid-column:1/-1;padding-left:36px;margin-top:-2px}
 .page-title .tside .w .ibd{grid-column:1/-1;padding-left:36px;margin-top:0}.page-title .tside .w .ibd small{padding-left:0}
 .page-title .tside .note{padding:12px 14px}
+/* Flere børn valgt på smal skærm: kun symbolet, så alderspillen kan være der */
+@media (max-width:379px){.brand.fam>span{display:none}}
 @media (max-width:899px){.page-title .tgrid{display:flex;flex-direction:column}.page-title .tmain{display:contents}.page-title .tmain>*{order:3}.page-title .tmain>.card,.page-title .tmain>div:first-child{order:1}.page-title .tside{order:2}}
 .agebar{position:relative;height:10px;border-radius:5px;background:#ECE6DA;margin:6px 0 4px}
 .agebar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--green)}
