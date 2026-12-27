@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
         if (!d) { no++; continue; }
         await sql.begin((tx: any) => opdater(tx, t.id, t.tmdb_type, d)); ok++;
       }
-      if (no > todo.length / 2) throw new Error(`${no} af ${todo.length} opslag hos TMDB fejlede`);
+      if (todo.length >= 20 && no > todo.length / 2) throw new Error(`${no} af ${todo.length} opslag hos TMDB fejlede`);
       await sql`update v2.sync_runs set job='tmdb-refresh', finished_at=now(), status='ok', items_seen=${todo.length}, new_items=${ok}, message=${`${ok} opdateret, ${no} fejl`} where id=${run.id}`;
       return Response.json({ ok: true, opdateret: ok });
     }

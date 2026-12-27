@@ -86,7 +86,8 @@ Deno.serve(async (req) => {
       await tx`update v2.platform_items p set active=false from jsonb_to_recordset(${tx.json(p.vaek)}) x(platform text, ext text)
         where p.platform=x.platform and p.external_id=x.ext`;
 
-      // Godkendte titler, der lige er tjekket og ikke længere har en eneste tjeneste: vis dem kun i søgningen.
+      // Titler, der lige er tjekket og ikke har en eneste tjeneste: vis dem kun i søgningen. Kandidater kun, hvis de kan lejes
+      // (hos Viaplay, Amazon eller Apple), så de kan godkendes.
       const ids = tx.json([...svar.keys()]);
       const lej = tx`exists (select 1 from v2.facts s where s.title_id=t.id and s.field='streaming_dk' and (s.value ? 'rent' or s.value ? 'buy'))`;
       const aktiv = tx`exists (select 1 from v2.platform_items p where p.title_id=t.id and p.active)`;
@@ -94,7 +95,8 @@ Deno.serve(async (req) => {
         else '{"grund":"ingen_dansk_tjeneste","tekst":"Ikke på en dansk tjeneste lige nu"}'::jsonb end`;
       const ind = await tx`insert into v2.facts(title_id, field, value, source, source_url)
         select t.id, 'kun_soegning', ${vaerdi}, 'JustWatch via TMDB', 'https://www.themoviedb.org/'||t.tmdb_type||'/'||t.tmdb_id
-        from v2.titles t where t.id in (select e::uuid from jsonb_array_elements_text(${ids}) e) and t.status='godkendt' and not ${aktiv}
+        from v2.titles t where t.id in (select e::uuid from jsonb_array_elements_text(${ids}) e) and not ${aktiv}
+          and (t.status='godkendt' or (t.status='kandidat' and t.min_age is not null and ${lej}))
           and not exists (select 1 from v2.facts k where k.title_id=t.id and k.field='kun_soegning') returning 1`;
       kunSoeg = ind.length;
       // Titler uden alder bliver i søgningen, også når de får en tjeneste: uden mærkning må de ikke komme med i udvalget.
