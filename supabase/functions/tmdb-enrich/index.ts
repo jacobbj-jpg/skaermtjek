@@ -69,7 +69,7 @@ const aliasser = (d: any) => [...new Set<string>([d.original_name || d.original_
 // Opdaterer kun tmdb_detaljer og aliaser på en titel, der allerede er koblet.
 async function opdater(tx: any, id: string, type: string, d: any) {
   const v = tx.json(detaljer(d));
-  await tx`insert into v2.title_aliases(title_id, alias, source) select ${id}, a, 'TMDB' from jsonb_array_elements_text(${tx.json(aliasser(d))}) a on conflict do nothing`;
+  await tx`insert into v2.title_aliases(title_id, alias, source) select ${id}::uuid, a, 'TMDB' from jsonb_array_elements_text(${tx.json(aliasser(d))}) a on conflict do nothing`;
   const r = await tx`update v2.facts set value = coalesce(value, '{}'::jsonb) || ${v}, fetched_at=now() where title_id=${id} and field='tmdb_detaljer' returning id`;
   if (!r.length) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'tmdb_detaljer', ${v}, 'TMDB', ${`https://www.themoviedb.org/${type}/${d.id}`})`;
   await tx`update v2.titles set updated_at=now() where id=${id}`;
