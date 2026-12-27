@@ -16,9 +16,9 @@ Ejeren er ikke udvikler. Forklar kort og på dansk, hvad du gør, og vis, at det
 
 ```
 Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
-  -> Supabase Edge Functions (pg_cron, månedligt/ugentligt)
+  -> Supabase Edge Functions (pg_cron, dagligt/ugentligt/månedligt)
   -> skemaet v2 (titles, title_aliases, platform_items, facts, sync_runs, search_misses, facitliste)
-  -> export-site (mandag 06:13 UTC) -> Storage: site/katalog.json
+  -> export-site (hver dag 06:13 UTC) -> Storage: site/katalog.json
   -> beta/app.js (web-appen) + scripts/build-titles.mjs (statiske titelsider ved Netlify-build)
 ```
 
@@ -30,6 +30,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
   - `maanedlig-genopbygning.yml`: den 10. kl. 08:00 UTC.
   - `drift-vagt.yml`: mandag, den 2.-7. og den 11. Tjekker siden, katalog.json, Supabases kørsler (edge function `drift-status`, læser `v2.sync_runs` og `cron.job_run_details`) og antal Netlify-udgivelser i måneden. Opretter et issue (mail til ejeren) ved fejl. Nye månedlige jobs skal tilføjes i `MAANEDLIGE` i `supabase/functions/drift-status/index.ts`.
   - `check-guides.yml`: den 11. Tjekker links i opsætningsguiderne (`GUIDES` i `beta/app.js`).
+- **Hvor titler kan ses:** `v2-streaming` tjekker alle TMDB-koblede film og serier hver dag og fjerner tjenester, de har forladt (regler og test: `regler.ts`, `tests/streaming.test.mjs`). `dr-catalog-sync` gør det samme for DR. Leje hos Viaplay, Amazon og Apple må ikke vises som abonnement.
 - **Sikkerhedsstop:** DR-kørslen stopper ved under 200 titler eller over 20 % tab. Eksporten skriver ikke ved under 200 titler. Bevar disse stop.
 
 ## Sådan tester og udgiver du

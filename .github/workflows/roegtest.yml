@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Regler for streamingtjenester
+        run: node --experimental-strip-types --test tests/streaming.test.mjs
       - name: Byg titelsider
         run: node scripts/build-titles.mjs
       - name: Røgtest

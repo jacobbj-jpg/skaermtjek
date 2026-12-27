@@ -10,7 +10,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, Steam, YouTube, Wikipedia, tj
   -> Edge functions (pg_cron, se supabase/cron.sql)
   -> skemaet v2
   -> v2.qa_run() sætter status (godkendt/kandidat) den 10.
-  -> export-site (mandag 06:13 UTC og den 10.) -> Storage: site/katalog.json
+  -> export-site (hver dag 06:13 UTC) -> Storage: site/katalog.json
   -> beta/app.js og de statiske titelsider (scripts/build-titles.mjs ved Netlify-build)
 ```
 
@@ -56,6 +56,7 @@ Kun `service_role` (edge functions) har adgang til `v2`. Skemaet er ikke åbent 
 | PEGI, IGDB, Steam | `v2-pegi`, `v2-igdb-tekst`, `v2-billeder` | Spil: alder og indholdsbeskrivelser, beskrivelser, billeder |
 | YouTube Data API | `v2-youtube` | Kanaler: lavet til børn, #reklame, seneste videoer |
 | Wikipedia | `v2-wiki` | Handlingsresuméer (vises som ikke officielle) |
+| JustWatch via TMDB | `v2-streaming` | Dagligt: hvor film og serier kan ses i DK, nye og forladte tjenester, leje/køb |
 | Alle | `export-site` | Skriver katalog.json |
 
 `ai-rate` (Anthropic API) og `v2-proeve-felter` (prøve, læser kun) ligger i repoet, men bruges ikke i den løbende drift.
@@ -66,6 +67,7 @@ Streamingdata kommer fra JustWatch via TMDB og skal krediteres JustWatch og TMDB
 
 - DR-kørslen stopper uden ændringer ved under 200 titler, eller hvis over 20 % af sidste måneds titler er forsvundet.
 - export-site skriver ikke, hvis der er under 200 titler.
+- v2-streaming skriver intet, hvis over 10 % af opslagene fejler, eller over 20 % af titlerne pludselig mangler danske data. Mister én tjeneste over 30 % (mindst 10 titler), fjernes intet fra den, og drift-vagten sender mail.
 - Drift-vagten opretter et issue, hvis siden er nede, kataloget er over 8 dage gammelt eller har under 800 titler.
 
 ## Regler for ændringer

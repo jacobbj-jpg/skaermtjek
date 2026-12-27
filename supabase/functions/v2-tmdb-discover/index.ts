@@ -20,10 +20,12 @@ const PROVIDERS: Record<string, string> = {
   "HBO Max": "hbomax", "Max": "hbomax", "SkyShowtime": "skyshowtime",
   "Amazon Prime Video": "primevideo", "Apple TV Plus": "appletv", "Apple TV+": "appletv",
   "Nordisk Film+": "nordiskfilmplus", "Nordisk Film Plus": "nordiskfilmplus", "Filmstriben": "filmstriben",
-  // Leje/køb (bruges kun ved must-have og danske titler)
+  // Butikker med leje/køb: bruges kun til at finde titler (must-have og danske), se LEJE.
   "Apple TV": "appletv", "Apple TV Store": "appletv", "Google Play Movies": "googleplay", "Amazon Video": "primevideo",
   "SF Anytime": "sfanytime", "Blockbuster": "blockbuster", "Rakuten TV": "rakuten",
 };
+// Leje/køb giver kun rene leje-tjenester. Leje hos Viaplay, Amazon og Apple må ikke ligne, at titlen er med i abonnementet.
+const LEJE = new Set(["SF Anytime", "Blockbuster", "Rakuten TV"]);
 const NO_GENRES = "27,53,80,10752"; // gyser, thriller, krimi, krig
 const TOO_OLD_DK = /^(15|16|18)$/;
 const TOO_OLD_US = /^(R|NC-17|TV-MA)$/;
@@ -88,7 +90,7 @@ async function addTitle(sql: any, type: string, id: number, rent = false, uden =
           const rt = ratings(type, d);
           if (d.adult || (!aeldre && (TOO_OLD_DK.test(rt.DK || "") || TOO_OLD_US.test(rt.US || "")))) { whySkip = "alder"; return "skip"; }
           const dk = d["watch/providers"]?.results?.DK || {};
-          const codes = [...new Set([...(dk.flatrate || []), ...(dk.free || []), ...(dk.ads || []), ...(rent ? [...(dk.rent || []), ...(dk.buy || [])] : [])].map((p: any) => PROVIDERS[p.provider_name]).filter(Boolean))];
+          const codes = [...new Set([...(dk.flatrate || []), ...(dk.free || []), ...(dk.ads || []), ...(rent ? [...(dk.rent || []), ...(dk.buy || [])].filter((p: any) => LEJE.has(p.provider_name)) : [])].map((p: any) => PROVIDERS[p.provider_name]).filter(Boolean))];
           if (!uden && !codes.length && !(rent && (dk.rent || dk.buy))) { whySkip = "ingen dansk tjeneste"; return "skip"; }
           const kind = type === "tv" ? "serie" : "film";
           // Uden dansk titel og ikke i latinske bogstaver (fx koreansk): brug den engelske titel.

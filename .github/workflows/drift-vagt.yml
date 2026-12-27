@@ -35,7 +35,7 @@ jobs:
           dage = (datetime.datetime.now(datetime.timezone.utc) - u).days
           n = len(d.get('items', []))
           out = []
-          if dage > 8: out.append(f'- Kataloget er {dage} dage gammelt (eksporten skulle køre hver mandag). Tjek v2.sync_runs og cron-jobbet v2-export-site-weekly i Supabase.')
+          if dage > 2: out.append(f'- Kataloget er {dage} dage gammelt (eksporten skulle køre hver dag). Tjek v2.sync_runs og cron-jobbet v2-export-site-daily i Supabase.')
           if n < 800: out.append(f'- Kataloget har kun {n} titler (forventet omkring 1000). Tjek export-site og v2.qa_run.')
           print('\\\\n'.join(out))
           ")

@@ -8,18 +8,20 @@
 // 2. En kørsel har stået som "kører" i over 3 timer (funktionen blev stoppet af tidsgrænsen).
 // 3. Fra den 7. i måneden: hvert månedligt job skal have mindst én vellykket kørsel siden den 1. (qa fra den 11.)
 // 4. De ugentlige jobs (mandag) skal have kørt vellykket inden for 8 dage.
-// 5. pg_cron selv meldte fejl på et af SkærmTjeks jobs inden for 8 dage.
+// 5. De daglige jobs (hvor titlerne kan ses, og eksporten) skal have kørt vellykket inden for 2 dage.
+// 6. pg_cron selv meldte fejl på et af SkærmTjeks jobs inden for 8 dage.
 import postgres from "npm:postgres@3.4.5";
 
 // Navnene er v2.sync_runs.job, som funktionerne skriver dem. Tiderne står i supabase/cron.sql.
 const MAANEDLIGE = [
-  "dr-catalog", "appstore", "appstore-side", "tmdb-enrich", "tmdb-discover", "tmdb-dansk", "tmdb-musthave",
+  "appstore", "appstore-side", "tmdb-enrich", "tmdb-discover", "tmdb-dansk", "tmdb-musthave",
   "tmdb-certs", "felter", "youtube", "billeder", "tmdb-verify", "tmdb-refresh", "wiki", "dr-afsnit",
-  "igdb-tekst", "twitch", "export-site",
+  "igdb-tekst", "twitch",
 ];
 // Kører først den 10. (kvalitetstjek før eksporten), så de tjekkes fra den 11.
 const DEN_10 = ["qa"];
-const UGENTLIGE = ["dr-aktuelt", "export-site"];
+const UGENTLIGE = ["dr-aktuelt"];
+const DAGLIGE = ["dr-catalog", "streaming", "export-site"];
 // Jobs, der ikke længere kører automatisk, eller kun startes i hånden.
 const IGNORER = ["ai-rate", "tmdb-ids", "tmdb-revalidate"];
 // Kendte fejl, som ikke skal give alarm. pegi.info afviser kald fra Supabase (403, siden 15/12-2026);
@@ -66,6 +68,9 @@ Deno.serve(async () => {
     const uge = await sql`select distinct job from v2.sync_runs where status = 'ok' and started_at > now() - interval '8 days'`;
     const harUge = new Set(uge.map((r) => r.job));
     for (const j of UGENTLIGE) if (!harUge.has(j)) problemer.push(`Det ugentlige job ${j} har ikke kørt vellykket i over 8 dage.`);
+    const dage = await sql`select distinct job from v2.sync_runs where status = 'ok' and started_at > now() - interval '2 days'`;
+    const harDag = new Set(dage.map((r) => r.job));
+    for (const j of DAGLIGE) if (!harDag.has(j)) problemer.push(`Det daglige job ${j} har ikke kørt vellykket i over 2 dage.`);
     const cronFejl = await sql`
       select j.jobname, count(*)::int as n, max(d.start_time) as sidst, left(max(d.return_message), 200) as besked
       from cron.job_run_details d join cron.job j using (jobid)
