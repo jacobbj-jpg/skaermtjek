@@ -922,7 +922,7 @@ function about() {
   <p>Svarene findes allerede, men de er spredt ud over Medierådet, PEGI, App Store og streamingtjenesterne. Skærmtjek samler dem ét sted, så du hurtigt kan se, om noget passer til dit barns alder, og hvorfor.</p>
   <h2 id="metode">Sådan vurderer vi</h2>
   <p><b>1. Den officielle mærkning kommer altid først</b>, fra DR, Medierådet, PEGI og App Store. Den ændrer vi aldrig.</p>
-  <p><b>2. Fakta</b> som beskrivelse, alder og hvor titlen findes, hentes automatisk fra DR, TMDB, JustWatch, App Store, PEGI og YouTube. Det opdateres hver måned, og nogle lister hver uge.</p>
+  <p><b>2. Fakta</b> som beskrivelse, alder og hvor titlen findes, hentes automatisk fra DR, TMDB, JustWatch, App Store, PEGI og YouTube. Hvor film og serier kan ses, tjekkes hver dag. Resten opdateres hver måned, og nogle lister hver uge.</p>
   <p><b>3. Ovenpå skriver AI</b> korte tekster og vurderinger ud fra kilderne. Kilden står altid ved. Siger kilderne intet, står der "Ikke vurderet". Er en kilde ikke officiel, står det tydeligt.</p>
   <p>Vurderingerne er vejledende og kan indeholde fejl. De er ikke en officiel aldersmærkning. Du kender selv dit barn bedst.</p>
   <h2>Uafhængig</h2>

@@ -1,7 +1,8 @@
 // tmdb-enrich: kobler v2.titles til TMDB helt automatisk - ingen manuel godkendelse.
 // Et match accepteres kun, hvis navnet passer OG titlen er plausibel for DR's børneunivers
 // (genre animation/familie/børn, nordisk produktion eller tilgængelig på DR). Ellers bruges kun DR's egne data.
-// ?refresh=1 genhenter detaljer (bl.a. brugerscore) for godkendte titler, der ikke er opdateret de sidste 20 dage.
+// ?refresh=1 genhenter detaljer (bl.a. brugerscore) for godkendte titler, der ikke er opdateret de sidste 20 dage. Den lægger de nye
+//   tal oven i de gamle og sletter ingen facts (fx dk_alder og certificeringer). Hvor titlen kan ses, passes dagligt af v2-streaming.
 // ?verify=1 henter udgivelsesår fra DR og omkobler TMDB-matches, hvor året afviger mere end 5 år (fx forkert udgave af en serie).
 //   Er DR's udgave ældre end TMDB's match, afvises det, hvis den rigtige udgave ikke findes. Er den nyere, beholdes det.
 // ?revalidate=1 kontrollerer tidligere automatiske matches efter samme regel.
@@ -10,6 +11,7 @@ import postgres from "npm:postgres@3.4.5";
 
 const KEY = Deno.env.get("TMDB_API_KEY") || "";
 const BATCH = 40;
+const REFRESH_BATCH = 130; // 6 kørsler om måneden (cron 4.-9.) skal nå alle koblede titler
 const TOL = 5; // DR's årstal kan afvige nogle år fra filmens eget (dansk udgave, sæson); kun store afvigelser behandles som forkert udgave.
 const KIDS = new Set(["Animation", "Familie", "Family", "Børn", "Kids"]);
 const NORDIC = new Set(["DK", "NO", "SE", "FI", "IS"]);
@@ -60,18 +62,29 @@ async function clearTmdb(tx: any, id: string, status: string) {
   await tx`delete from v2.platform_items where title_id=${id} and external_id like 'tmdb:%'`;
 }
 
+const detaljer = (d: any) => ({ overview_da: d.overview || null, year: (d.first_air_date || d.release_date || "").slice(0, 4) || null, genres: (d.genres || []).map((g: any) => g.name), vote_average: d.vote_average ?? null, vote_count: d.vote_count ?? null, popularity: d.popularity ?? null });
+const aliasser = (d: any) => [...new Set<string>([d.original_name || d.original_title, d.name, d.title,
+  ...(d.alternative_titles?.results || d.alternative_titles?.titles || []).map((a: any) => a.title)].filter(Boolean))];
+
+// Opdaterer kun tmdb_detaljer og aliaser på en titel, der allerede er koblet.
+async function opdater(tx: any, id: string, type: string, d: any) {
+  const v = tx.json(detaljer(d));
+  await tx`insert into v2.title_aliases(title_id, alias, source) select ${id}::uuid, a, 'TMDB' from jsonb_array_elements_text(${tx.json(aliasser(d))}) a on conflict do nothing`;
+  const r = await tx`update v2.facts set value = coalesce(value, '{}'::jsonb) || ${v}, fetched_at=now() where title_id=${id} and field='tmdb_detaljer' returning id`;
+  if (!r.length) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'tmdb_detaljer', ${v}, 'TMDB', ${`https://www.themoviedb.org/${type}/${d.id}`})`;
+  await tx`update v2.titles set updated_at=now() where id=${id}`;
+}
+
 async function accept(tx: any, id: string, type: string, d: any) {
   const clash = await tx`select id from v2.titles where tmdb_type=${type} and tmdb_id=${d.id} and id<>${id}`;
   if (clash.length) { await tx`update v2.titles set tmdb_match='ingen', updated_at=now() where id=${id}`; return false; }
   const orig = d.original_name || d.original_title || null;
   await tx`update v2.titles set tmdb_id=${d.id}, tmdb_type=${type}, tmdb_match='godkendt', original_title=${orig}, updated_at=now() where id=${id}`;
   const src = `https://www.themoviedb.org/${type}/${d.id}`;
-  const aliases = new Set<string>([orig, d.name, d.title].filter(Boolean));
-  for (const a of (d.alternative_titles?.results || d.alternative_titles?.titles || [])) if (a.title) aliases.add(a.title);
-  for (const a of aliases) await tx`insert into v2.title_aliases(title_id, alias, source) values (${id}, ${a}, 'TMDB') on conflict do nothing`;
+  for (const a of aliasser(d)) await tx`insert into v2.title_aliases(title_id, alias, source) values (${id}, ${a}, 'TMDB') on conflict do nothing`;
   await tx`delete from v2.facts where title_id=${id} and source in ('TMDB','JustWatch via TMDB')`;
   await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'tmdb_detaljer',
-    ${tx.json({ overview_da: d.overview || null, year: (d.first_air_date || d.release_date || "").slice(0, 4) || null, genres: (d.genres || []).map((g: any) => g.name), vote_average: d.vote_average ?? null, vote_count: d.vote_count ?? null })}, 'TMDB', ${src})`;
+    ${tx.json(detaljer(d))}, 'TMDB', ${src})`;
   const dk = d["watch/providers"]?.results?.DK;
   if (dk) {
     await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${id}, 'streaming_dk', ${tx.json(dk)}, 'JustWatch via TMDB', ${dk.link || src})`;
@@ -126,9 +139,15 @@ Deno.serve(async (req) => {
     }
     if (new URL(req.url).searchParams.get("refresh") === "1") {
       const todo = await sql`select t.id, t.tmdb_id, t.tmdb_type from v2.titles t where t.tmdb_match='godkendt'
-        and not exists (select 1 from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' and f.fetched_at > now() - interval '20 days' and f.value ? 'vote_count') limit ${BATCH}`;
-      for (const t of todo) { const d = await details(t.tmdb_type, t.tmdb_id); await sql.begin((tx: any) => accept(tx, t.id, t.tmdb_type, d)); ok++; }
-      await sql`update v2.sync_runs set job='tmdb-refresh', finished_at=now(), status='ok', items_seen=${todo.length}, new_items=${ok}, message=${`${ok} opdateret`} where id=${run.id}`;
+        and not exists (select 1 from v2.facts f where f.title_id=t.id and f.field='tmdb_detaljer' and f.fetched_at > now() - interval '20 days' and f.value ? 'vote_count') limit ${REFRESH_BATCH}`;
+      for (const t of todo) {
+        // En enkelt titel, der er slettet hos TMDB, må ikke stoppe resten.
+        const d = await details(t.tmdb_type, t.tmdb_id).catch(() => null);
+        if (!d) { no++; continue; }
+        await sql.begin((tx: any) => opdater(tx, t.id, t.tmdb_type, d)); ok++;
+      }
+      if (todo.length >= 20 && no > todo.length / 2) throw new Error(`${no} af ${todo.length} opslag hos TMDB fejlede`);
+      await sql`update v2.sync_runs set job='tmdb-refresh', finished_at=now(), status='ok', items_seen=${todo.length}, new_items=${ok}, message=${`${ok} opdateret, ${no} fejl`} where id=${run.id}`;
       return Response.json({ ok: true, opdateret: ok });
     }
     if (revalidate) {

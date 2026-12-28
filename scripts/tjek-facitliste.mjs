@@ -46,9 +46,11 @@ for (const f of facit) {
   const [k, t] = f;
   const kandidater = items.filter((x) => x.k === k && x.t === t);
   if (!kandidater.length) { linjer.push(`- **${t}** (${k}): findes ikke længere på siden`); continue; }
-  if (kandidater.every((it) => it.ks)) { linjer.push(`- **${t}** (${k}): vises kun i søgningen (${kandidater[0].ks})`); continue; }
+  // Film og serier må gerne miste deres tjeneste (så vises de kun i søgningen). Alder og vurdering skal stadig passe.
+  const maaSkifte = k === 'film' || k === 'serie';
+  if (!maaSkifte && kandidater.every((it) => it.ks)) { linjer.push(`- **${t}** (${k}): vises kun i søgningen (${kandidater[0].ks})`); continue; }
   // Findes titlen flere gange (fx to udgaver af Roblox), er det nok, at én af dem passer.
-  const res = kandidater.filter((it) => !it.ks).map((it) => afvigelser(it, f)).sort((a, b) => a.length - b.length)[0];
+  const res = kandidater.filter((it) => maaSkifte || !it.ks).map((it) => afvigelser(it, f)).sort((a, b) => a.length - b.length)[0];
   for (const a of res) linjer.push(`- **${t}** (${k}): ${a}`);
 }
 
