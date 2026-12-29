@@ -60,9 +60,9 @@ function appKortNavne(src) {
 }
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
-  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'fits', 'kendt'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
+  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
   const merge = pick(/^function mergeW\(it\) \{[\s\S]*?\n\}/m);
-  return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW };`)();
+  return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister };`)();
 }
 function ageText(it) {
   const r = it.k === 'app' ? it.e?.app?.maalalder : null;
@@ -71,13 +71,18 @@ function ageText(it) {
   return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${it.as || ''})`;
 }
 
-function body(it, items, smlov) {
+// "aldersgrænse" (det, forældre søger på) bruges kun, når siden viser en mærkning, der gælder i Danmark
+// (Medierådet, DR, PEGI, App Store). Kun udenlandske mærkninger, YouTube-kanaler og målaldre får "alder".
+const harMaerke = (it) => it.a != null && !!it.as && ageText(it).startsWith('Mærket') && !/^(Ingen dansk|Tilladt for alle i DK, men|Europæiske|YouTube)/.test(it.as);
+const emne = (it) => `${harMaerke(it) ? 'aldersgrænse' : 'alder'} og hvad forældre skal vide`;
+
+function body(it, items, smlov, lister) {
   const e = it.e || {}, al = aliases(it);
   const list = (h, xs) => xs?.length ? `<h2>${h}</h2><ul>${xs.map((n) => `<li><b>${esc(n.titel || n)}</b>${n.tekst ? ` – ${esc(n.tekst)}` : ''}</li>`).join('')}</ul>` : '';
   const sim = similar(it, items);
   return `<article class="seo" data-id="${esc(it.id)}">
   <p><a href="/">skærmtjek</a> › ${esc(KIND[it.k] || '')}</p>
-  <h1>${esc(vn(it))}${al.length ? ` (${esc(al.join(', '))})` : ''}: alder og hvad forældre skal vide</h1>
+  <h1>${esc(vn(it))}${al.length ? ` (${esc(al.join(', '))})` : ''}: ${emne(it)}</h1>
   <p>${esc(KIND[it.k] || '')}${it.y ? ` · ${esc(it.y)}` : ''} · ${esc(ageText(it))}</p>
   <p>${esc(e.kort || it.s || it.d || '')}</p>
   ${it.sm ? smlov(it) : ''}
@@ -87,8 +92,16 @@ function body(it, items, smlov) {
   ${list('Det gode', e.godt)}${list('Værd at vide', e.opmaerksom)}${list('Gør det trygt', e.tryg)}
   <h2>Spørgsmål fra forældre</h2>${faq(it).map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}
   ${sim.length ? `<h2>Lignende ${esc((KIND[it.k] || '').toLowerCase())}</h2><ul>${sim.map((x) => `<li><a href="/titel/${x.sl}/">${esc(vn(x))}</a> – ${esc(ageText(x))}</li>`).join('')}</ul>` : ''}
+  ${lister.length ? `<h2>Find mere efter alder</h2><ul>${lister.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join('')}</ul>` : ''}
 </article>`;
 }
+// 404.html: Netlify viser den med svaret 404 på alle ukendte adresser. Den indlæser appen (se ukendtView i app.js).
+try {
+  const html = (await readFile('beta/index.html', 'utf8')).replace(/<!--forside-->[\s\S]*?<!--\/forside-->/, '')
+    .replace(/<!--og-->[\s\S]*?<!--\/og-->/, '<meta name="robots" content="noindex">').replace(/<title>[^<]*<\/title>/, '<title>Siden findes ikke – skærmtjek</title>')
+    .replace('<p class="loading">Henter udvalg …</p>', '<article class="seo" data-ukendt><h1>Siden findes ikke</h1><p>Adressen er forkert, eller siden er flyttet. <a href="/">Gå til forsiden</a></p></article>');
+  await writeFile('beta/404.html', html);
+} catch (e) { console.log(`build-titles: 404.html sprunget over (${e.message})`); }
 try {
   let data;
   if (process.env.KATALOG_FILE) data = JSON.parse(await readFile(process.env.KATALOG_FILE, 'utf8'));
@@ -102,16 +115,20 @@ try {
   const smlov = (it) => `<h2>${esc(SMLOV.t)}</h2><p>${esc(SMLOV.kort)} ${esc(smlovEgen(it))}</p><p>Kilder: ${SMLOV.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>`;
   // Forsidens egen tekst (<!--forside-->) hører kun til forsiden og fjernes fra alle andre sider.
   const tpl = (await readFile('beta/index.html', 'utf8')).replace(/<!--forside-->[\s\S]*?<!--\/forside-->/, '');
+  // Titlens alderslister efter appens egne regler. Fejler det, bygges titelsiderne uden links.
+  let lister = () => [];
+  try { const F = appFns(appSrc); lister = (it) => { const x = { ...it }; F.mergeW(x); return F.alderslister(x); }; }
+  catch (e) { console.log(`build-titles: links til alderslister sprunget over (${e.message})`); }
   await rm('beta/titel', { recursive: true, force: true });
   for (const it of items) {
     if (!it.sl) continue;
     const url = `${SITE}/titel/${it.sl}/`;
     const al = aliases(it), nm = al.length ? `${vn(it)} (${al[0]})` : vn(it);
-    const desc = `Hvilken alder er ${it.kt || al[0] || it.t} til? ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
+    const desc = `${harMaerke(it) ? `Aldersgrænse for ${it.kt || al[0] || it.t}:` : `Hvilken alder er ${it.kt || al[0] || it.t} til?`} ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
     const ld = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'FAQPage', mainEntity: faq(it).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
       { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'skærmtjek', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: vn(it), item: url }] }] };
-    const head = `<title>${esc(nm)} – alder og hvad forældre skal vide | skærmtjek</title>
+    const head = `<title>${esc(nm)} – ${emne(it)} | skærmtjek</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(vn(it))} – skærmtjek">
@@ -120,7 +137,7 @@ try {
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head)
-      .replace('<p class="loading">Henter udvalg …</p>', body(it, items, smlov));
+      .replace('<p class="loading">Henter udvalg …</p>', body(it, items, smlov, lister(it)));
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/titel/${it.sl}`, { recursive: true });
     await writeFile(`beta/titel/${it.sl}/index.html`, html);

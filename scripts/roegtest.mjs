@@ -70,6 +70,32 @@ if (items.length) {
   if (lister === 4) ok('Lister til 5-årige (film, serier, apps, spil) er bygget med titler');
 }
 
+// 5. Google: "aldersgrænse" i titlen, links fra titel til alderslister (og tilbage), 404-side og én adresse.
+if (items.length) {
+  let links = 0;
+  for (const [k, t] of KENDTE) {
+    const it = items.find((x) => x.k === k && x.t === t);
+    const side = it && await readFile(`beta/titel/${it.sl}/index.html`, 'utf8').catch(() => null);
+    if (!side) continue;
+    if (/ · Mærket /.test(side) && /^(DR|Medierådet|PEGI|App Store|Dansk mærkning)/.test(it.as || '') && !/<title>[^<]*aldersgrænse/.test(side)) fejl.push(`"${t}" har en mærkning, men ikke "aldersgrænse" i titlen`);
+    const urls = [...side.matchAll(/<li><a href="(\/[a-z]+-til-\d+-aarige\/)">/g)].map((m) => m[1]);
+    if (!urls.length) fejl.push(`"${t}" linker ikke til nogen alderslister`);
+    for (const u of urls) {
+      const liste = await readFile(`beta${u}index.html`, 'utf8').catch(() => '');
+      if (liste.includes(`href="/titel/${it.sl}/"`)) links++; else fejl.push(`"${t}" linker til ${u}, men står ikke på listen`);
+    }
+  }
+  if (links) ok(`${links} links fra kendte titler til alderslister, hvor titlen selv står`);
+}
+try {
+  const side = await readFile('beta/404.html', 'utf8');
+  if (/data-ukendt/.test(side) && /noindex/.test(side) && /app\.js/.test(side) && !/canonical/.test(side)) ok('404.html er bygget');
+  else fejl.push('beta/404.html er ikke bygget rigtigt');
+} catch { fejl.push('beta/404.html mangler'); }
+const toml = await readFile('netlify.toml', 'utf8');
+if (/from = "\/\*"/.test(toml)) fejl.push('netlify.toml sender alle ukendte adresser til forsiden (skal give 404)');
+if (!toml.includes('from = "https://xn--skrmtjek-k0a.dk/*"')) fejl.push('netlify.toml mangler omdirigering fra skærmtjek.dk');
+
 if (fejl.length) {
   console.error(`\nRøgtesten fandt ${fejl.length} problem(er):\n- ${fejl.join('\n- ')}`);
   process.exit(1);
