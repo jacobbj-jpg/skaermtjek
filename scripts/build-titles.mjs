@@ -10,7 +10,7 @@ const INDEX = true; // siden er åben for søgemaskiner (facitliste med 0 afvige
 // Mappen beta/ udgives som sidens rod (publish = "beta" i netlify.toml), så beta/titel/x/ er skaermtjek.dk/titel/x/.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PLATFORM = { drtv: 'DR TV', netflix: 'Netflix', disney: 'Disney+', viaplay: 'Viaplay', tv2play: 'TV 2 Play', hbomax: 'HBO Max', skyshowtime: 'SkyShowtime', primevideo: 'Prime Video', appletv: 'Apple TV+', nordiskfilmplus: 'Nordisk Film+', filmstriben: 'Filmstriben', appstore: 'App Store', playstation: 'PlayStation', xbox: 'Xbox', nintendo: 'Nintendo Switch', pc: 'PC', youtube: 'YouTube', googleplay: 'Google Play' };
+const PLATFORM = { drtv: 'DR TV', netflix: 'Netflix', disney: 'Disney+', viaplay: 'Viaplay', tv2play: 'TV 2 Play', hbomax: 'HBO Max', skyshowtime: 'SkyShowtime', primevideo: 'Prime Video', appletv: 'Apple TV+', nordiskfilmplus: 'Nordisk Film+', filmstriben: 'Filmstriben', appstore: 'App Store', playstation: 'PlayStation', xbox: 'Xbox', nintendo: 'Nintendo Switch', pc: 'PC', youtube: 'YouTube', googleplay: 'Google Play', web: 'Hjemmeside' };
 const KIND = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'YouTube-kanal' };
 const BEST = { film: 'filmen', serie: 'serien', app: 'appen', spil: 'spillet', kanal: 'kanalen' };
 const ROMAN = { II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
