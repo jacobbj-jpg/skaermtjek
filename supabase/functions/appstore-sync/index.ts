@@ -43,7 +43,9 @@ const WATCHLIST = ["431946152", "479516143", "544007664", "835599320", "12290168
   //     8 Ball Pool, Garten of Banban.
   "575154654", "1536584509", "6468838207", "640111933", "1300146617", "1287282214", "1330123889", "1610947489", "1323957120",
   "912536422", "1003820457", "1482155847", "1195621598", "638689075", "1443446174", "1423046460", "1512321575", "1635318586",
-  "1617391485", "639930688", "543186831", "6445856120"];
+  "1617391485", "639930688", "543186831", "6445856120",
+  // v16 (29. dec. 2026): lærerigt spil til de store: Human Resource Machine (programmering som gåder).
+  "1005098334"];
 // v11 (15. dec. 2026): kendte apps til de 2–5-årige, som ikke er på toplisterne (Fox and Sheep, Avokiddo, Vectorpark, PlayHome,
 //     Hey Duggee, Peppa Pig, Toca Boca Jr, ALPA, Montessori Preschool, Fiete, Larven Aldrig Mæt). Hentes altid som 'app'
 //     med Apples egen aldersgrænse, men tvinges ikke til 'spil' som WATCHLIST.
@@ -59,7 +61,9 @@ const SMAABOERN = ["434756152", "1218897494", "1002345611", "1350575450", "85801
   //     ScratchJr, Stop Motion Studio, GarageBand, iMovie, Lightbot, Kahoot! DragonBox, Hopscotch, Tynker, Chess for Kids,
   //     Chess.com, Prodigy, Procreate Pocket, Puppet Pals 2, Simple Machines, Sky Guide, LEGO Builder, Kahoot! Kids, Duolingo ABC.
   "895485086", "441651297", "408709785", "377298193", "873943739", "1529174508", "617098629", "805869467", "629375826",
-  "329218549", "950795722", "916366645", "589141096", "936966570", "576588894", "1486159728", "6444439181", "1440502568"];
+  "329218549", "950795722", "916366645", "589141096", "936966570", "576588894", "1486159728", "6444439181", "1440502568",
+  // v16 (29. dec. 2026): Swift Playground (programmering, fra 8 år ifølge Apple).
+  "908519492"];
 const DR_DEVELOPER = "327331170";
 const KIDS = /(børn|børnehave|småbørn|kids|children|toddler|preschool|kindergarten|ages? [2-8]\b)/i;
 const MIN_CANDIDATES = 100;

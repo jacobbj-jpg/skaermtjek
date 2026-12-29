@@ -7,7 +7,7 @@ const app = document.getElementById('app');
 let DB = null;
 
 const PALETTE = [['#8FC1E3','#3F7FB8'],['#F4B6C2','#D6698F'],['#F6C552','#E08A2E'],['#B9D59A','#6E9E4A'],['#B7A6E0','#7A62C4'],['#F7A48C','#E0503A'],['#A8D8D2','#3E8E8A'],['#F3D3A6','#C98A3B']];
-const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store', sfanytime:'SF Anytime · leje/køb', blockbuster:'Blockbuster · leje/køb', rakuten:'Rakuten TV · leje/køb', googleplay:'Google Play', youtube:'YouTube', playstation:'PlayStation', xbox:'Xbox', nintendo:'Nintendo Switch', pc:'PC' };
+const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', viaplay:'Viaplay', tv2play:'TV 2 Play', hbomax:'HBO Max', skyshowtime:'SkyShowtime', primevideo:'Prime Video', appletv:'Apple TV+', nordiskfilmplus:'Nordisk Film+', filmstriben:'Filmstriben · gratis via biblioteket', appstore:'App Store', sfanytime:'SF Anytime · leje/køb', blockbuster:'Blockbuster · leje/køb', rakuten:'Rakuten TV · leje/køb', googleplay:'Google Play', youtube:'YouTube', playstation:'PlayStation', xbox:'Xbox', nintendo:'Nintendo Switch', pc:'PC', web:'Hjemmeside' };
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
@@ -593,6 +593,7 @@ const PRIV = { 'Data Used to Track You': ['Data bruges til at spore', 'Appen kan
 function appSec(it) {
   if (it.k !== 'app' && it.k !== 'spil') return '';
   const ap = it.ap || {}, st = (it.pl || []).find(p => p.p === 'appstore');
+  if (!st && (it.pl || []).some(p => p.p === 'web')) return ''; // hjemmesider som Scratch har ingen App Store-fakta
   if (!st && !ap.u && it.kb == null) return '';
   const free = isFree(it), rows = [];
   if (ap.u) rows.push(['Udgiver', esc(ap.u)]);
@@ -710,11 +711,11 @@ function titleView(id) {
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div><span class="muted" style="margin-top:-8px">${e.tempo.grund ? esc(e.tempo.grund) + ' · ' : ''}Skærmtjeks vurdering ud fra kilderne</span>` : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
-  ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
+  ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${pl.p === 'web' ? 'Åbn hjemmesiden' : it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
   ${flereLink(it)}
   ${(it.lk || []).length ? `<span class="muted">Kan lejes eller købes hos ${esc(it.lk.join(', '))}</span>` : ''}
-  ${it.k === 'app' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
+  ${it.k === 'app' && pl?.p !== 'web' ? `<a class="muted" href="https://play.google.com/store/search?q=${encodeURIComponent(it.t)}&c=apps&hl=da" target="_blank" rel="noopener">Har I Android? Søg efter appen i Google Play</a>` : ''}
   <div class="tbtns">${huskBtn(it)}${shareBtn('Del siden')}</div>
   ${guidesFor(it).length || videnFor(it).length ? `<div class="glinks">${guidesFor(it).map(g => `<a href="/#/guide/${g.k}"><span aria-hidden="true">✓</span> Guide: ${esc(g.t)}</a>`).join('')}${videnFor(it).map(v => `<a href="/viden/${v.k}/">Godt at vide: ${esc(v.t)}</a>`).join('')}</div>` : ''}
   </section>
@@ -775,7 +776,7 @@ const GUIDES = [
 const seOgsaa = e => (e.se_ogsaa || []).map(id => DB.alle.find(x => x.id === id || x.id === String(id).slice(0, 8))).filter(Boolean);
 const OM_ORD = { spil:'Om spillet', app:'Om appen', film:'Om filmen', serie:'Om serien', kanal:'Om kanalen' };
 const KONSOL = { nintendo:'switch', playstation:'playstation', xbox:'xbox' };
-const guidesFor = it => [...(it.k === 'app' || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
+const guidesFor = it => [...((it.k === 'app' && !(it.pl || []).some(p => p.p === 'web')) || (it.k === 'spil' && (it.pl || []).some(p => p.p === 'appstore')) ? ['ipad', 'koeb'] : []), ...(it.k === 'spil' ? (it.pl || []).map(p => KONSOL[p.p]).filter(Boolean) : []), ...(it.pl || []).map(p => p.p).filter(p => p === 'netflix' || p === 'disney'), ...(/fortnite|fall guys|rocket league/i.test(it.t) || /Epic Games/.test((it.e?.tryg || []).join(' ')) ? ['epic'] : []), ...(/youtube/i.test(it.t) || it.k === 'kanal' ? ['youtubekids'] : [])].map(k => GUIDES.find(g => g.k === k)).filter(Boolean);
 const guideCard = g => `<a class="gcard" href="/#/guide/${g.k}"><span class="badge" aria-hidden="true">${g.ikon}</span><b>${esc(g.t)}</b><span>${esc(g.kort)}</span></a>`;
 // Vidensider: kun det, kilderne selv siger, med link og dato for hvornår vi sidst har tjekket dem.
 // Kommende dansk aldersgrænse for sociale medier (PO 26/12-2026). Et forslag, ikke en regel: siger derfor aldrig,
