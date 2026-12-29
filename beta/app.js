@@ -106,7 +106,7 @@ function picks(kinds, age) {
 }
 function tagline(it) {
   const bits = [];
-  if (it.k === 'app') { if (it.da) bits.push('Dansk tale'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
+  if (it.k === 'app') { if (it.da) bits.push('På dansk'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
   else { const p = (it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
   if (it.ks) bits.unshift(it.ks);
   if ((it.p || [])[0]) bits.unshift(POS[it.p[0]]);
@@ -675,7 +675,7 @@ function titleView(id) {
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
   const perKat = WKEY.map(k => (e.opmaerksom || []).filter(n => n.kategori === k)), andre = (e.opmaerksom || []).filter(n => WKEY.indexOf(n.kategori) < 0);
-  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'Dansk tale' : null, it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
+  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'På dansk' : null, it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
