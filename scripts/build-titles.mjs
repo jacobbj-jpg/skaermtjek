@@ -41,6 +41,8 @@ function faq(it) {
   if (ko.length) out.push([`Kan man chatte med fremmede i ${t}?`, ko.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
   const vo = [...op(it, 'vold'), ...op(it, 'uhygge')];
   if (vo.length) out.push([`Er ${t} voldsomt eller uhyggeligt?`, vo.map((n) => `${n.titel}: ${n.tekst || ''}`).join(' ')]);
+  const sv = globalThis.SVAERHED?.[it.sl];
+  if (sv) out.push([`Er ${t} svært for små børn?`, `${['', 'Nej, det er let at gå til.', 'Små børn har brug for hjælp fra en voksen.', 'Ja, det er for svært for de fleste børn under 7 år.'][sv[0]]} ${sv[1]}. Det er Skærmtjeks vurdering ud fra ${sv[2]}. Aldersmærket handler kun om indholdet.`]);
   if ((it.e?.tryg || []).length) out.push([`Hvordan gør jeg ${t} trygt for mit barn?`, it.e.tryg.join(' ')]);
   return out;
 }
@@ -61,7 +63,7 @@ function appKortNavne(src) {
 }
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
-  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
+  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
   const merge = pick(/^function mergeW\(it\) \{[\s\S]*?\n\}/m);
   return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister };`)();
 }
@@ -115,6 +117,7 @@ try {
   const { items } = data;
   if (!process.env.KATALOG_FILE && !(items?.length > 200)) throw new Error(`kataloget har kun ${items?.length ?? 0} titler`);
   const appSrc = await readFile('beta/app.js', 'utf8');
+  await import('../beta/svaerhed.js'); // sætter globalThis.SVAERHED, som appens fits() bruger
   appKortNavne(appSrc)(items);
   // Vidensider og noten om 15-årsgrænsen skrives kun ét sted: i app.js.
   const blk = appSrc.slice(appSrc.indexOf('const SMLOV ='), appSrc.indexOf('const TJEKKET'));
@@ -209,7 +212,7 @@ try {
       const andre = Object.entries(LISTER).filter(([kk]) => kk !== k).map(([kk, [N]]) => `<a href="/${kk}-til-${a}-aarige/">${esc(N)} til ${a}-årige</a>`).join(' · ');
       const aldre = Array.from({ length: 11 }, (_, i) => i + 2).filter((b) => b !== a).map((b) => `<a href="/${k}-til-${b}-aarige/">${b} år</a>`).join(' · ');
       const art = `<article class="seo"><p><a href="/">skærmtjek</a> › ${esc(Navn)}</p><h1>${esc(t)}</h1>
-<p>${xs.length} ${esc(navn)}, der passer til ${a} år ifølge den officielle aldersmærkning (${kinds.includes('app') ? 'App Store' : kinds.includes('spil') ? 'PEGI og App Store' : 'dansk mærkning og DR'}). Titler med stærke advarsler om fx uhygge eller vold er ikke med under 7 år. Vælg en titel for at se indhold, kilder og hvor den findes.</p>
+<p>${xs.length} ${esc(navn)}, der passer til ${a} år ifølge den officielle aldersmærkning (${kinds.includes('app') ? 'App Store' : kinds.includes('spil') ? 'PEGI og App Store' : 'dansk mærkning og DR'}). Titler med stærke advarsler om fx uhygge eller vold er ikke med under 7 år.${(k === 'spil' || k === 'apps') && a < 7 ? ` Det er ${navn}, vi vurderer som for svære til små børn, heller ikke.` : ''} Vælg en titel for at se indhold, kilder og hvor den findes.</p>
 <ul>${xs.map(li).join('')}</ul>
 <p>Andre lister: ${andre}</p><p>${esc(Navn)} til andre aldre: ${aldre}</p>
 <p><a href="/#/viden">Godt at vide om børn og skærm</a> · <a href="/#/om/metode">Sådan vurderer vi</a></p></article>`;

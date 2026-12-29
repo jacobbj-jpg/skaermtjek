@@ -31,6 +31,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
   - `drift-vagt.yml`: mandag, den 2.-7. og den 11. Tjekker siden, katalog.json, Supabases kørsler (edge function `drift-status`, læser `v2.sync_runs` og `cron.job_run_details`) og antal Netlify-udgivelser i måneden. Opretter et issue (mail til ejeren) ved fejl. Nye månedlige jobs skal tilføjes i `MAANEDLIGE` i `supabase/functions/drift-status/index.ts`.
   - `check-guides.yml`: den 11. Tjekker links i opsætningsguiderne (`GUIDES` i `beta/app.js`).
 - **Hvor titler kan ses:** `v2-streaming` tjekker alle TMDB-koblede film og serier hver dag og fjerner tjenester, de har forladt (regler og test: `regler.ts`, `tests/streaming.test.mjs`). `dr-catalog-sync` gør det samme for DR. Leje hos Viaplay, Amazon og Apple må ikke vises som abonnement.
+- **Sværhedsgrad:** `beta/svaerhed.js` er Skærmtjeks egen vurdering af spil og apps til små børn (let, med hjælp, svært) med grund og kilde. Svære titler er ikke på lister under 7 år. Røgtesten nævner nye titler, der mangler en vurdering.
 - **Sikkerhedsstop:** DR-kørslen stopper ved under 200 titler eller over 20 % tab. Eksporten skriver ikke ved under 200 titler. Bevar disse stop.
 
 ## Sådan tester og udgiver du
