@@ -16,7 +16,7 @@ const LEVEL = ['Intet','Lidt','Tydeligt'];
 // Lister pr. type og alder til søgemaskiner (fx /film-til-5-aarige/). Siderne bygges af scripts/build-titles.mjs.
 const KIND_ROWS = { film:{ key:'film', name:'Film', kinds:['film'] }, serier:{ key:'serier', name:'Serier', kinds:['serie'] }, apps:{ key:'apps', name:'Apps', kinds:['app'] }, spil:{ key:'spil', name:'Spil', kinds:['spil'] } };
 const HOME_TITLE = 'skærmtjek – film, serier, apps og spil til børn efter alder';
-const ROWS = [ { key:'se', name:'Se', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'kanaler', name:'YouTube-kanaler', kinds:['kanal'], color:'#D93025', icon:'▶', note:'Kun kanaler, som YouTube selv mærker som lavet til børn. Søg for at se andre kanaler.' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
+const ROWS = [ { key:'se', name:'Film og serier', kinds:['film','serie'], color:'#2F6B5A', icon:'▶' }, { key:'apps', name:'Apps', kinds:['app'], color:'#F27B5A', icon:'◆' }, { key:'kanaler', name:'YouTube-kanaler', kinds:['kanal'], color:'#D93025', icon:'▶', note:'Kun kanaler, som YouTube selv mærker som lavet til børn. Søg for at se andre kanaler.' }, { key:'spil', name:'Spil', kinds:['spil'], color:'#7A62C4', icon:'●' } ];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm = s => String(s || '').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -114,8 +114,14 @@ function tagline(it) {
 }
 function art(it, extra = '') {
   const [bg, sh] = colors(it);
-  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' || it.it ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.remove()">`;
+  if (it.img) return `<div class="art" style="background:${bg}${extra}"><img class="${it.k === 'app' || it.it ? 'icon' : 'cover'}" src="${esc(it.img)}" alt="" loading="lazy" onload="helPlakat(this)" onerror="this.remove()">`;
   return `<div class="art" style="background:${bg}${extra}"><i style="left:18px;bottom:-26px;width:96px;height:96px;background:${sh}"></i><i style="right:16px;top:18px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.55)"></i>`;
+}
+// Hele billedet på hylderne (PO 29/12): plakater (2:3) fylder kortet. Andre formater (DR's kvadrater, brede spilbilleder) vises hele oven på en sløret udgave af sig selv.
+function helPlakat(img) {
+  if (!img.classList.contains('cover') || !img.closest('.tile')) return;
+  const f = img.naturalWidth / img.naturalHeight; if (f > .62 && f < .71) return;
+  const b = img.cloneNode(); b.removeAttribute('onload'); b.className = 'slor'; img.classList.add('hel'); img.before(b);
 }
 const href = it => it.sl ? `/titel/${it.sl}/${SHARED?.alder ? '?alder=' + SHARED.alder : ''}` : `/#/t/${it.id}`;
 // Kort dom i barnets alder på kort og i lister (samme farver som titelsiden). Uden alder: den officielle mærkning.
@@ -146,6 +152,28 @@ const soonGone = it => it.fv && (new Date(it.fv) - Date.now()) < 21 * 864e5;
 function tileBadge(it) { const sv = shortV(it); if (sv.c === 'ok') return soonGone(it) ? { t: 'Forsvinder snart', c: 'mid' } : null; return sv; }
 const tile = it => { const tb = tileBadge(it); return `<a class="tile" href="${href(it)}">${art(it)}${tb ? `<em class="age ${tb.c}">${esc(tb.t)}</em>` : ''}</div><b>${esc(navn(it))}</b><span>${esc(tagline(it))}</span></a>`; };
 const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tagline(it))}</span></div></a>`; };
+// Hylde: én række. Er alle billeder ikoner (apps, kanaler), er kortene lavere.
+const rail = (items, kort = tile) => `<div class="rail${items.some(it => it.img && it.k !== 'app' && !it.it) ? '' : ' lav'}">${items.map(kort).join('')}</div>`;
+// Pc: pile til at bladre i hylderne (PO 29/12). På mobil er de skjult i CSS, dér swiper man.
+function bindPile() {
+  app.querySelectorAll('.rail').forEach(el => {
+    if (!el.querySelector('.tile,.gcard') || el.parentElement.classList.contains('hylde')) return;
+    const box = document.createElement('div'); box.className = 'hylde'; el.before(box); box.append(el);
+    const navn = box.closest('section')?.querySelector('h2')?.textContent || 'hylden';
+    const [til, frem] = [[-1, 'Forrige i ', 'M15 6l-6 6 6 6'], [1, 'Flere i ', 'M9 6l6 6-6 6']].map(([d, t, sti]) => {
+      const k = document.createElement('button'); k.type = 'button'; k.className = `pil ${d < 0 ? 'til' : 'frem'}`; k.setAttribute('aria-label', t + navn);
+      k.innerHTML = `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${sti}"/></svg>`;
+      k.onclick = () => el.scrollBy({ left: d * (el.clientWidth - 20), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return k;
+    });
+    const vis = () => {
+      const fokus = document.activeElement, x = el.scrollLeft, maks = el.scrollWidth - el.clientWidth;
+      til.hidden = x < 8; frem.hidden = x > maks - 8;
+      if (fokus === til && til.hidden) frem.focus(); else if (fokus === frem && frem.hidden) til.focus();
+    };
+    box.prepend(til); box.append(frem); el.addEventListener('scroll', vis, { passive: true }); new ResizeObserver(vis).observe(el);
+  });
+}
 
 // Alder vælges én gang. Bagefter står den som en lille knap øverst, der åbner et valg.
 const AGES = Array.from({ length: MAX_AGE - MIN_AGE + 1 }, (_, i) => MIN_AGE + i);
@@ -296,7 +324,10 @@ const isSommerNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t
 const SEASONS = ['jul', 'vinter', 'paaske', 'efteraar', 'sommer'];
 const isFamilie = it => (it.g || []).includes('Familie');
 const isJulNu = () => { const now = new Date(), m = now.getMonth(), dd = now.getDate(); return (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6); };
+// Fra 27/12 er julen ved at være ovre (PO 29/12): julehylden rykker ned, og Aktuelt på DR står øverst. Efter 6/1 er den helt væk.
+const isEfterJul = () => { const t = today0(); return (t.getMonth() === 11 && t.getDate() >= 27) || (t.getMonth() === 0 && t.getDate() <= 6); };
 const JUL = /(^|[^a-zæøå])jul(?!i)/i;
+const erJul = it => JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '');
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
 // Kom godt i gang: kendte, alderssvarende titler uden tydelige punkter. Blandet, så hver slags er repræsenteret.
 function startList(age) {
@@ -310,7 +341,7 @@ function startList(age) {
 }
 const THEMES = {
   jul: { name: 'Jul på skærmen', badge: ['#C8423A', '#fff', '❄'], on: isJulNu,
-    all: age => DB.items.filter(it => it.k !== 'kanal' && (JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '')) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
+    all: age => DB.items.filter(it => it.k !== 'kanal' && erJul(it) && fits(it, age)).sort((a,b) => kal(b) - kal(a) || score(b, age) - score(a, age)) },
   vinter: { name: 'Vinterferie', title: () => 'Vinterferie: til hele familien', badge: ['#3F7CC4', '#fff', '❅'], on: isVinterNu,
     note: () => 'Film og spil, der er mærket "Godt sammen", eller som er familiefilm. Udvalgt automatisk.',
     all: age => DB.items.filter(it => (it.k === 'film' || it.k === 'spil') && fits(it, age) && (it.p.includes('faelles') || (it.k === 'film' && isFamilie(it)))).sort((a,b) => (b.p.includes('faelles') - a.p.includes('faelles')) || score(b, age) - score(a, age) || (b.pop || 0) - (a.pop || 0)) },
@@ -342,7 +373,7 @@ const THEMES = {
 };
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
-const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}<div class="rail">${items.map(tile).join('')}</div></section>`;
+const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}${rail(items)}</section>`;
 // Rækkefølge efter forælderens behov: sæson først, når den er aktuel. For de mindste (2–5 år) er det vigtigste
 // at finde trygge apps og sætte enheden op; for større børn kommer film/serier og spil før apps.
 // "Det spørger børnene om" (PO 15/12): de mest omtalte titler OVER barnets alder, så forældre kan slå dem op uden at kende navnet.
@@ -370,9 +401,16 @@ const SP_TYPE = { film:'Film', serie:'Serie', kanal:'YouTube-kanal', spil:'Spil'
 const spoergerTile = it => `<a class="tile dim" href="${href(it)}">${art(it)}<em class="age no">${esc(ventBadge(it))}</em></div><b>${esc(it.k === 'spil' ? kortTitel(it.t).split(/\s[-–]\s/)[0] : navn(it))}</b><span>${esc(it.sm ? 'Socialt medie' : SP_TYPE[it.k] || '')}</span></a>`;
 function spoergerShelf(age) {
   const items = spoergerList(age).slice(0, 15); if (items.length < 4) return '';
-  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">${spoergerNavn(age)}</h2><a href="/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/viden/online/">Spil og chat med andre</a>.</p><div class="rail">${items.map(spoergerTile).join('')}</div></section>`;
+  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">${spoergerNavn(age)}</h2><a href="/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/viden/online/">Spil og chat med andre</a>.</p>${rail(items, spoergerTile)}</section>`;
 }
+// Sæsonhylden øverst; er der ingen sæson, eller er julen ovre, står Aktuelt på DR på dens plads (PO 29/12).
 function shelfOrder(age) {
+  const o = basisOrder(age), i = o.indexOf('saeson');
+  if (SEASONS.some(k => THEMES[k].on()) && !isEfterJul()) return o;
+  const ud = o.filter(k => k !== 'saeson' && k !== 'aktuelt'); ud.splice(i, 0, 'aktuelt'); ud.splice(ud.indexOf('viden'), 0, 'saeson');
+  return ud;
+}
+function basisOrder(age) {
   // Fælles udvalg for flere børn: ingen "Kom godt i gang", "Næste alder" eller "Det spørger børnene om", som kun handler om den yngste.
   if (bothAge()) return ['sammen', 'saeson', 'se', 'aktuelt', 'spil', 'nyt', 'viden', 'guide'];
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
@@ -387,7 +425,7 @@ function home() {
   const html = {}, used = new Set();
   for (const k of [...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
     const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
-    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
+    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && (used.has(it.id) || (isEfterJul() && erJul(it))))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
@@ -406,7 +444,7 @@ function home() {
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
-  bindGodt(home);
+  bindGodt(home); bindPile();
 }
 function listView(key) {
   const age = getAge(), T = THEMES[key];
@@ -742,14 +780,14 @@ function titleView(id) {
   ${it.d ? `<section class="sec"><details><summary>Beskrivelse fra ${esc(it.ds || 'kilden')}</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)">${esc(it.d)}</p></details></section>` : ''}
   ${it.ig ? `<section class="sec"><details><summary>Beskrivelse fra IGDB (på engelsk)</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)" lang="en">${esc(it.ig[0])}</p>${it.ig[1] ? `<p class="src" style="margin:6px 0 0"><a href="${esc(it.ig[1])}" target="_blank" rel="noopener">Se spillet på IGDB</a></p>` : ''}</details></section>` : ''}
   <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
-  ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
-  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}
+  ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2>${rail(alike)}</section>` : ''}
+  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2>${rail(similar)}</section>` : ''}
   ${alderslister(it).length ? `<nav class="sec" aria-label="Lister pr. alder"><h2 class="display">Find mere efter alder</h2><div class="glinks">${alderslister(it).map(([u, t]) => `<a href="${u}">${esc(t)}</a>`).join('')}</div></nav>` : ''}`;
   document.title = SIDE.id === it.id ? SIDE.title : `${navn(it)} – skærmtjek`;
   app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/#/t/${it.id}` });
   app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/#/'; });
   bindHusk(it);
-  app.classList.add('page-title');
+  bindPile(); app.classList.add('page-title');
   window.scrollTo(0, 0);
 }
 // Opsætningsguides: korte trin, der hver bygger på producentens egen hjælpeside (link ved hvert trin).
@@ -1010,7 +1048,8 @@ function appTip() {
   try {
     if (!sessionStorage.getItem('talt')) { sessionStorage.setItem('talt', '1'); localStorage.setItem('besoeg', String((+localStorage.getItem('besoeg') || 0) + 1)); }
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const mobil = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+    // Styresystemet afgør det: en pc med trykskærm ligner ellers en telefon (PO 29/12).
+    const mobil = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (standalone || !mobil || localStorage.getItem('apptip') || (+localStorage.getItem('besoeg') || 0) < 2) return;
   } catch { return; }
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1024,6 +1063,9 @@ function appTip() {
   setTimeout(() => document.body.append(d), 1500);
 }
 appTip();
+// Pc: når man ruller, får topmenuen en rolig bund, så den ikke dækker halvt over "Se alle" (se .rullet i index.html).
+const rullet = () => document.documentElement.classList.toggle('rullet', scrollY > 12);
+addEventListener('scroll', rullet, { passive: true }); rullet();
 const getJSON = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 // Statisk titelside (/titel/<navn>/): hent titlens detaljer samtidig med kataloget, så siden vises på én gang.
 const FORUD = {};

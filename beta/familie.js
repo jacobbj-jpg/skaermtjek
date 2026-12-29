@@ -90,7 +90,7 @@ const huskItems = () => { const by = new Map(DB.alle.map(x => [x.id, x])); retur
 // Forsiden: en lille hylde øverst, når der er noget på listen.
 function huskShelf() {
   const items = huskItems(); if (!items.length) return '';
-  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff">${heart(true)}</span><h2 class="display">Jeres huskeliste</h2><a href="/#/huskeliste">Se alle</a></div><div class="rail">${items.slice(0, 12).map(tile).join('')}</div></section>`;
+  return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--coral);color:#fff">${heart(true)}</span><h2 class="display">Jeres huskeliste</h2><a href="/#/huskeliste">Se alle</a></div>${rail(items.slice(0, 12))}</section>`;
 }
 function huskView() {
   const items = huskItems(), gone = husk().length - items.length;
