@@ -8,14 +8,14 @@ Besluttet 29. december 2026. Ejeren har overladt valget af strategi til Claude: 
 2. **Andre nye, kendte titler** er med inden for en måned.
 3. **Titler, der allerede vises,** tjekkes løbende. En alder eller sværhedsgrad, der ser forkert ud, rettes samme uge.
 
-**Kvalitet går forud for antal.** En titel uden sikker alder eller kilde bliver i køen. Vi jagter ikke et bestemt antal; vi jagter de titler, forældre faktisk spørger om.
+**Kvalitet går forud for antal.** En titel uden sikker alder eller kilde bliver i køen. Udvalget må gerne vokse (ejeren, 29. december 2026). Målene i katalogplanen, fx 150 spil og 600 serier, er mindstemål og ikke et loft.
 
 ## Hver uge (fredag)
 
 Ændringer i data er på siden, når kataloget eksporteres. Titelsiderne til Google følger med mandagens faste udgivelse. Brug aldrig `[udgiv]` til en gennemgang.
 
 1. **Hvad taler børn om?** Kør trin 0 og 1 i `supabase/tjek/gennemgang.sql` (App Stores toplister). Søg også på nettet efter ugens nye spil, film, serier og YouTube-kanaler for børn og unge i Danmark, og efter de mest solgte spil.
-2. **Tilføj højst ti titler,** de mest kendte først. Spring reklamespil, kasinospil og voksenapps over.
+2. **Tilføj det, der mangler,** de mest kendte først. Mindst fem titler om ugen, når der er fem, som kan dokumenteres. Spring reklamespil, kasinospil og voksenapps over.
 3. **Mangler en vurdering?** Trin 4 og 5 i samme fil. Spil og apps til børn under 7 år skal også have en sværhedsgrad i `beta/svaerhed.js`; `scripts/roegtest.mjs` nævner dem, der mangler.
 4. **Stikprøve:** Læs ti titler, der vises til børn på 2-6 år, som en forælder ville. Passer alder, tekst og sværhedsgrad til hinanden og til kilden? Skift aldersgruppe og type fra uge til uge.
 
