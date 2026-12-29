@@ -23,7 +23,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 ```
 
 - **Supabase-projekt:** `numlafmwxgffshqcjxuc`. Cron-jobbene (`select * from cron.job`) kalder funktionerne med anon-nøglen fra Vault (`skaermtjek_anon_key`).
-- **Netlify:** mappen `beta/` udgives som sidens rod (`publish = "beta"`), så `beta/app.js` ligger på `skaermtjek.dk/app.js`. Gamle `/beta/...`-adresser sendes videre med 301, og `beta/beta/sw.js` afmelder gamle service workers (se `netlify.toml`). Ukendte adresser vises af appen.
+- **Netlify:** mappen `beta/` udgives som sidens rod (`publish = "beta"`), så `beta/app.js` ligger på `skaermtjek.dk/app.js`. Gamle `/beta/...`-adresser sendes videre med 301, og `beta/beta/sw.js` afmelder gamle service workers (se `netlify.toml`). skærmtjek.dk (med æ) sendes videre til skaermtjek.dk. Ukendte adresser giver 404 med `beta/404.html` (bygges af `build-titles.mjs`), som indlæser appen, så nye titler virker før næste udgivelse.
 - **Web-app:** `beta/index.html`, `beta/app.js` (én stor fil, ca. 120 KB), `beta/sw.js`, `beta/fonts/`.
 - **GitHub Actions:**
   - `ugentlig-udgivelse.yml`: mandag 08:00 UTC, tom commit med `[udgiv]`.
@@ -36,7 +36,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 ## Sådan tester og udgiver du
 
 - Lokalt: kør en statisk server på mappen beta, fx `npx serve -s beta`, og gå til `/`.
-- Titelsider, lister pr. alder (`/film-til-5-aarige/` osv.) og sitemap: `node scripts/build-titles.mjs` (henter katalog.json og fejler aldrig). Listerne bruger appens egne aldersregler fra `beta/app.js`.
+- Titelsider, lister pr. alder (`/film-til-5-aarige/` osv.) og sitemap: `node scripts/build-titles.mjs` (henter katalog.json; kan det ikke hentes, stopper buildet, og Netlify beholder den forrige udgave). Listerne bruger appens egne aldersregler fra `beta/app.js`.
 - Guide-links: `node scripts/check-guides.mjs`.
 - Datakvalitet: `select * from v2.sync_runs order by id desc limit 10;` og facitlisten i `v2.facitliste`.
 - Udgivelse: vent til mandag, eller commit med `[udgiv]` hvis ejeren beder om det.

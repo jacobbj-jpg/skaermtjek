@@ -14,12 +14,12 @@ const AXE = require.resolve('axe-core/axe.min.js');
 const ROOT = 'beta';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 
-// Lille statisk server som Netlify: findes filen ikke, vises index.html (appen klarer adressen).
+// Lille statisk server som Netlify: findes filen ikke, vises 404.html med svaret 404.
 const server = createServer(async (req, res) => {
   let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  let f = join(ROOT, p);
-  try { if ((await stat(f)).isDirectory()) f = join(f, 'index.html'); } catch { f = join(ROOT, 'index.html'); }
-  try { const b = await readFile(f); res.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); res.end(b); }
+  let f = join(ROOT, p), kode = 200;
+  try { if ((await stat(f)).isDirectory()) f = join(f, 'index.html'); } catch { f = join(ROOT, '404.html'); kode = 404; }
+  try { const b = await readFile(f); res.writeHead(kode, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
 });
 await new Promise((r) => server.listen(0, r));
@@ -34,6 +34,7 @@ const SIDER = [
   ['Huskeliste', '/#/huskeliste', 6],
   ['Om', '/#/om', 6],
   ['Privatliv', '/#/privatliv', 6],
+  ['Ukendt adresse', '/findes-ikke/', 6],
 ];
 
 const browser = await chromium.launch();

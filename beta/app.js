@@ -50,6 +50,9 @@ const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
 // Sociale medier og YouTube-kanaler, der ikke er til børn, får 13 år fra tjenestens egen tilmeldingsgrænse, ikke fra en indholdsmærkning: kun i søgning.
 const fits = (it, age) => { if ((it.sm && it.sm[0] >= 13) || (it.k === 'kanal' && it.a >= 13)) return false; const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
+// Titlens alderslister (fx "Film til 7-årige"): de første fem aldre, hvor titlen selv står på listen. Bruges også af build-titles.mjs.
+const LISTENAVN = { film: ['film', 'Film'], serie: ['serier', 'Serier'], app: ['apps', 'Apps'], spil: ['spil', 'Spil'] };
+const alderslister = it => { const l = LISTENAVN[it.k]; if (!l || it.ks) return []; return Array.from({ length: 14 }, (_, i) => i + 2).filter(a => fits(it, a) && !(a < 7 && (it.w || []).some(n => n === 2))).slice(0, 5).map(a => [`/${l[0]}-til-${a}-aarige/`, `${l[1]} til ${a}-årige`]); };
 const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, ikke i børneudvalget.
 // Mærket 15 år passer dog til en 15-årig (MAX_AGE); PEGI 16/18 og App Store 17+ er altid "Ikke til børn".
@@ -736,8 +739,9 @@ function titleView(id) {
   ${it.ig ? `<section class="sec"><details><summary>Beskrivelse fra IGDB (på engelsk)</summary><p style="margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--muted)" lang="en">${esc(it.ig[0])}</p>${it.ig[1] ? `<p class="src" style="margin:6px 0 0"><a href="${esc(it.ig[1])}" target="_blank" rel="noopener">Se spillet på IGDB</a></p>` : ''}</details></section>` : ''}
   <p class="src tsrc">Kilder: ${srcs.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(clean(s.navn))}</a>` : esc(clean(s.navn))).join(' · ')}${it.ik ? ` · Billede: ${esc(it.ik)}` : ''}<br>Titel, alder og platform kommer fra kilderne. Teksterne er skrevet af AI ud fra dem og er vejledende, ikke en officiel mærkning · <a href="/#/om/metode">Sådan vurderer vi</a> · ${fmtDate(it.ch)} · <a href="mailto:${ANSVARLIG.href}?subject=${encodeURIComponent('Fejl: ' + it.t)}">Meld en fejl</a></p>
   ${alike.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${alike.map(tile).join('')}</div></section>` : ''}
-  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}`;
-  document.title = `${navn(it)} – skærmtjek`;
+  ${known && !over && similar.length ? `<section style="padding:28px 0 0"><h2 class="display" style="margin:0 20px 12px;font-size:20px">${simTitle}</h2><div class="rail">${similar.map(tile).join('')}</div></section>` : ''}
+  ${alderslister(it).length ? `<nav class="sec" aria-label="Lister pr. alder"><h2 class="display">Find mere efter alder</h2><div class="glinks">${alderslister(it).map(([u, t]) => `<a href="${u}">${esc(t)}</a>`).join('')}</div></nav>` : ''}`;
+  document.title = SIDE.id === it.id ? SIDE.title : `${navn(it)} – skærmtjek`;
   app.querySelector('[data-share]').onclick = () => doShare({ title: `${it.t} – skærmtjek`, text: known ? `${it.t}: ${v.t}` : `${it.t} på skærmtjek`, url: it.sl ? `${location.origin}/titel/${it.sl}/${known ? '?alder=' + age : ''}` : `${location.origin}/#/t/${it.id}` });
   app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => { ownChoices(); location.href = '/#/'; });
   bindHusk(it);
@@ -962,6 +966,13 @@ function a11y() {
   document.title = 'Tilgængelighed – skærmtjek';
 }
 let firstRoute = true;
+// Den statiske side, browseren hentede: titelsidens egen <title> (den, Google ser) beholdes, og 404.html vises som "findes ikke".
+const SIDE = { id: document.querySelector('#app>.seo[data-id]')?.dataset.id, title: document.title, ukendt: !!document.querySelector('#app>.seo[data-ukendt]') };
+function ukendtView() {
+  document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
+  app.innerHTML = `<section class="sec"><h1 class="display" style="margin:24px 0 8px;font-size:28px">Siden findes ikke</h1><p>Adressen er forkert, eller siden er flyttet.</p><div class="glinks"><a href="/#/soeg">Søg efter en titel</a><a href="/">Gå til forsiden</a></div></section>`;
+  document.title = 'Siden findes ikke – skærmtjek';
+}
 // Logo og "Udvalg": start forfra på forsiden (alder og Tilpas-valg bevares; delte links, Godt til-filter og søgning nulstilles).
 function goHome(e) {
   if (e) e.preventDefault();
@@ -981,6 +992,7 @@ function route() {
   const mv = location.pathname.match(/^\/viden\/([^/]+)/);
   if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
+  if (SIDE.ukendt && !location.hash) return ukendtView();
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));

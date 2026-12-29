@@ -3,10 +3,36 @@
 [build]
   # Mappen beta/ er sidens rod: beta/app.js ligger på skaermtjek.dk/app.js (flyttet fra /beta/ 17/12-2026).
   publish = "beta"
-  # Bygger statiske titelsider og lister pr. alder til søgemaskiner ud fra dataudtrækket (fejler aldrig buildet).
+  # Bygger statiske titelsider og lister pr. alder til søgemaskiner ud fra dataudtrækket (stopper, hvis kataloget ikke kan hentes, så den forrige udgave bliver liggende).
   command = "node scripts/build-titles.mjs"
   # Byg kun når commit-beskeden beder om det (Netlify Free-kvote). Se scripts/netlify-ignore.sh.
   ignore = "sh scripts/netlify-ignore.sh"
+
+# Én adresse: skærmtjek.dk (med æ, skrives xn--skrmtjek-k0a.dk) sendes videre til samme side på skaermtjek.dk,
+# så Google ikke ser to ens sider. Skal stå først, så reglen gælder før alle andre.
+[[redirects]]
+  from = "https://xn--skrmtjek-k0a.dk/*"
+  to = "https://skaermtjek.dk/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://xn--skrmtjek-k0a.dk/*"
+  to = "https://skaermtjek.dk/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.xn--skrmtjek-k0a.dk/*"
+  to = "https://skaermtjek.dk/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.xn--skrmtjek-k0a.dk/*"
+  to = "https://skaermtjek.dk/:splat"
+  status = 301
+  force = true
 
 # Gamle adresser under /beta/ sendes videre til den samme side uden /beta/ (siden lå der indtil 17/12-2026).
 # Ikke "force": filen beta/beta/sw.js findes og vinder, så gamle service workers kan afmelde sig selv.
@@ -43,8 +69,5 @@
   status = 301
   force = true
 
-# Web-appen klarer selv alle andre adresser (titler uden statisk side, delte lister osv.).
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Ukendte adresser: Netlify viser selv beta/404.html med svaret 404 (bygges af scripts/build-titles.mjs).
+# Den indlæser appen, så en titel, der er kommet i kataloget siden sidste udgivelse, stadig kan åbnes.
