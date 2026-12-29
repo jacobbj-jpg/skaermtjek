@@ -87,6 +87,15 @@ if (items.length) {
   }
   if (links) ok(`${links} links fra kendte titler til alderslister, hvor titlen selv står`);
 }
+// Alle lister, der kan deles fra appen (/liste/<navn>/<alder>/), skal findes som filer, ellers giver delte links 404.
+const app = await readFile('beta/app.js', 'utf8');
+const temaer = app.slice(app.indexOf('const THEMES = {'), app.indexOf('\n};', app.indexOf('const THEMES = {')));
+const delbare = [...[...temaer.matchAll(/^  (\w+): \{ name:/gm)].map((m) => m[1]), ...[...app.matchAll(/\{ ?key: ?'(\w+)', ?name:/g)].map((m) => m[1])].filter((k) => k !== 'sammen');
+if (items.length) {
+  let mangler = delbare.length < 10 ? ['(kunne ikke læse listerne i app.js)'] : [];
+  for (const k of new Set(delbare)) await access(`beta/liste/${k}/6/index.html`).catch(() => mangler.push(k));
+  if (mangler.length) fejl.push(`Delbare lister mangler i build-titles.mjs: ${mangler.join(', ')}`); else ok(`${new Set(delbare).size} delbare lister er bygget`);
+}
 try {
   const side = await readFile('beta/404.html', 'utf8');
   if (/data-ukendt/.test(side) && /noindex/.test(side) && /app\.js/.test(side) && !/canonical/.test(side)) ok('404.html er bygget');

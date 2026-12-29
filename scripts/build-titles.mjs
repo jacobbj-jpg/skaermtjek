@@ -1,6 +1,7 @@
 // Bygger én statisk side pr. titel (beta/titel/<slug>/index.html, på siden /titel/<slug>/) ud fra katalog.json,
 // så søgemaskiner og deling på fx Messenger kan se titel, alder og kort tekst.
-// Web-appen (app.js) overtager siden, når den er indlæst. Fejler aldrig buildet.
+// Web-appen (app.js) overtager siden, når den er indlæst. Kan kataloget ikke hentes (3 forsøg), stopper buildet med vilje:
+// så beholder Netlify den forrige udgave i stedet for at udgive en side, hvor alle titler giver 404.
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 
 const DATA_URL = 'https://numlafmwxgffshqcjxuc.supabase.co/storage/v1/object/public/site/katalog.json';
@@ -67,13 +68,15 @@ function appFns(src) {
 function ageText(it) {
   const r = it.k === 'app' ? it.e?.app?.maalalder : null;
   if (r) return `Lavet til ${r[0]}–${r[1]} år`;
+  // Sociale medier: tjenestens egen grænse er højere end App Stores mærke og er den, der gælder.
+  if (it.sm && it.sm[0] > (it.a ?? 0)) return `Mindst ${it.sm[0]} år ifølge ${it.sm[2]}s egne vilkår (${it.as || 'App Store'})`.replace(/([sxz])s egne/, "$1' egne");
   if (it.a == null) return 'Ingen aldersmærkning';
   return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${it.as || ''})`;
 }
 
 // "aldersgrænse" (det, forældre søger på) bruges kun, når siden viser en mærkning, der gælder i Danmark
 // (Medierådet, DR, PEGI, App Store). Kun udenlandske mærkninger, YouTube-kanaler og målaldre får "alder".
-const harMaerke = (it) => it.a != null && !!it.as && ageText(it).startsWith('Mærket') && !/^(Ingen dansk|Tilladt for alle i DK, men|Europæiske|YouTube)/.test(it.as);
+const harMaerke = (it) => it.a != null && !!it.as && /^(Mærket|Mindst)/.test(ageText(it)) && !/^(Ingen dansk|Tilladt for alle i DK, men|Europæiske|YouTube)/.test(it.as);
 const emne = (it) => `${harMaerke(it) ? 'aldersgrænse' : 'alder'} og hvad forældre skal vide`;
 
 function body(it, items, smlov, lister) {
@@ -105,8 +108,12 @@ try {
 try {
   let data;
   if (process.env.KATALOG_FILE) data = JSON.parse(await readFile(process.env.KATALOG_FILE, 'utf8'));
-  else { const r = await fetch(DATA_URL); if (!r.ok) throw new Error(`katalog ${r.status}`); data = await r.json(); }
+  else for (let n = 1; !data; n++) {
+    try { const r = await fetch(DATA_URL); if (!r.ok) throw new Error(`katalog ${r.status}`); data = await r.json(); }
+    catch (e) { if (n === 3) throw e; await new Promise((ok) => setTimeout(ok, 5000)); }
+  }
   const { items } = data;
+  if (!process.env.KATALOG_FILE && !(items?.length > 200)) throw new Error(`kataloget har kun ${items?.length ?? 0} titler`);
   const appSrc = await readFile('beta/app.js', 'utf8');
   appKortNavne(appSrc)(items);
   // Vidensider og noten om 15-årsgrænsen skrives kun ét sted: i app.js.
@@ -124,7 +131,7 @@ try {
     if (!it.sl) continue;
     const url = `${SITE}/titel/${it.sl}/`;
     const al = aliases(it), nm = al.length ? `${vn(it)} (${al[0]})` : vn(it);
-    const desc = `${harMaerke(it) ? `Aldersgrænse for ${it.kt || al[0] || it.t}:` : `Hvilken alder er ${it.kt || al[0] || it.t} til?`} ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
+    const desc = `${harMaerke(it) ? `Aldersgrænse for ${vn(it)}:` : `Hvilken alder er ${vn(it)} til?`} ${ageText(it)}. ${(it.e?.kort || it.s || '')}`.slice(0, 158);
     const ld = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'FAQPage', mainEntity: faq(it).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
       { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'skærmtjek', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: vn(it), item: url }] }] };
@@ -143,10 +150,11 @@ try {
     await writeFile(`beta/titel/${it.sl}/index.html`, html);
   }
   // Delbare lister: /liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
-  const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang', naeste: 'Klar til næste alder', nyt: 'Nyt' };
+  const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang', naeste: 'Klar til næste alder', nyt: 'Nyt',
+    film: 'Film', serier: 'Serier', vinter: 'Vinterferie', paaske: 'Påskeferie', efteraar: 'Efterårsferie', sommer: 'Sommerferie', spoerger: 'Det spørger børnene om' };
   await rm('beta/liste', { recursive: true, force: true });
   for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 15; a++) {
-    const t = `${name} til ${a}-årige`, d = `${name}, der passer til ${a} år, med officielle aldersmærkninger og kilder.`;
+    const t = `${name} til ${a}-årige`, d = `${k === 'spoerger' ? `Kendte titler, som er over ${a} år,` : `${name}, der passer til ${a} år,`} med officielle aldersmærkninger og kilder.`;
     const head = `<title>${esc(t)} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
 <meta property="og:title" content="${esc(t)} – skærmtjek">
@@ -219,5 +227,6 @@ try {
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${vurls}${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);
 } catch (e) {
-  console.log(`build-titles: sprunget over (${e.message})`);
+  console.error(`build-titles: stoppet, den forrige udgave bliver liggende (${e.message})`);
+  process.exitCode = 1;
 }

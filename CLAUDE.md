@@ -36,7 +36,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 ## Sådan tester og udgiver du
 
 - Lokalt: kør en statisk server på mappen beta, fx `npx serve -s beta`, og gå til `/`.
-- Titelsider, lister pr. alder (`/film-til-5-aarige/` osv.) og sitemap: `node scripts/build-titles.mjs` (henter katalog.json og fejler aldrig). Listerne bruger appens egne aldersregler fra `beta/app.js`.
+- Titelsider, lister pr. alder (`/film-til-5-aarige/` osv.) og sitemap: `node scripts/build-titles.mjs` (henter katalog.json; kan det ikke hentes, stopper buildet, og Netlify beholder den forrige udgave). Listerne bruger appens egne aldersregler fra `beta/app.js`.
 - Guide-links: `node scripts/check-guides.mjs`.
 - Datakvalitet: `select * from v2.sync_runs order by id desc limit 10;` og facitlisten i `v2.facitliste`.
 - Udgivelse: vent til mandag, eller commit med `[udgiv]` hvis ejeren beder om det.

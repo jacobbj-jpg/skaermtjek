@@ -3,7 +3,7 @@
 [build]
   # Mappen beta/ er sidens rod: beta/app.js ligger på skaermtjek.dk/app.js (flyttet fra /beta/ 17/12-2026).
   publish = "beta"
-  # Bygger statiske titelsider og lister pr. alder til søgemaskiner ud fra dataudtrækket (fejler aldrig buildet).
+  # Bygger statiske titelsider og lister pr. alder til søgemaskiner ud fra dataudtrækket (stopper, hvis kataloget ikke kan hentes, så den forrige udgave bliver liggende).
   command = "node scripts/build-titles.mjs"
   # Byg kun når commit-beskeden beder om det (Netlify Free-kvote). Se scripts/netlify-ignore.sh.
   ignore = "sh scripts/netlify-ignore.sh"
