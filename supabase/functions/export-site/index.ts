@@ -194,7 +194,8 @@ Deno.serve(async () => {
     if (error) throw error;
 
     // v25: let udgave til forsiden, lister og søgning. Felter, der kun vises på titelsiden, ligger i detaljer/<c>.json.
-    const DETAIL = ["ds", "src", "vs", "av", "x", "hero", "ss", "es", "ld", "ol", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
+    // v30: ds, ld og ol er med i den lette udgave, fordi appens "På dansk" (filter og kort) bruger dem.
+    const DETAIL = ["src", "vs", "av", "x", "hero", "ss", "es", "lk", "ap", "af", "ig", "tw", "yb", "ch"];
     const lite = items.map((it: any) => {
       const o: any = { ...it, lt: 1 };
       for (const k of DETAIL) delete o[k];
