@@ -197,7 +197,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
   .nav a{flex-direction:row;gap:8px;font-size:14px;min-height:40px;padding:0 14px}
   /* Hylder: én række med hele kort og pile i siderne. --n = antal kort ad gangen. */
   .hylde{position:relative;--n:5;--g:4}
-  .hylde .rail{gap:20px;padding:6px 20px;margin:-6px 0}
+  .hylde .rail{gap:20px;padding:6px 20px;margin:-6px 0;clip-path:inset(0 12px)}
   .hylde .tile{flex:0 0 calc((100% - (var(--n) - 1)*20px)/var(--n))}
   .hylde .gcard{flex:0 0 calc((100% - (var(--g) - 1)*20px)/var(--g))}
   .pil{position:absolute;top:calc(50% - 48px);width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);box-shadow:0 4px 14px rgba(30,42,36,.18);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
