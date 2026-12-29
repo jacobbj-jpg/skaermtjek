@@ -742,7 +742,7 @@ function titleView(id) {
   const close = sortBy(pool.filter(x => [...tags(x)].some(t => mine.has(t))));
   const simTitle = close.length >= 3 ? `Lignende til ${age} år` : `Andet til ${age} år`;
   const similar = (close.length >= 3 ? close : sortBy(pool.filter(x => x.k === it.k))).slice(0, 10);
-  const alike = over || forSvaer(it, age) ? similar : [];
+  const alike = over ? similar : [];
   const hero = (it.k === 'app' || (it.it && !it.hero)) && it.img
     ? `<section class="hero" style="background:${bg}"><div aria-hidden="true" style="position:absolute;left:-40px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:${sh};opacity:.7"></div><img class="bigicon" src="${esc(it.img)}" alt="" onerror="this.remove()">`
     : it.hero ? `<section class="hero" style="background:${bg}"><img class="cover" src="${esc(it.hero)}" alt="" onerror="this.remove()"><div class="shade"></div>`
