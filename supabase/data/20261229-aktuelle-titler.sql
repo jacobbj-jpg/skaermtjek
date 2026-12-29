@@ -71,3 +71,9 @@ update v2.titles set min_age=12, age_source='Ingen dansk mærkning · Norge 12, 
   where title_da='Percy Jackson og olymperne' and kind='serie' and min_age=0;
 update v2.titles set min_age=7, age_source='Ingen dansk mærkning · Finland K7, også Spanien og Tjekkiet 7 (via TMDB)', updated_at=now()
   where title_da='Lego Ninjago: Masters of Spinjitzu' and kind='serie' and min_age=0;
+
+-- 5) To af serierne har "Action og eventyr" som TMDB-genre og blev fanget af v2.qa_smaa. Mærkerne er sat til alle i Danmark, Norge og Tyskland.
+update v2.ai_ratings r set watch = r.watch || jsonb_build_object('vold', jsonb_build_object('level',0,'grund','Mærket 0 år i Tyskland og Schweiz og TV-Y i USA (TMDB)'))
+  from v2.titles t where t.id=r.title_id and t.kind='serie' and t.title_da='Octonauts';
+update v2.ai_ratings r set watch = r.watch || jsonb_build_object('vold', jsonb_build_object('level',0,'grund','Mærket 0 år i Tyskland og TV-Y i USA (TMDB)'))
+  from v2.titles t where t.id=r.title_id and t.kind='serie' and t.title_da='Mickey Mouse Racerholdet';

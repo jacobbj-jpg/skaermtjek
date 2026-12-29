@@ -33,6 +33,10 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 - **Hvor titler kan ses:** `v2-streaming` tjekker alle TMDB-koblede film og serier hver dag og fjerner tjenester, de har forladt (regler og test: `regler.ts`, `tests/streaming.test.mjs`). `dr-catalog-sync` gør det samme for DR. Leje hos Viaplay, Amazon og Apple må ikke vises som abonnement.
 - **Sikkerhedsstop:** DR-kørslen stopper ved under 200 titler eller over 20 % tab. Eksporten skriver ikke ved under 200 titler. Bevar disse stop.
 
+## Nye titler og kvalitet
+
+Mål, ugentlig og månedlig gennemgang og regler for nye titler står i `docs/REDAKTION.md`. Forespørgslerne ligger i `supabase/tjek/gennemgang.sql`. Kvalitet går forud for antal.
+
 ## Sådan tester og udgiver du
 
 - Lokalt: kør en statisk server på mappen beta, fx `npx serve -s beta`, og gå til `/`.
