@@ -593,6 +593,7 @@ const PRIV = { 'Data Used to Track You': ['Data bruges til at spore', 'Appen kan
 function appSec(it) {
   if (it.k !== 'app' && it.k !== 'spil') return '';
   const ap = it.ap || {}, st = (it.pl || []).find(p => p.p === 'appstore');
+  if (!st && (it.pl || []).some(p => p.p === 'web')) return ''; // hjemmesider som Scratch har ingen App Store-fakta
   if (!st && !ap.u && it.kb == null) return '';
   const free = isFree(it), rows = [];
   if (ap.u) rows.push(['Udgiver', esc(ap.u)]);
