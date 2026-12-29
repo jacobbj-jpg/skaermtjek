@@ -53,7 +53,10 @@ const fits = (it, age) => { if ((it.sm && it.sm[0] >= 13) || (it.k === 'kanal' &
 // Titlens alderslister (fx "Film til 7-årige"): de første fem aldre, hvor titlen selv står på listen. Bruges også af build-titles.mjs.
 const LISTENAVN = { film: ['film', 'Film'], serie: ['serier', 'Serier'], app: ['apps', 'Apps'], spil: ['spil', 'Spil'] };
 const alderslister = it => { const l = LISTENAVN[it.k]; if (!l || it.ks) return []; return Array.from({ length: 14 }, (_, i) => i + 2).filter(a => fits(it, a) && !(a < 7 && (it.w || []).some(n => n === 2))).slice(0, 5).map(a => [`/${l[0]}-til-${a}-aarige/`, `${l[1]} til ${a}-årige`]); };
-const ageText = it => { const r = range(it); return r ? `${r[0]}–${r[1]} år` : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
+// Apple skriver "from eight to one-hundred-and-eight" om Swift Playground: en så høj øvre alder vises som "fra 8 år".
+const spaend = r => r[1] >= 99 ? `fra ${r[0]} år` : `${r[0]}–${r[1]} år`;
+const lavet = r => r[1] >= 99 ? `Lavet til børn og voksne fra ${r[0]} år` : `Lavet til ${spaend(r)}`;
+const ageText = it => { const r = range(it); return r ? spaend(r) : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, ikke i børneudvalget.
 // Mærket 15 år passer dog til en 15-årig (MAX_AGE); PEGI 16/18 og App Store 17+ er altid "Ikke til børn".
 const sammenVerb = it => it.k === 'spil' ? 'Spil' : it.k === 'app' ? 'Brug' : 'Se';
@@ -66,13 +69,13 @@ const fmtDate = d => d ? new Date(d).toLocaleDateString('da-DK', { day:'numeric'
 // Uden valgt alder: vis kun den officielle mærkning, uden at sammenligne med et barn.
 function neutral(it) {
   if (voksen(it, MAX_AGE)) return verdict(it, MIN_AGE);
-  const r = range(it), t = r ? `Lavet til ${r[0]}–${r[1]} år` : it.a == null ? 'Ingen dansk aldersmærkning' : `Fra ${Math.max(MIN_AGE, eff(it))} år`;
+  const r = range(it), t = r ? lavet(r) : it.a == null ? 'Ingen dansk aldersmærkning' : `Fra ${Math.max(MIN_AGE, eff(it))} år`;
   if (it.ks && it.a == null) return { t, sub: 'Kan findes i søgning, men er ikke med i udvalget, fordi den hverken har dansk mærkning eller en dansk tjeneste', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'i' };
   return { t, sub: (it.as || '') + ' · vælg barnets alder for et konkret svar', bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'i' };
 }
 function verdict(it, age) {
   if (voksen(it, age)) return { t:`Ikke til børn – ${maerke(it)}`, sub:`Officiel mærkning: ${it.as || it.a + '+'}`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
-  const r = range(it), made = r ? `Lavet til ${r[0]}–${r[1]} år` : '';
+  const r = range(it), made = r ? lavet(r) : '';
   if (r && age < r[0]) return { t:`Vent til ${r[0]} år`, sub:made, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (r && age > r[1] + 1) return { t:'Mest til yngre børn', sub:made, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↓' };
   if (r) return groen(age, it.mr ? `App Store: lavet til ${r[0]}–${r[1]} år` : made);
@@ -705,7 +708,7 @@ function titleView(id) {
   <div class="tgrid"><div class="tmain">
   ${sharedBar() ? `<div style="position:relative;margin:-30px 0 40px">${sharedBar()}</div>` : ''}<section class="card"><div><h1 class="display" style="margin:0;font-size:32px;line-height:1.02">${esc(navn(it))}</h1><span class="muted" style="font-size:13px">${esc(meta)}${it.kt ? ` · I App Store: ${esc(it.t)}` : ''}</span></div>
   ${kidLabel(it, age, v)}<div class="verdict" style="background:${v.bg}"><span class="dot" aria-hidden="true" style="background:${v.dot};color:#fff;font-weight:800">${v.icon}</span><div><div style="font-weight:700;font-size:16px;color:${v.ink}">${esc(v.t)}</div><div style="font-size:12px;color:${v.ink}">${esc(v.sub)}</div>${over ? `<div style="font-size:13px;color:${v.ink};margin-top:4px">${esc(whyLine(it, lim))}</div>` : ''}</div></div>${kidVerdicts(it, age, v)}${smlovNote(it)}
-  ${r ? `<div aria-label="Lavet til ${r[0]} til ${r[1]} år"><div class="agebar"><i style="left:${(Math.min(r[0], MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%;right:${100 - (Math.min(r[1], MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%"></i>${known ? `<b style="left:${(Math.min(age, MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%"></b>` : ''}</div><div style="display:flex;justify-content:space-between" class="muted"><span>${MIN_AGE} år</span><span>${MAX_AGE} år</span></div></div>` : ''}
+  ${r ? `<div aria-label="${r[1] >= 99 ? lavet(r) : `Lavet til ${r[0]} til ${r[1]} år`}"><div class="agebar"><i style="left:${(Math.min(r[0], MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%;right:${100 - (Math.min(r[1], MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%"></i>${known ? `<b style="left:${(Math.min(age, MAX_AGE) - MIN_AGE) / (MAX_AGE - MIN_AGE) * 100}%"></b>` : ''}</div><div style="display:flex;justify-content:space-between" class="muted"><span>${MIN_AGE} år</span><span>${MAX_AGE} år</span></div></div>` : ''}
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p><small class="ai-note" style="display:block;margin-top:4px;font-size:12px;color:var(--muted)">Skærmtjeks resumé (AI, ud fra kilderne)</small>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
