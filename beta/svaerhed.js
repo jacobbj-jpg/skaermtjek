@@ -100,4 +100,6 @@ globalThis.SVAERHED = {
   "garageband": [3,"Musikstudie med op til 32 spor","App Store","https://apps.apple.com/dk/app/garageband/id408709785"],
   "imovie": [3,"Klip egne film med titler og musik","App Store","https://apps.apple.com/dk/app/imovie/id377298193"],
   "procreate-pocket": [3,"Tegneprogram med lag og hundredvis af pensler · Ikke på dansk","App Store","https://apps.apple.com/dk/app/procreate-pocket/id916366645"],
+  "bluey-s-quest-for-the-gold-pen": [2,"Gåder og skjulte skatte · Ikke på dansk","Steam","https://store.steampowered.com/app/4127530/"],
+  "tomodachi-life-living-the-dream": [2,"Lav figurer og indret en ø · Ikke på dansk","Nintendo","https://ec.nintendo.com/AU/en/titles/70010000116664"],
 };
