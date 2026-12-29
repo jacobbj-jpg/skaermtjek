@@ -33,10 +33,10 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['beta/index.html', 'beta/app.js', 'beta/familie.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/familie.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
-for (const f of ['beta/app.js', 'beta/familie.js', 'beta/sw.js']) {
+for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/familie.js', 'beta/sw.js']) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok(`${f} er gyldig JavaScript`); }
   catch (e) { fejl.push(`${f} har en syntaksfejl:\n${String(e.stderr || e.message).slice(0, 500)}`); }
 }
@@ -86,6 +86,17 @@ if (items.length) {
     }
   }
   if (links) ok(`${links} links fra kendte titler til alderslister, hvor titlen selv står`);
+}
+// 6. Sværhedsgrad: svære titler må ikke stå på lister under 7 år, og nye spil og apps uden vurdering nævnes (ikke en fejl).
+if (items.length) {
+  await import('../beta/svaerhed.js');
+  const S = globalThis.SVAERHED, side = await readFile('beta/spil-til-3-aarige/index.html', 'utf8').catch(() => '');
+  const svaere = Object.keys(S).filter((sl) => S[sl][0] === 3), paa = svaere.filter((sl) => side.includes(`"/titel/${sl}/"`));
+  if (paa.length) fejl.push(`Svære spil står på listen til 3-årige: ${paa.join(', ')}`); else ok(`${svaere.length} svære titler er ikke på listen til 3-årige`);
+  const ukendte = Object.keys(S).filter((sl) => !items.some((x) => x.sl === sl));
+  if (ukendte.length) console.log(`! svaerhed.js har titler, der ikke er i kataloget: ${ukendte.join(', ')}`);
+  const nye = items.filter((x) => x.sl && !x.ks && !S[x.sl] && x.a != null && x.a <= 6 && !x.sm && (x.k === 'spil' || (x.k === 'app' && !x.mr && !x.e?.app?.maalalder)));
+  if (nye.length) console.log(`! Mangler sværhedsgrad i beta/svaerhed.js: ${nye.map((x) => x.t).join(', ')}`);
 }
 // Alle lister, der kan deles fra appen (/liste/<navn>/<alder>/), skal findes som filer, ellers giver delte links 404.
 const app = await readFile('beta/app.js', 'utf8');

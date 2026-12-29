@@ -49,7 +49,10 @@ const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 // Sociale medier (sm = [alder, vilkår-link, tjeneste]): tjenestens egen mindstealder gælder, hvis den er højere end App Store-mærket.
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
 // Sociale medier og YouTube-kanaler, der ikke er til børn, får 13 år fra tjenestens egen tilmeldingsgrænse, ikke fra en indholdsmærkning: kun i søgning.
-const fits = (it, age) => { if ((it.sm && it.sm[0] >= 13) || (it.k === 'kanal' && it.a >= 13)) return false; const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
+// Sværhedsgrad (svaerhed.js): [trin, grund, kilde, link] eller undefined. Trin 3 er for svært til børn under 7 år og er da kun med i søgning.
+const svaer = it => (globalThis.SVAERHED || {})[it.sl];
+const forSvaer = (it, age) => age < 7 && svaer(it)?.[0] === 3;
+const fits = (it, age) => { if (forSvaer(it, age) || (it.sm && it.sm[0] >= 13) || (it.k === 'kanal' && it.a >= 13)) return false; const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
 // Titlens alderslister (fx "Film til 7-årige"): de første fem aldre, hvor titlen selv står på listen. Bruges også af build-titles.mjs.
 const LISTENAVN = { film: ['film', 'Film'], serie: ['serier', 'Serier'], app: ['apps', 'Apps'], spil: ['spil', 'Spil'] };
 const alderslister = it => { const l = LISTENAVN[it.k]; if (!l || it.ks) return []; return Array.from({ length: 14 }, (_, i) => i + 2).filter(a => fits(it, a) && !(a < 7 && (it.w || []).some(n => n === 2))).slice(0, 5).map(a => [`/${l[0]}-til-${a}-aarige/`, `${l[1]} til ${a}-årige`]); };
@@ -87,10 +90,14 @@ function verdict(it, age) {
   if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : groen(age, `YouTube: lavet til børn${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`);
   if (it.sm && it.sm[0] > age && it.sm[0] > (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
+  // Mærket passer, men titlen er svær (PO 29/12): PEGI og App Stores 4+ handler kun om indholdet.
+  const mrk = `${maerkeKilde(it)} ${it.a}${maerkeKilde(it) === 'App Store' ? '+' : ''}`;
+  if (forSvaer(it, age)) return { t:`Svært for en ${age}-årig`, sub:`${mrk} handler om indholdet, ikke om hvor svært det er`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
   if ((it.w || []).some(l => l === 2)) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
   if (age <= 5 && it.nm && it.nm[0] > age) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`${it.a ? `Mærket fra ${it.a} år i Danmark` : "Tilladt for alle i Danmark"}, men ${it.nm[1]} mærker den fra ${it.nm[0]} år`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   if (age <= 4 && smaaFlag(it)) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`Lidt ${[(it.w || [])[0] >= 1 && 'uhygge', (it.w || [])[1] >= 1 && 'vold'].filter(Boolean).join(' og ')} ifølge kilderne`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
+  if (age < 7 && svaer(it)?.[0] === 2) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`Kræver hjælp fra en voksen · ${mrk}`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // DR's "til alle" gemmes som alder 0. Det er ikke en vurdering af, at titlen passer til et 1-årigt barn.
   if (it.k !== 'app' && it.a === 0) return groen(age, `${maerkeKilde(it)}: til alle`);
   return groen(age, maerkeKilde(it) === 'App Store' ? `App Store: ${it.a}+ · ingen målalder oplyst` : `${maerkeKilde(it)}: fra ${it.a} år`);
@@ -99,7 +106,7 @@ function verdict(it, age) {
 function groen(age, sub) { return { t:`Aldersmærket passer til ${age} år`, sub, bg:'var(--green-soft)', dot:'var(--green)', ink:'#1F4D40', icon:'✓' }; }
 const maerkeKilde = it => { const s = it.as || ''; return /PEGI/i.test(s) ? 'PEGI' : /^App Store/.test(s) ? 'App Store' : /nabolandene/i.test(s) ? 'Nabolandene' : /Europæiske/i.test(s) ? 'Europæisk mærkning' : /Medierådet|Dansk mærkning/i.test(s) ? 'Medierådet' : /^DR/.test(s) ? 'DR' : 'Mærket'; };
 const smaaFlag = it => (it.w || [])[0] >= 1 || (it.w || [])[1] >= 1;
-function score(it, age) { return (age <= 4 && smaaFlag(it) ? -3 : 0) + (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3); }
+function score(it, age) { return (age <= 4 && smaaFlag(it) ? -3 : 0) + (it.e ? 4 : 0) + (it.p.length * 2) + (it.da ? 1 : 0) + (it.s ? 1 : 0) - Math.max(0, age - (eff(it) ?? age)) * 0.15 - ((it.w || []).filter(l => l === 2).length * 3) - (age < 7 && svaer(it)?.[0] === 2 ? 10 : 0); }
 function picks(kinds, age) {
   return DB.items.filter(it => kinds.includes(it.k) && fits(it, age) && !(age < 7 && (it.w || []).some(l => l === 2)))
     .sort((a,b) => score(b, age) - score(a, age) || a.t.localeCompare(b.t, 'da'));
@@ -133,7 +140,7 @@ function shortV(it, age = getAge()) {
   if (v.icon === '♥') return { t: `${sammenVerb(it)} sammen`, c: 'mid' };
   if (v.icon === '✓') return { t: `Passer til ${age} år`, c: 'ok' };
   if (v.icon === '↓') return { t: 'Til yngre børn', c: '' };
-  if (v.icon === '↑') return { t: 'Til større børn', c: '' };
+  if (v.icon === '↑') return { t: forSvaer(it, age) ? `Svært for ${age} år` : 'Til større børn', c: '' };
   return { t: 'Ingen mærkning', c: '' };
 }
 // Kort: titel uden DR's undertitel efter "|" (PO 15/12). Når alderen er valgt, siger "Passer til N år" intet nyt; vis i stedet "Forsvinder snart" eller intet.
@@ -234,7 +241,7 @@ const SORTS = { kendte:'Mest kendte', nyeste:'Nyeste', forsvinder:'Forsvinder sn
 let SORT = pref('sortering', 'kendte'); if (!SORTS[SORT]) SORT = 'kendte';
 // Med en alder kommer apps lavet til alderen (App Stores målalder) først, og for 2–6 år derefter apps og spil i roligt tempo.
 // Ellers står fx Duolingo og Geometry Dash øverst for 4-årige, fordi mange voksne og større børn har bedømt dem.
-const kendt = (it, age) => Math.log10(1 + (it.pop || 0)) + ((it.ak || []).some(a => /popul/i.test(a.l)) ? 2.5 : 0) + (age && (it.k === 'app' || it.k === 'spil') ? (range(it) ? 20 : age <= 6 && it.e?.tempo?.niveau === 1 ? 10 : 0) : 0);
+const kendt = (it, age) => Math.log10(1 + (it.pop || 0)) + ((it.ak || []).some(a => /popul/i.test(a.l)) ? 2.5 : 0) + (age && (it.k === 'app' || it.k === 'spil') ? (range(it) ? 20 : (age <= 6 && svaer(it) ? (svaer(it)[0] === 1 ? 15 : 0) : age <= 6 && it.e?.tempo?.niveau === 1 ? 10 : 0)) : 0);
 function sortBy(items) {
   const a = [...items], idx = new Map(items.map((x, i) => [x.id, i])), keep = (x, y) => idx.get(x.id) - idx.get(y.id);
   const age = hasAge() ? getAge() : null;
@@ -572,6 +579,8 @@ function reasons(it) {
   (it.w || []).forEach((l, i) => { if (l >= 1 && (it.wg || [])[i]) add(`${WATCH[i]}: ${clean(it.wg[i])}`, null); });
   return { sm, why };
 }
+const SVAER_NAVN = ['', 'Let', 'Med hjælp', 'Svært'];
+const svaerRow = ([n, grund, kilde, url]) => `<div class="tempo" aria-label="Sværhedsgrad for små børn: ${SVAER_NAVN[n]}"><span class="lbl">Sværhed</span><span class="seg">${[1,2,3].map(i => `<i class="${i <= n ? 'on' + n : ''}"></i>`).join('')}</span><b>${SVAER_NAVN[n]}</b></div><span class="muted" style="margin-top:-8px">For små børn: ${esc(grund.charAt(0).toLowerCase() + grund.slice(1))} · Skærmtjeks vurdering ud fra <a href="${esc(url)}" target="_blank" rel="noopener">${esc(kilde)}</a></span>`;
 const whyLine = (it, lim) => { const w = reasons(it).why; return w.length ? 'Fordi: ' + w.slice(0, 2).map(x => x[0].replace(/\.$/, '')).map(t => { const w = t.split(' ')[0]; return /[A-ZÆØÅ]/.test(w.slice(1)) || norm(it.t).startsWith(norm(w)) ? t : t.replace(/^./, c => c.toLowerCase()); }).join('; ') + '.' : `${labelSrc(it)} oplyser ikke hvorfor.`; };
 const labelSrc = it => (it.as || 'Kilden').split(' · ')[0].replace(/^Dansk mærkning via TMDB$/, 'Den danske mærkning').replace(/.*nabolandene.*/i, 'Nabolandenes mærkning');
 // YouTube-kanaler: officielle data fra YouTube adskilt fra oplysninger fra andre kilder (medier o.l.), med tydelig disclaimer.
@@ -751,6 +760,7 @@ function titleView(id) {
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div><span class="muted" style="margin-top:-8px">${e.tempo.grund ? esc(e.tempo.grund) + ' · ' : ''}Skærmtjeks vurdering ud fra kilderne</span>` : ''}
+  ${svaer(it) ? svaerRow(svaer(it)) : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${pl.p === 'web' ? 'Åbn hjemmesiden' : it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
@@ -970,6 +980,7 @@ function about() {
   <p><b>1. Den officielle mærkning kommer altid først</b>, fra DR, Medierådet, PEGI og App Store. Den ændrer vi aldrig.</p>
   <p><b>2. Fakta</b> som beskrivelse, alder og hvor titlen findes, hentes automatisk fra DR, TMDB, JustWatch, App Store, PEGI og YouTube. Hvor film og serier kan ses, tjekkes hver dag. Resten opdateres hver måned, og nogle lister hver uge.</p>
   <p><b>3. Ovenpå skriver AI</b> korte tekster og vurderinger ud fra kilderne. Kilden står altid ved. Siger kilderne intet, står der "Ikke vurderet". Er en kilde ikke officiel, står det tydeligt.</p>
+  <p><b>4. Sværhed på spil og apps</b> er vores egen vurdering af, om et lille barn kan være med. PEGI og App Stores mærker handler om indholdet, ikke om hvor svært noget er. Er et spil eller en app svær, viser vi den ikke på lister til børn under 7 år, men den kan stadig findes i søgningen.</p>
   <p>Vurderingerne er vejledende og kan indeholde fejl. De er ikke en officiel aldersmærkning. Du kender selv dit barn bedst.</p>
   <h2>Uafhængig</h2>
   <p>Ingen reklamer, ingen betaling fra udbydere, ingen affiliate-links og ingen sporing. Skærmtjek tjener ikke penge på, hvad du vælger.</p>
