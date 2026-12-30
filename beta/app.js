@@ -11,7 +11,7 @@ const PLATFORM = { drtv:'DR TV · gratis', netflix:'Netflix', disney:'Disney+', 
 const WATCH = ['Uhygge','Vold','Sprog','Køb og reklamer','Kontakt med fremmede'];
 const WKEY = ['uhygge','vold','sprog','koeb_reklamer','kontakt_fremmede'];
 const WATCH_ICON = [['!','#E8E1F7','#5B46A8'],['✕','#FBE0D8','#B4472D'],['“','#DCEBF6','#2F6C99'],['kr','#FDEBC4','#7A4E00'],['@','#E4F1EC','#2F6B5A']];
-const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen', dansk_tale:'Dansk tale', foelelser:'Følelser og venskab', kreativt:'Kreativt', bevaegelse:'Bevægelse' };
+const POS = { laererigt:'Lærerigt', roligt_tempo:'Roligt tempo', faelles:'Godt sammen', dansk_tale:'På dansk', foelelser:'Følelser og venskab', kreativt:'Kreativt', bevaegelse:'Bevægelse' };
 const LEVEL = ['Intet','Lidt','Tydeligt'];
 // Lister pr. type og alder til søgemaskiner (fx /film-til-5-aarige/). Siderne bygges af scripts/build-titles.mjs.
 const KIND_ROWS = { film:{ key:'film', name:'Film', kinds:['film'] }, serier:{ key:'serier', name:'Serier', kinds:['serie'] }, apps:{ key:'apps', name:'Apps', kinds:['app'] }, spil:{ key:'spil', name:'Spil', kinds:['spil'] } };
@@ -50,6 +50,22 @@ const minU = it => ({ Ultra:7 }[it.u] ?? 0);
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
 // Sociale medier og YouTube-kanaler, der ikke er til børn, får 13 år fra tjenestens egen tilmeldingsgrænse, ikke fra en indholdsmærkning: kun i søgning.
 // Sværhedsgrad (svaerhed.js): [trin, grund, kilde, link] eller undefined. Trin 3 er for svært til børn under 7 år og er da kun med i søgning.
+// "På dansk" (PO 29/12: "dansk tale" og "på dansk" forvirrede). Ét ord overalt; titelsiden skriver, hvad kilden faktisk oplyser.
+// Returnerer den sætning eller '' (= ikke oplyst). Siger kilderne imod hinanden (dansk produktion, men andet originalsprog), påstås intet.
+const danskInfo = it => {
+  const tale = (it.p || []).includes('dansk_tale');
+  if (it.k === 'film' || it.k === 'serie') {
+    if (it.ol === 'da') return 'Originalsproget er dansk ifølge TMDB.';
+    if (it.ds === 'DR' && /med (dansk tale|danske stemmer)/i.test(it.d || '')) return 'Dansk tale ifølge DR.';
+    if ((it.ld || []).includes('Danmark')) return it.ol ? '' : 'Dansk produktion ifølge DR.';
+    return tale ? 'Dansk tale ifølge kilden.' : '';
+  }
+  if (it.k === 'kanal') return tale || it.yt?.sp === 'dansk' ? 'Kanalen taler dansk ifølge YouTube.' : '';
+  if (tale) return 'Dansk tale ifølge App Store.';
+  const s = svaer(it), kilde = it.da ? 'App Store' : / · På dansk/.test(s?.[1] || '') ? s[2] : '';
+  return kilde ? `ifølge ${kilde}. Det er ikke oplyst, om der også er dansk tale.` : '';
+};
+const harPos = (it, k) => k === 'dansk_tale' ? !!danskInfo(it) : it.p.includes(k);
 const svaer = it => (globalThis.SVAERHED || {})[it.sl];
 const forSvaer = (it, age) => age < 7 && svaer(it)?.[0] === 3;
 const fits = (it, age) => { if (forSvaer(it, age) || (it.sm && it.sm[0] >= 13) || (it.k === 'kanal' && it.a >= 13)) return false; const r = range(it); if (r) return age >= r[0] && age <= r[1] + 1; const m = maxAge(it); return it.a != null && eff(it) <= age && (m == null || age <= m + 1); };
@@ -113,10 +129,10 @@ function picks(kinds, age) {
 }
 function tagline(it) {
   const bits = [];
-  if (it.k === 'app') { if (it.da) bits.push('På dansk'); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
+  if (it.k === 'app') { if (danskInfo(it)) bits.push(POS.dansk_tale); if (it.pr) bits.push(it.pr === '0,00 kr.' || /gratis|free/i.test(it.pr) ? 'Gratis at hente' : it.pr); }
   else { const p = (it.pl || []).find(x => MINE.includes(x.p)) || (it.pl || [])[0]; if (p) bits.push(PLATFORM[p.p] || p.p); }
   if (it.ks) bits.unshift(it.ks);
-  if ((it.p || [])[0]) bits.unshift(POS[it.p[0]]);
+  const p0 = (it.p || []).find(k => k !== 'dansk_tale') || (it.k !== 'app' && danskInfo(it) ? 'dansk_tale' : ''); if (p0) bits.unshift(POS[p0]);
   return bits.slice(0, 2).join(' · ');
 }
 function art(it, extra = '') {
@@ -215,7 +231,7 @@ function bindAge(rerender) {
 // "Godt til"-filter: ét valg ad gangen, gemmes i adressen (#/...?godt=laererigt), så linket kan deles.
 let GODT = '';
 const POS_KORT = { foelelser:'Følelser' };
-const NYE_POS = ['dansk_tale', 'foelelser', 'kreativt', 'bevaegelse'];
+const NYE_POS = ['foelelser', 'kreativt', 'bevaegelse'];
 const POS_ICON = { faelles:'♥', laererigt:'✎', roligt_tempo:'☾', dansk_tale:'💬', foelelser:'☺', kreativt:'✿', bevaegelse:'⚑' };
 // "Vis kun": familiens egne valg (gratis, jeres tjenester). Gemmes kun på telefonen og sorterer kun fra.
 const STREAM = ['drtv','tv2play','netflix','viaplay','disney','primevideo','skyshowtime','hbomax','appletv','nordiskfilmplus','filmstriben'];
@@ -234,7 +250,7 @@ const noBuy = it => isSee(it) || it.k === 'kanal' || it.kb === false || (it.kb =
 // "Til hele familien" (PO 19/12): kun film og serier og spil mærket "Godt sammen"; apps og YouTube-kanaler bruges oftest alene.
 const familieOk = it => it.k === 'film' || it.k === 'serie' || (it.k === 'spil' && (it.p || []).includes('faelles'));
 const visKun = items => { const b = bothAge(); return items.filter(it => onMine(it) && (!GRATIS || isFree(it)) && (!UKOEB || noBuy(it)) && (!b || (fits(it, b) && familieOk(it)))); };
-const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => it.p.includes(GODT)) : v; };
+const byGodt = items => { const v = visKun(items); return GODT ? v.filter(it => harPos(it, GODT)) : v; };
 // Sortering. Standard er "Mest kendte": hvor mange der kender titlen ifølge kilderne (stemmer på TMDB, DR's liste over populære serier).
 // Det er ikke en vurdering af kvalitet. Titler uden tal fra kilderne kommer bagefter i udvalgets rækkefølge.
 const SORTS = { kendte:'Mest kendte', nyeste:'Nyeste', forsvinder:'Forsvinder snart', korteste:'Korteste først', az:'A–Å' };
@@ -281,11 +297,11 @@ async function doShare(data) {
 }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2200); }
 const nFilter = () => (MINE.length ? 1 : 0) + (GRATIS ? 1 : 0) + (UKOEB ? 1 : 0);
-// Række 1: "Tilpas" (jeres tjenester, gratis, uden køb) og sortering. Række 2: alle "Godt til"-valg synlige (ombrydes), så fx Dansk tale kan ses (PO 15/12).
+// Række 1: "Tilpas" (jeres tjenester, gratis, uden køb) og sortering. Række 2: alle "Godt til"-valg synlige (ombrydes), så fx På dansk kan ses (PO 15/12).
 function filterRow(items) {
   const n = nFilter();
-  const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => it.p.includes(k)).length })).filter(c => c.n || c.k === GODT);
-  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}</div>${godt.length ? `<div class="godtrow" role="group" aria-label="Godt til"><span class="lbl">Godt til</span><div class="godtscroll">${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:5px">${POS_ICON[c.k]}</span>${POS_KORT[c.k] || POS[c.k]}</button>`).join('')}</div></div>` : ''}`;
+  const godt = Object.keys(POS).map(k => ({ k, n: items.filter(it => harPos(it, k)).length })).filter(c => c.n || c.k === GODT);
+  return `<div class="rail" style="margin-top:14px" role="group" aria-label="Tilpas udvalget"><button class="chip" data-mine aria-haspopup="dialog" aria-pressed="${n > 0}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="margin-right:6px;vertical-align:-2px"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tilpas${n ? ` <span class="n">${n}</span>` : ''}</button>${sortChip()}</div>${godt.length ? `<div class="godtrow" role="group" aria-label="Godt til"><span class="lbl">Godt til</span><div class="godtscroll">${godt.map(c => `<button class="chip" data-godt="${c.k}" aria-pressed="${c.k === GODT}"><span aria-hidden="true" style="margin-right:5px">${POS_ICON[c.k]}</span>${POS_KORT[c.k] || POS[c.k]}</button>`).join('')}</div></div>` : ''}${GODT === 'dansk_tale' ? '<p class="muted" style="margin:8px 20px 0;font-size:13px;line-height:1.45">Viser titler, hvor kilden oplyser, at de er på dansk. Mangler en titel, kan den godt have dansk tale, men det er ikke oplyst.</p>' : ''}`;
 }
 function filterSummary() {
   const bits = [MINE.length && `${MINE.length} ${MINE.length === 1 ? 'tjeneste' : 'tjenester'}`, GRATIS && 'kun gratis', UKOEB && 'apps og spil uden køb'].filter(Boolean);
@@ -506,7 +522,7 @@ function searchAll(q) {
   const fuzzy = max ? DB.alle.filter(it => !seen.has(it.id)).map(it => [it, dist(it)]).filter(([, d]) => d <= max).map(([it, d]) => [it, d, whole(it)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || kendt(b[0]) - kendt(a[0])).map(x => x[0]).slice(0, 10) : [];
   fuzzy.forEach(x => seen.add(x.id));
   const words = l.split(' ').filter(w => w.length >= 3);
-  const txt = it => loose([it.s, it.e?.kort, ...(it.e?.temaer || []), ...(it.g || []), ...(it.e?.situationer || []), ...it.p.map(k => POS[k]), it.d].filter(Boolean).join(' '));
+  const txt = it => loose([it.s, it.e?.kort, ...(it.e?.temaer || []), ...(it.g || []), ...(it.e?.situationer || []), ...it.p.filter(k => k !== 'dansk_tale').map(k => POS[k]), danskInfo(it) ? 'På dansk dansk tale' : '', it.d].filter(Boolean).join(' '));
   const about = words.length ? DB.items.filter(it => !seen.has(it.id) && !voksen(it)).filter(it => { const t = txt(it); return words.every(w => (SYN[w] || [w]).some(x => t.includes(loose(x)))); })
     .sort((a, b) => (hasAge() ? (fits(b, getAge()) ? 1 : 0) - (fits(a, getAge()) ? 1 : 0) : 0) || kendt(b) - kendt(a)).slice(0, 30) : [];
   return { titles, fuzzy, about };
@@ -716,13 +732,14 @@ function titleView(id) {
       app.querySelector('[data-retry]').onclick = () => titleView(id); });
   }
   const known = hasAge(), age = getAge(), v = known && it.a != null ? verdict(it, age) : neutral(it), [bg, sh] = colors(it), e = it.e || {}, r = range(it);
-  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y, it.yt?.kat, it.yt?.sp === 'dansk' ? 'På dansk' : ''].filter(Boolean).join(' · ');
+  const meta = [it.k === 'app' ? 'App' : it.k === 'film' ? 'Film' : it.k === 'serie' ? 'Serie' : it.k === 'kanal' ? 'YouTube-kanal' : 'Spil', it.y, it.yt?.kat].filter(Boolean).join(' · ');
   const pl = (it.pl || []).find(p => MINE.includes(p.p)) || (it.pl || [])[0];
   const watch = (it.w || []).map((l, i) => ({ l, i, g: (it.wg || [])[i] })).filter(x => !(x.i === 4 && it.k !== 'app' && it.k !== 'spil'));
   // Ét sæt opmærksomhedspunkter: kun vurderede kategorier vises som niveau; resten nævnes samlet.
   const seen = watch.filter(x => x.l != null), unseen = watch.filter(x => x.l == null);
   const perKat = WKEY.map(k => (e.opmaerksom || []).filter(n => n.kategori === k)), andre = (e.opmaerksom || []).filter(n => WKEY.indexOf(n.kategori) < 0);
-  const facts = e.praktisk ? [...e.praktisk] : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.da ? 'På dansk' : null, it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
+  const dk = danskInfo(it);
+  const facts = e.praktisk ? e.praktisk.filter(x => !(dk && /^(på dansk|dansk( tale)?)$/i.test(x))) : [...String(it.x || '').split('|').map(x => x.trim()).filter(Boolean).map(x => x.charAt(0) + x.slice(1).toLowerCase()), it.pr === 'Free' ? 'Gratis' : it.pr].filter(Boolean);
   // Nye fakta fra kilderne: varighed (kun hvis DR's egen tekst mangler), produktionsland og hvornår titlen forsvinder.
   if (!it.x && it.vm) facts.push(it.va > 1 ? `${it.va} afsnit à ${it.vm} min` : `${it.vm} min`);
   if (it.ld) facts.push(it.ld.join(', '));
@@ -730,9 +747,10 @@ function titleView(id) {
   if (it.kb != null) facts.push(it.kb ? 'Har køb i appen' : 'Ingen køb i appen');
   if (it.ks) facts.unshift(it.ks);
   const gone = it.fv ? `Forsvinder fra DR TV ${fmtDate(it.fv)}` : '';
-  const godt = e.godt || it.p.map(k => ({ titel: POS[k] }));
-  // De nye mærker (dansk tale, følelser, kreativt, bevægelse) vises også, når forældreprofilen har sine egne punkter.
-  const nyeGodt = e.godt ? it.p.filter(k => NYE_POS.includes(k)) : [];
+  const pos = it.p.filter(k => k !== 'dansk_tale'); // dansk står for sig under fakta, ikke som ros
+  const godt = e.godt?.filter(n => !(dk && n.titel === 'På dansk' && /^findes på dansk\.$/i.test(n.tekst || ''))) || pos.map(k => ({ titel: POS[k] }));
+  // De nye mærker (følelser, kreativt, bevægelse) vises også, når forældreprofilen har sine egne punkter.
+  const nyeGodt = e.godt ? pos.filter(k => NYE_POS.includes(k)) : [];
   const kinds = it.k === 'film' || it.k === 'serie' ? ['film', 'serie'] : [it.k];
   // Over barnets alder: vis "Tag snakken" og lignende titler, der passer til alderen (samme slags, fælles genre).
   const lim = r ? r[0] : Math.max(it.a ?? 0, minU(it), it.sm ? it.sm[0] : 0), over = known && v.icon === '✋';
@@ -759,6 +777,7 @@ function titleView(id) {
   ${e.kort || it.s ? `<p style="margin:0;font-size:16px;line-height:1.5">${esc(e.kort || it.s)}</p><small class="ai-note" style="display:block;margin-top:4px;font-size:12px;color:var(--muted)">Skærmtjeks resumé (AI, ud fra kilderne)</small>` : ''}
   ${e.temaer ? `<div class="tags">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
+  ${dk ? `<p style="margin:0;font-size:14px;line-height:1.45"><b>På dansk</b>${dk.startsWith("ifølge") ? "" : ":"} <span class="muted">${esc(dk)}</span></p>` : ''}
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div><span class="muted" style="margin-top:-8px">${e.tempo.grund ? esc(e.tempo.grund) + ' · ' : ''}Skærmtjeks vurdering ud fra kilderne</span>` : ''}
   ${svaer(it) ? svaerRow(svaer(it)) : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
