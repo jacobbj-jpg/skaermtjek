@@ -48,8 +48,8 @@
     ["serie", "Svampebob Firkant", 0, [null, null, null, null, null], []],
     ["serie", "Tintin", 0, [null, 1, null, null, null], []],
     ["spil", "Among Us!", 9, [1, 1, null, 2, 2], ["appstore"]],
-    ["spil", "Brawl Stars", 9, [null, 1, null, 2, 2], ["appstore"]],
+    ["spil", "Brawl Stars", 13, [null, 1, null, 2, 2], ["appstore"]],
     ["spil", "Minecraft", 9, [1, 1, null, 1, 2], ["appstore"]],
-    ["spil", "Roblox", 12, [1, 2, null, 2, 2], ["appstore"]]
+    ["spil", "Roblox", 13, [1, 2, null, 2, 2], ["appstore"]]
   ]
 }

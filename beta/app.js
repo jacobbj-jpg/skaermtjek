@@ -46,7 +46,7 @@ const range = it => { const r = it.k === 'app' ? (it.mr || it.e?.app?.maalalder)
 const maxAge = it => { const r = range(it); if (r) return r[1]; return { Minisjang:3, Ramasjang: it.a >= 7 ? 11 : 8, Ultra:12 }[it.u] ?? null; };
 // Nedre alder ud fra DR-kanal: DR Ultra er lavet til større børn (7–12 år), også når titlen er mærket "til alle".
 const minU = it => ({ Ultra:7 }[it.u] ?? 0);
-// Sociale medier (sm = [alder, vilkår-link, tjeneste]): tjenestens egen mindstealder gælder, hvis den er højere end App Store-mærket.
+// Sociale medier (sm = [alder, vilkår-link, tjeneste]): tjenestens egen mindstealder gælder, hvis den er mindst lige så høj som App Store-mærket.
 const eff = it => { const r = range(it); return r ? r[0] : it.a == null ? null : Math.max(it.a, minU(it), it.sm ? it.sm[0] : 0); };
 // Sociale medier og YouTube-kanaler, der ikke er til børn, får 13 år fra tjenestens egen tilmeldingsgrænse, ikke fra en indholdsmærkning: kun i søgning.
 // Sværhedsgrad (svaerhed.js): [trin, grund, kilde, link] eller undefined. Trin 3 er for svært til børn under 7 år og er da kun med i søgning.
@@ -77,7 +77,7 @@ const spaend = r => r[1] >= 99 ? `fra ${r[0]} år` : `${r[0]}–${r[1]} år`;
 const lavet = r => r[1] >= 99 ? `Lavet til børn og voksne fra ${r[0]} år` : `Lavet til ${spaend(r)}`;
 const ageText = it => { const r = range(it); return r ? spaend(r) : it.a == null ? 'Ukendt' : `${Math.max(MIN_AGE, eff(it))}+`; };
 // Titler for unge og voksne (mærket 15+, fx PEGI 18). De vises kun i søgningen, ikke i børneudvalget.
-// Mærket 15 år passer dog til en 15-årig (MAX_AGE); PEGI 16/18 og App Store 17+ er altid "Ikke til børn".
+// Mærket 15 år passer dog til en 15-årig (MAX_AGE); PEGI 16/18 og App Store 16+/18+ er altid "Ikke til børn".
 const sammenVerb = it => it.k === 'spil' ? 'Spil' : it.k === 'app' ? 'Brug' : 'Se';
 const voksen = (it, age = getAge()) => it.a != null && it.a >= 15 && (it.a > MAX_AGE || age < it.a);
 const maerke = it => /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : `${it.a}+`;
@@ -104,7 +104,7 @@ function verdict(it, age) {
   // YouTube-kanaler: YouTubes eget mærke "lavet til børn" og YouTubes 13-årsgrænse for alt andet.
   if (it.k === 'kanal' && it.a >= 13 && age < 13) return { t:'Vent til 13 år', sub:'Ikke lavet til børn ifølge YouTube · YouTube kræver selv 13 år', bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : groen(age, `YouTube: lavet til børn${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`);
-  if (it.sm && it.sm[0] > age && it.sm[0] > (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
+  if (it.sm && it.sm[0] > age && it.sm[0] >= (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   // Mærket passer, men titlen er svær (PO 29/12): PEGI og App Stores 4+ handler kun om indholdet.
   const mrk = `${maerkeKilde(it)} ${it.a}${maerkeKilde(it) === 'App Store' ? '+' : ''}`;
