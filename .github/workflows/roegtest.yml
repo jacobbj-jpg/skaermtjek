@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Regler for streamingtjenester
         run: node --experimental-strip-types --test tests/streaming.test.mjs
+      - name: Aldersmærket fra App Store-siden
+        run: node --experimental-strip-types --test tests/appstore-alder.test.mjs
       - name: Byg titelsider
         run: node scripts/build-titles.mjs
       - name: Røgtest
