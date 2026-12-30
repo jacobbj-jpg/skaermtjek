@@ -1,6 +1,6 @@
 -- App Store-aldre 30/12-2026 (PO ja): teksterne nævnte Apples gamle aldre (9+, 12+, 17+). Køres EFTER appstore-sync?side=1 (v17),
 -- som har hentet de nye aldre til fact 'alder'. Kun tal af formen "N+" rettes, og kun når de afviger fra App Store-siden.
--- Kan køres igen uden skade.
+-- Alle forekomster af "N+" i de berørte tekster er set igennem 30/12: de er alle App Store-aldre. Se dem igennem igen, før filen genbruges.
 begin;
 create temp table nye on commit drop as
   select f.title_id, f.value->>'tekst' as ny from v2.facts f join v2.titles t on t.id = f.title_id

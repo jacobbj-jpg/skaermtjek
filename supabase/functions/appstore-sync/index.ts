@@ -96,13 +96,17 @@ async function sides(sql: any) {
   const todo = await sql`select t.id, t.appstore_id from v2.titles t where t.appstore_id is not null
     and (not exists (select 1 from v2.facts f where f.title_id=t.id and f.source='App Store-side' and f.fetched_at > now() - interval '25 days')
       or not exists (select 1 from v2.facts f where f.title_id=t.id and f.source='App Store-side' and f.field='alder'))
-    order by t.created_at limit ${SIDE_BATCH}`;
+    order by (select max(f.fetched_at) from v2.facts f where f.title_id=t.id and f.source='App Store-side' and f.field='appside') nulls first, t.created_at limit ${SIDE_BATCH}`;
   let n = 0, aldre = 0, fejl = 0;
   for (const t of todo) {
     const p = await readPage(t.appstore_id).catch(() => null);
-    if (!p) { fejl++; continue; } // behold de gamle facts, og prøv igen ved næste kørsel
     const url = `https://apps.apple.com/dk/app/id${t.appstore_id}`;
     await sql.begin(async (tx: any) => {
+      if (!p) { // behold de gamle facts, og notér kun forsøget
+        await tx`delete from v2.facts where title_id=${t.id} and source='App Store-side' and field='appside'`;
+        await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'appside', ${tx.json({ ok: false })}, 'App Store-side', ${url})`;
+        return;
+      }
       await tx`delete from v2.facts where title_id=${t.id} and source='App Store-side' and (field <> 'alder' or ${p.alder !== null})`;
       // Markør, så siden ikke læses igen før næste måned, også når intet blev fundet.
       await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'appside', ${tx.json({ ok: true })}, 'App Store-side', ${url})`;
@@ -117,7 +121,7 @@ async function sides(sql: any) {
       if (p.iap !== null) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'koeb_i_appen', ${tx.json(p.iap)}, 'App Store-side', ${url})`;
       if (p.priv.length) await tx`insert into v2.facts(title_id, field, value, source, source_url) values (${t.id}, 'privatliv', ${tx.json(p.priv)}, 'App Store-side', ${url})`;
     });
-    n++; if (p.alder !== null) aldre++;
+    if (!p) fejl++; else { n++; if (p.alder !== null) aldre++; }
   }
   return { n, aldre, fejl };
 }
@@ -130,11 +134,11 @@ Deno.serve(async (req) => {
     if (onlySide) {
       const { n, aldre, fejl } = await sides(sql);
       // Kan mange sider ikke hentes, eller har Apple ændret siden, så alderen ikke kan læses, melder drift-vagten det. De gamle aldre bliver stående.
-      // Tælles på alle sider læst inden for 25 dage, så en senere kørsel uden nye sider ikke skjuler fejlen.
+      // Tælles på alle sider forsøgt inden for 25 dage, så en senere kørsel uden nye sider ikke skjuler fejlen.
       const [m] = await sql`select count(*)::int as sider, count(*) filter (where not exists (select 1 from v2.facts a
           where a.title_id=f.title_id and a.source='App Store-side' and a.field='alder' and a.fetched_at > f.fetched_at - interval '1 day'))::int as uden
         from v2.facts f where f.source='App Store-side' and f.field='appside' and f.fetched_at > now() - interval '25 days'`;
-      const galt = (n + fejl >= 5 && fejl > (n + fejl) * 0.5) || m.uden > m.sider * 0.2;
+      const galt = m.uden > m.sider * 0.2;
       const msg = `${n} App Store-sider læst, ${aldre} med alder, ${fejl} kunne ikke hentes`;
       await sql`update v2.sync_runs set finished_at=now(), status=${galt ? "stoppet" : "ok"}, items_seen=${n}, message=${msg} where id=${run.id}`;
       return Response.json({ ok: !galt, sider: n, aldre, fejl });
