@@ -46,12 +46,14 @@
     if (ss.length) return `<img class="nb top" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">`;
     return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
   }
+  // Ejeren 31/12-2026: "Ikke vurderet" vises ikke på forsiden. Det står på bagsiden under Tryghed.
+  const forsideFelt = f => f.k === 'Ikke vurderet' ? '' : feltHtml(f);
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i><span>${esc(f.k || f.t)}</span></span>`;
   const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
   const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
   // Forsiden på hylden: lille kort, så man ser flere ad gangen. Billede, alder, titel, type og feltet med forbeholdet.
   const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span><span class="nvend" aria-hidden="true">${VEND}</span>
-    <span class="ntxt"><b>${esc(navn(it))}</b><span class="nlin">${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<small>${esc(meta(it))}</small></span>${feltHtml(felt(it, age))}</span></a>`;
+    <span class="ntxt"><b>${esc(navn(it))}</b><span class="nlin">${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<small>${esc(meta(it))}</small></span>${forsideFelt(felt(it, age))}</span></a>`;
   // Bredt billede til bagsiden: scenebilledet (film/serier) eller skærmbilleder fra App Store.
   function bred(it) {
     if (it.hero) return `<img class="nb" src="${esc(stor(it.hero))}" alt="" onerror="this.remove()">`;
