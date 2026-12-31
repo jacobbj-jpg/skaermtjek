@@ -719,7 +719,10 @@ const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Profilens "Værd at vide"-punkter og niveau-søjlerne skal sige det samme: et punkt i en kategori løfter niveauet.
 const STAERK = [/mareridt|\bgys|meget uhyggelig/i, /grov|grafisk|(?<!u)realistisk|(?<!uden |ingen )blod|lemlæst|tortur/i, /grov|fuck|racist/i, /tilfældig|lootboks|kasino|gambling|pakker|spilleautomat/i, /stemme|tale med|taler med|skrive med|skriver med|chat med fremmede|tekstchat/i];
+// DR's koder (MRAM-ALL, MRAM-07 ...) og Medierådets "A" skrives i almindelige ord. Alderen (it.a) er den samme.
+const asRen = s => String(s).replace(/(Medierådet via TMDB): A$/, '$1: tilladt for alle').replace(/(Medierådet via TMDB): (\d+)$/, '$1: fra $2 år').replace(/MRAM-ALL/g, 'for alle').replace(/MRAM-0?(\d+)/g, 'fra $1 år');
 function mergeW(it) {
+  if (it.as) it.as = asRen(it.as);
   const op = it.e?.opmaerksom || []; if (!op.length) return;
   const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
   op.forEach(n => { const i = WKEY.indexOf(n.kategori); if (i < 0) return;
