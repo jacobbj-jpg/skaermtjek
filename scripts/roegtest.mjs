@@ -33,10 +33,10 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
-for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js']) {
+for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js']) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok(`${f} er gyldig JavaScript`); }
   catch (e) { fejl.push(`${f} har en syntaksfejl:\n${String(e.stderr || e.message).slice(0, 500)}`); }
 }
@@ -97,6 +97,20 @@ if (items.length) {
   if (ukendte.length) console.log(`! svaerhed.js har titler, der ikke er i kataloget: ${ukendte.join(', ')}`);
   const nye = items.filter((x) => x.sl && !x.ks && !S[x.sl] && x.a != null && x.a <= 6 && !x.sm && (x.k === 'spil' || (x.k === 'app' && !x.mr && !x.e?.app?.maalalder)));
   if (nye.length) console.log(`! Mangler sværhedsgrad i beta/svaerhed.js: ${nye.map((x) => x.t).join(', ')}`);
+}
+// 7. Øvre alder på YouTube-kanaler, og apps hvor navnet og App Stores målalder modsiger hinanden (nævnes, ikke en fejl).
+if (items.length) {
+  await import('../beta/kanaler.js');
+  const K = globalThis.KANALER, kan = items.filter((x) => x.k === 'kanal' && !x.ks && x.a === 0);
+  const nye = kan.filter((x) => !K[x.sl]);
+  if (nye.length) console.log(`! Mangler øvre alder i beta/kanaler.js: ${nye.map((x) => x.t).join(', ')}`);
+  const vaek = Object.keys(K).filter((sl) => !kan.some((x) => x.sl === sl));
+  if (vaek.length) console.log(`! kanaler.js har kanaler, der ikke er i kataloget: ${vaek.join(', ')}`);
+  const src = await readFile('beta/app.js', 'utf8'), linje = (n) => src.match(new RegExp(`^const ${n} = .*$`, 'm'))[0];
+  const uenig = new Function(`${['navnAlder', 'ALDER_SET', 'uenigAlder'].map(linje).join('\n')}\nreturn uenigAlder;`)();
+  const u = items.filter((x) => uenig(x));
+  if (u.length) console.log(`! Navn og App Store er uenige om alderen (holdes ude af listerne, se ALDER_SET i app.js): ${u.map((x) => `${x.t} [${x.mr}]`).join(', ')}`);
+  ok(`${Object.keys(K).length} YouTube-kanaler har en øvre alder`);
 }
 // Alle lister, der kan deles fra appen (/liste/<navn>/<alder>/), skal findes som filer, ellers giver delte links 404.
 const app = await readFile('beta/app.js', 'utf8');
