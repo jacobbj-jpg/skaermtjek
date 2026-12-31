@@ -64,18 +64,20 @@ function appKortNavne(src) {
 let uenig = () => false; // sættes fra app.js (uenigAlder), når den er læst
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
-  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'navnAlder', 'ALDER_SET', 'uenigAlder', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
+  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'asRen', 'navnAlder', 'ALDER_SET', 'uenigAlder', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
   const merge = pick(/^function mergeW\(it\) \{[\s\S]*?\n\}/m);
   return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister, uenigAlder };`)();
 }
+// DR's koder (MRAM-ALL, MRAM-07 ...) og Medierådets "A" skrives i almindelige ord, som i beta/app.js.
+const asRen = (s) => String(s).replace(/(Medierådet via TMDB): A$/, '$1: tilladt for alle').replace(/(Medierådet via TMDB): (\d+)$/, '$1: fra $2 år').replace(/MRAM-ALL/g, 'for alle').replace(/MRAM-0?(\d+)/g, 'fra $1 år');
 function ageText(it) {
   if (uenig(it)) return `Alderen er uklar: navnet og App Stores målalder (${it.mr[0]}–${it.mr[1]} år) passer ikke sammen`;
   const r = it.k === 'app' ? it.e?.app?.maalalder : null;
   if (r) return r[1] >= 99 ? `Lavet til børn og voksne fra ${r[0]} år` : `Lavet til ${r[0]}–${r[1]} år`;
   // Sociale medier: tjenestens egen grænse er mindst lige så høj som App Stores mærke og er den, der gælder.
-  if (it.sm && it.sm[0] >= (it.a ?? 0)) return `Mindst ${it.sm[0]} år ifølge ${it.sm[2]}s egne vilkår (${it.as || 'App Store'})`.replace(/([sxz])s egne/, "$1' egne");
+  if (it.sm && it.sm[0] >= (it.a ?? 0)) return `Mindst ${it.sm[0]} år ifølge ${it.sm[2]}s egne vilkår (${asRen(it.as || 'App Store')})`.replace(/([sxz])s egne/, "$1' egne");
   if (it.a == null) return 'Ingen aldersmærkning';
-  return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${it.as || ''})`;
+  return it.a === 0 && it.k !== 'app' ? 'Mærket til alle' : `Mærket fra ${it.a} år (${asRen(it.as || '')})`;
 }
 
 // "aldersgrænse" (det, forældre søger på) bruges kun, når siden viser en mærkning, der gælder i Danmark

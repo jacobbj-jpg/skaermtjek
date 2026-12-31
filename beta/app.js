@@ -400,7 +400,7 @@ const THEMES = {
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
-  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
+  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler til ${age} år uden tydelige forbehold.`, note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
     all: age => startList(age) },
   naeste: { name: 'Klar til næste alder', title: age => `Når barnet bliver ${age + 1}`, badge: ['var(--green)', '#fff', '↗'], on: () => getAge() < MAX_AGE, note: age => `Det her bliver tilladt ved ${age + 1} år ifølge den officielle mærkning. Godt at kende, før ønskerne kommer.`,
     all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it, age + 1) && eff(it) === age + 1 && fits(it, age + 1) && (it.k !== 'app' || eff(it) >= 9)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
@@ -464,7 +464,7 @@ function home() {
     const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
     const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && (used.has(it.id) || (isEfterJul() && erJul(it))))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
-    if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
+    if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, T.kort ? T.kort(age) : typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { let items = sortBy(byGodt(picks(r.kinds, age))); if (r.key === 'spil') items = blandSpil(items); items = items.slice(0, 12);
     // Under 4 kanaler til alderen: ingen hylde (PO 31/12).
@@ -719,7 +719,10 @@ const TEMPO = ['', 'Roligt', 'Livligt', 'Hektisk'];
 const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Profilens "Værd at vide"-punkter og niveau-søjlerne skal sige det samme: et punkt i en kategori løfter niveauet.
 const STAERK = [/mareridt|\bgys|meget uhyggelig/i, /grov|grafisk|(?<!u)realistisk|(?<!uden |ingen )blod|lemlæst|tortur/i, /grov|fuck|racist/i, /tilfældig|lootboks|kasino|gambling|pakker|spilleautomat/i, /stemme|tale med|taler med|skrive med|skriver med|chat med fremmede|tekstchat/i];
+// DR's koder (MRAM-ALL, MRAM-07 ...) og Medierådets "A" skrives i almindelige ord. Alderen (it.a) er den samme.
+const asRen = s => String(s).replace(/(Medierådet via TMDB): A$/, '$1: tilladt for alle').replace(/(Medierådet via TMDB): (\d+)$/, '$1: fra $2 år').replace(/MRAM-ALL/g, 'for alle').replace(/MRAM-0?(\d+)/g, 'fra $1 år');
 function mergeW(it) {
+  if (it.as) it.as = asRen(it.as);
   const op = it.e?.opmaerksom || []; if (!op.length) return;
   const w = [...(it.w || [null, null, null, null, null])], wg = [...(it.wg || [])];
   op.forEach(n => { const i = WKEY.indexOf(n.kategori); if (i < 0) return;
