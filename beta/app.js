@@ -437,9 +437,9 @@ function home() {
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, typeof T.note === 'function' ? T.note(age) : T.note);
   }
   for (const r of ROWS) { const items = sortBy(byGodt(picks(r.kinds, age))).slice(0, 12); if (items.length) html[r.key] = bothAge() && r.key === 'spil' ? shelf(r.key, 'Spil, I kan spille sammen', [r.color, '#fff', r.icon], items, 'Kun spil mærket "Godt sammen", som passer til alle børnene.') : shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Godt at vide</h2><a href="/#/viden">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Guider til forældre</h2><a href="/#/guider">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
   if (!first) html.spoerger = spoergerShelf(age);
-  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guide">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
+  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guider/trygt">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
   ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
@@ -450,7 +450,7 @@ function home() {
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
-  <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
+  <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om skærmtjek</a> · <a href="/#/om/metode">Sådan vurderer vi</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
   bindGodt(home); bindPile();
 }
 function listView(key) {
@@ -918,6 +918,8 @@ const VIDEN = [
       { h:'Her kan I få hjælp', p:['BørneTelefonen er døgnåben for børn og unge på 116 111.', 'Red Barnets SletDet hjælper med krænkende billeder og opslag på nettet.', 'Tager skolen det ikke alvorligt, kan I klage til Dansk Center for Undervisningsmiljø (DCUM).'], kilder:[['Børns Vilkår: BørneTelefonen', 'https://bornsvilkar.dk/?p=80317'], ['Red Barnet: SletDet', 'https://sletdet.redbarnet.dk/'], ['DCUM', 'https://dcum.dk/']] },
     ] },
 ];
+// De nyeste artikler og temaerne på /guider/ ligger i guider.js.
+VIDEN.push(...(globalThis.GUIDER?.nye || []));
 // Vidensider, der passer til en titel: sociale medier, online spil, uhygge for de mindste.
 const AIBOT = /chatgpt|gemini|copilot|character\.ai|snapchat|my ai|replika|talkie/i;
 const videnFor = it => {
@@ -929,9 +931,9 @@ const videnFor = it => {
   return [...new Set(ks.filter(Boolean))].slice(0, 3).map(k => VIDEN.find(v => v.k === k)).filter(Boolean);
 };
 // Rækkefølge på forsiden efter barnets alder (de mest relevante først).
-const VIDEN_ORDEN = { smaa: ['de-mindste', 'skaermtid', 'soevn', 'uhygge', 'aftaler', 'youtube', 'maerker', 'koeb-i-spil'],
-  mellem: ['skaermtid', 'aftaler', 'youtube', 'koeb-i-spil', 'online', 'maerker', 'soevn', 'uhygge', 'foerste-telefon', 'chatbots', 'mobning', 'sociale-medier'],
-  store: ['foerste-telefon', 'sociale-medier', 'online', 'koeb-i-spil', 'chatbots', 'mobning', 'youtube', 'aftaler', 'soevn', 'skaermtid', 'maerker', 'uhygge'] };
+const VIDEN_ORDEN = { smaa: ['de-mindste', 'skaermtid', 'sluk', 'hurtige-videoer', 'soevn', 'uhygge', 'aftaler', 'youtube', 'maerker', 'koeb-i-spil'],
+  mellem: ['skaermtid', 'sluk', 'passiv', 'aftaler', 'youtube', 'koeb-i-spil', 'online', 'maerker', 'soevn', 'uhygge', 'foerste-telefon', 'chatbots', 'mobning', 'sociale-medier'],
+  store: ['foerste-telefon', 'sociale-medier', 'spiller-for-meget', 'online', 'koeb-i-spil', 'chatbots', 'mobning', 'youtube', 'aftaler', 'soevn', 'skaermtid', 'maerker', 'uhygge'] };
 const videnOrder = age => { const o = VIDEN_ORDEN[!age ? 'mellem' : age <= 4 ? 'smaa' : age <= 8 ? 'mellem' : 'store']; return [...o.map(k => VIDEN.find(v => v.k === k)).filter(Boolean), ...VIDEN.filter(v => !o.includes(v.k) && (v.k !== 'de-mindste' || !age || age <= 5))]; };
 const TJEKKET = '14. dec. 2026';
 // Kort tal til forsiden for den valgte alder (fra Sundhedsstyrelsen og Børns Vilkår ovenfor).
@@ -946,19 +948,33 @@ const tal = x => esc(x).replace(/(\d+(?:[,.–-]\d+)?\s?(?:%|år|timer?|minutter
 const videnKort = v => v.afsnit.length < 2 ? '' : `<nav class="vkort" aria-label="På siden"><h2 class="display">På siden</h2><div class="vhop">${v.afsnit.map((a, i) => `<button type="button" class="chip" onclick="document.getElementById('va${i}').scrollIntoView({behavior:'smooth'})">${esc(a.h)}</button>`).join('')}</div></nav>`;
 function videnView(key) {
   const one = VIDEN.find(v => v.k === key);
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/viden" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Godt at vide'}</h1></header>
-  <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte svar på det, forældre spørger om.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${TJEKKET}.</p>
-  ${one ? videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}" id="va${i}" style="scroll-margin-top:16px"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
+  if (!one) return guiderView();
+  const tema = GUIDER.temaer.find(t => t[2].some(x => x[0] === key)), mere = VIDEN.filter(v => v !== one && tema?.[2].some(x => x[0] === v.k));
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/guider" aria-label="Alle guider" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${esc(one.t)}</h1></header>
+  <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${esc(one.kort)}${/[.?]$/.test(one.kort) ? '' : '.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${one.tjekket || TJEKKET}.</p>
+  ${videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}" id="va${i}" style="scroll-margin-top:16px"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
-      + `<section class="sec"><h2 class="display">Mere at vide</h2><div class="glist">${VIDEN.filter(v => v !== one).map(videnCard).join('')}</div></section>`
-    : `<div class="glist">${VIDEN.map(videnCard).join('')}</div>`}`;
-  document.title = `${one ? one.t : 'Godt at vide'} – skærmtjek`;
+      + (mere.length ? `<section class="sec"><h2 class="display">Mere om ${esc(tema[0].toLowerCase())}</h2></section><div class="glist">${mere.map(videnCard).join('')}</div>` : '')
+      + `<p style="margin:20px"><a class="flere" href="/#/guider">Se alle guider</a></p>`}`;
+  document.title = `${one.t} – skærmtjek`;
   window.scrollTo(0, 0);
+}
+// Guider (menupunkt): forældrenes spørgsmål samlet i temaer, opsætningsguiderne og linkene til Om.
+const guideHvem = () => bothAge() || !hasAge() ? 0 : getAge();
+function guiderView(hop) {
+  const age = guideHvem(), find = k => VIDEN.find(v => v.k === k);
+  app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px;line-height:1.05">Hvad er I i tvivl om?</h1><p class="muted" style="margin:8px 0 0;font-size:15px;line-height:1.5;max-width:560px">Korte svar til forældre fra bl.a. Sundhedsstyrelsen, Børns Vilkår og Medierådet. Der er link til kilden ved hvert svar.</p></header>
+  <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDER.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`).join('')}</div></section>
+  <div class="gtemaer">${GUIDER.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
+  <section class="sec gom"><h2 class="display">Om skærmtjek</h2><p><a href="/#/om">Hvem står bag</a><a href="/#/om/metode">Sådan vurderer vi</a><a href="/#/privatliv">Privatliv</a><a href="/#/tilgaengelighed">Tilgængelighed</a></p></section>`;
+  document.title = 'Guider til forældre – skærmtjek';
+  if (hop) document.getElementById(hop)?.scrollIntoView(); else window.scrollTo(0, 0);
 }
 function guideView(key) {
   const one = GUIDES.find(g => g.k === key);
+  if (!one) return guiderView('trygt');
   const list = one ? [one] : GUIDES;
-  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/guide" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Sæt enheden trygt op'}</h1></header>
+  app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/guider/trygt" aria-label="Alle guider" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)${one ? '' : ';display:none'}">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${one ? esc(one.t) : 'Sæt enheden trygt op'}</h1></header>
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${one ? esc(one.kort) + '.' : 'Korte trin for de mest brugte enheder og tjenester.'} Trinnene bygger på producentens egen hjælpeside, som der linkes til.</p>
   ${one ? list.map(g => `<section class="sec"><ol class="steps">${g.trin.map((t, i) => `<li><span aria-hidden="true">${i + 1}</span><p>${esc(t)}</p></li>`).join('')}</ol>
     <p class="src" style="margin:12px 0 0">Kilde: <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.kilde)}</a>${g.ekstra ? ` · <a href="${esc(g.ekstra.url)}" target="_blank" rel="noopener">${esc(g.ekstra.navn)}</a>` : ''}. Menuernes navne kan variere lidt efter version.</p></section>`).join('')
@@ -986,7 +1002,7 @@ function about() {
   <p>Ingen reklamer, ingen betaling fra udbydere, ingen affiliate-links og ingen sporing. Skærmtjek tjener ikke penge på, hvad du vælger.</p>
   <h2>Kontakt</h2>
   <p>Skriv til ${bag()}, eller brug "Meld en fejl" på hver titelside.</p>
-  <p><a href="/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/#/tilgaengelighed">Tilgængelighed</a> · <a href="/#/viden">Godt at vide</a></p>
+  <p><a href="/#/privatliv">Privatlivspolitik og cookies</a> · <a href="/#/tilgaengelighed">Tilgængelighed</a> · <a href="/#/guider">Guider til forældre</a></p>
   <h2>Rettigheder og kilder</h2>
   <p class="muted">Beskrivelser og billeder fra DR tilhører DR. App-ikoner, skærmbilleder og beskrivelser fra App Store tilhører de enkelte udviklere. Apple og App Store er varemærker tilhørende Apple Inc. Streamingdata: JustWatch. Film- og seriedata: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" style="display:inline-block;vertical-align:middle;margin-left:4px"><img src="/assets/tmdb.svg" alt="TMDB" width="40" height="40" style="display:block"></a> Skrifttyper: Inter og Bricolage Grotesque (SIL Open Font License). Opdateret ${fmtDate(DB.updated)}.</p>`);
 }
@@ -1043,14 +1059,14 @@ function route() {
   if (lp && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); SIDE_AGE = Math.min(MAX_AGE, Math.max(MIN_AGE, +lp[2])); return listView(lp[1]); }
   const m = location.pathname.match(/^\/titel\/([^/]+)/);
   const mv = location.pathname.match(/^\/viden\/([^/]+)/);
-  if (mv && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return videnView(mv[1]); }
+  if ((mv || /^\/guider\/?$/.test(location.pathname)) && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.dataset.nav === 'guider' ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current')); return mv ? videnView(mv[1]) : guiderView(); }
   if (m && !location.hash) { document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current')); return titleView(decodeURIComponent(m[1])); }
   if (SIDE.ukendt && !location.hash) return ukendtView();
   const [h0, qs] = location.hash.slice(1).split('?'); const h = h0 || '/'; const [, a, b] = h.split('/');
   const g = new URLSearchParams(qs || '').get('godt'); GODT = POS[g] ? g : '';
   document.querySelectorAll('[data-nav]').forEach(n => n.removeAttribute('aria-current'));
-  const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? 'om' : a === 'huskeliste' ? 'husk' : 'home'; document.querySelector(`[data-nav=${cur}]`).setAttribute('aria-current', 'page');
-  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'huskeliste') huskView(); else if (a === 'tjeneste') tjenesteView(b); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else home();
+  const cur = a === 'soeg' ? 'soeg' : a === 'om' || a === 'privatliv' || a === 'tilgaengelighed' ? '' : a === 'guider' || a === 'guide' || a === 'viden' ? 'guider' : a === 'huskeliste' ? 'husk' : 'home'; document.querySelector(`[data-nav="${cur}"]`)?.setAttribute('aria-current', 'page');
+  if (a === 't') titleView(b); else if (a === 'liste') listView(b); else if (a === 'soeg') searchView(decodeURIComponent(b || '')); else if (a === 'om') { about(); if (b === 'metode') document.getElementById('metode')?.scrollIntoView(); } else if (a === 'privatliv') privacy(); else if (a === 'huskeliste') huskView(); else if (a === 'tjeneste') tjenesteView(b); else if (a === 'tilgaengelighed') a11y(); else if (a === 'guide') guideView(b); else if (a === 'viden') videnView(b); else if (a === 'guider') guiderView(b); else home();
 }
 // Tip: gem siden som app (PO 15/12). Kun på mobil, fra andet besøg, ikke når den allerede kører som app, og aldrig igen efter luk.
 let installEv = null;

@@ -230,6 +230,14 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
   .page-title .tsrc a{color:inherit}
 }
 @media (min-width:1060px){.hylde{--n:6}}
+.gtop-l{margin:20px 20px 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.gtop{display:flex;flex-direction:column;gap:10px;padding:0 20px}.gtop a{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:22px;text-decoration:none;color:var(--ink);background:var(--sun)}.gtop a:nth-child(2){background:#F9B9A5}.gtop a:nth-child(3){background:#A9D8C8}.gtop b{font-size:21px;line-height:1.12}.gtop span{font-size:14px;line-height:1.4}
+.gtemaer{column-gap:14px;padding:28px 20px 0}.gtema{border-radius:22px;padding:16px 18px 8px;margin:0 0 14px;break-inside:avoid;scroll-margin-top:80px}.gtema.hvid{background:var(--card)}.gtema p{margin:0 0 8px;font-size:14px}.gtema h2{margin:0 0 4px;font-size:19px}
+.gtema a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 0;border-top:1px solid rgba(30,42,36,.13);color:var(--ink);text-decoration:none;font-size:15.5px;font-weight:600;line-height:1.3}.gtema a span{font-size:22px;line-height:1}
+.gtema.sun{background:var(--sun-soft)}.gtema.groen{background:var(--green-soft)}.gtema.koral{background:var(--coral-soft)}.gtema.lilla{background:#ECE7F8}
+.gom p{display:flex;flex-wrap:wrap;gap:2px 20px;margin:0}.gom a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600}
+@media (min-width:720px){.gtop{display:grid;grid-template-columns:repeat(3,1fr)}.gtemaer{columns:2}}
+@media (min-width:1060px){.gtemaer{columns:3}}
 .seo{padding:24px 20px;line-height:1.55;max-width:720px}.seo h1{font-family:'Bricolage Grotesque',sans-serif;font-size:34px;margin:8px 0}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 </style>
@@ -240,10 +248,11 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 <a href="/#/" data-nav="home" onclick="return window.goHome ? goHome(event) : true"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>Udvalg</a>
 <a href="/#/soeg" data-nav="soeg"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Søg</a>
 <a href="/#/huskeliste" data-nav="husk"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0112 6a5 5 0 019.2 5C19 15.6 12 20 12 20z"/></svg>Huskeliste</a>
-<a href="/#/om" data-nav="om"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Om</a>
+<a href="/guider/" data-nav="guider" onclick="if(location.pathname==='/'){location.hash='#/guider';return false}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/></svg>Guider</a>
 </nav>
 <script src="/svaerhed.js" defer></script>
 <script src="/familie.js" defer></script>
+<script src="/guider.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>
