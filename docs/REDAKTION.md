@@ -32,7 +32,7 @@ Besluttet 29. december 2026. Ejeren har overladt valget af strategi til Claude: 
 | Spil til konsol og pc | Række i `v2.daekningsliste`, hent med metoden i `supabase/data/20261219-pegi-via-pgnet.sql` | PEGI |
 | Mobilspil og apps | App-id i `WATCHLIST` eller `SMAABOERN` i `appstore-sync`. Kør den og derefter `?side=1` | App Store-siden (Apples API giver gamle aldre som 12+) |
 | Film og serier | `v2-tmdb-discover?ids=movie:123,tv:456` eller must-have-listen | Medierådet eller DR, ellers nabolandene |
-| YouTube-kanaler | Række i `v2.daekningsliste` med `@navn` | YouTubes eget mærke |
+| YouTube-kanaler | Række i `v2.daekningsliste` med `@navn`, og en øvre alder med kilde i `beta/kanaler.js` | YouTubes eget mærke |
 
 Derefter resumé (`v2.r2_set`), `v2.qa_run()`, `v2-billeder` og `export-site`. Et færdigt eksempel er `supabase/data/20261229-aktuelle-titler.sql`. Alt, der skrives i databasen, ligger i en commit først.
 

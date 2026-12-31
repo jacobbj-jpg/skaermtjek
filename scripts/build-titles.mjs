@@ -61,13 +61,15 @@ function appKortNavne(src) {
   if (m.some((x) => !x) || !f) return () => {}; // fejler aldrig: så bruges butiksnavnene
   return new Function(`${m.join('\n')}\n${f}\nreturn setKortNavne;`)();
 }
+let uenig = () => false; // sættes fra app.js (uenigAlder), når den er læst
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
-  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
+  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'navnAlder', 'ALDER_SET', 'uenigAlder', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
   const merge = pick(/^function mergeW\(it\) \{[\s\S]*?\n\}/m);
-  return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister };`)();
+  return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister, uenigAlder };`)();
 }
 function ageText(it) {
+  if (uenig(it)) return `Alderen er uklar: navnet og App Stores målalder (${it.mr[0]}–${it.mr[1]} år) passer ikke sammen`;
   const r = it.k === 'app' ? it.e?.app?.maalalder : null;
   if (r) return r[1] >= 99 ? `Lavet til børn og voksne fra ${r[0]} år` : `Lavet til ${r[0]}–${r[1]} år`;
   // Sociale medier: tjenestens egen grænse er mindst lige så høj som App Stores mærke og er den, der gælder.
@@ -118,7 +120,9 @@ try {
   if (!process.env.KATALOG_FILE && !(items?.length > 200)) throw new Error(`kataloget har kun ${items?.length ?? 0} titler`);
   const appSrc = await readFile('beta/app.js', 'utf8');
   await import('../beta/svaerhed.js'); // sætter globalThis.SVAERHED, som appens fits() bruger
+  await import('../beta/kanaler.js');
   appKortNavne(appSrc)(items);
+  uenig = appFns(appSrc).uenigAlder;
   // Vidensider og noten om 15-årsgrænsen skrives kun ét sted: i app.js.
   const blk = appSrc.slice(appSrc.indexOf('const SMLOV ='), appSrc.indexOf('const TJEKKET'));
   const { VIDEN, SMLOV, smlovEgen } = new Function(`${blk}; return { VIDEN, SMLOV, smlovEgen };`)();
