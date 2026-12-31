@@ -1,6 +1,6 @@
 // Enkel service worker: appen virker offline med seneste data.
-const CACHE = 'skaermtjek-v94';
-const SHELL = ['/', '/app.js', '/familie.js', '/svaerhed.js', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'skaermtjek-v95';
+const SHELL = ['/', '/app.js', '/familie.js', '/svaerhed.js', '/kanaler.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

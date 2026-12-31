@@ -1,4 +1,6 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v30: spil med både PEGI og App Store-mærke og en konsol- eller pc-udgave (Minecraft, Among Us!, Fortnite): a = PEGI, aa = App Stores alder.
+//      PEGI gælder på konsol og pc, App Stores mærke på iPhone og iPad. Appen viser begge. v2.titles.min_age er fortsat App Stores alder.
 // v29: + av (brugernes bedømmelse i App Store: gennemsnit af 5, antal, link, hentet). Kun visning, påvirker ikke dommen.
 // v28: som v27 (udgivet fra PR #26 og deployet 17/12, nu også i main).
 // v27: tidsgrænse på billed-hashing (5 s pr. billede, 60 s i alt) + tider i sync_runs.
@@ -90,6 +92,7 @@ Deno.serve(async () => {
         (select f.value from v2.facts f where f.title_id=t.id and f.field='dr_afsnit' order by f.fetched_at desc limit 1) as af2,
         (select jsonb_build_array(f.value->>'tekst', f.source_url) from v2.facts f where f.title_id=t.id and f.field='beskrivelse' and f.source='IGDB' limit 1) as ig2,
         (select f.value from v2.facts f where f.title_id=t.id and f.field='twitch' order by f.fetched_at desc limit 1) as tw2,
+        (select (f.value->>'alder')::int from v2.facts f where f.title_id=t.id and f.field='pegi' and f.source='PEGI' and f.value->>'alder' ~ '^[0-9]+$' order by f.fetched_at desc limit 1) as pegi,
         greatest(t.updated_at, r.created_at, e.created_at) as checked
       from v2.titles t left join v2.ai_ratings r on r.title_id=t.id left join v2.enrichment e on e.title_id=t.id
       where t.status = 'godkendt' order by t.created_at, t.id`;
@@ -136,11 +139,13 @@ Deno.serve(async () => {
       const base = strengere ? dk : r.min_age;
       const nAlder = r.nord?.alder == null ? null : (base == null && dk == null ? r.nord.alder : Math.min(7, r.nord.alder));
       const nord = (r.kind === "film" || r.kind === "serie") && !(base > 0) && nAlder > 0 ? r.nord : null;
-      const alder = nord ? nAlder : base;
-      const asrc = nord ? `${base == null && dk == null ? "Ingen dansk mærkning" : "Tilladt for alle i DK"}, men nabolandene sætter højere alder: ${nord.tekst} (via TMDB)` : strengere ? `Dansk mærkning via TMDB · DR: ${r.min_age ? r.min_age + "+" : "alle"}` : r.age_source;
+      const beggeMaerker = r.kind === "spil" && r.pegi != null && base != null && /^App Store/.test(r.age_source || "") && r.pegi !== base
+        && (r.platforms || []).some((p: any) => ["nintendo", "playstation", "xbox", "pc"].includes(p.p));
+      const alder = beggeMaerker ? r.pegi : nord ? nAlder : base;
+      const asrc = beggeMaerker ? `PEGI ${r.pegi} · App Store ${base}+` : nord ? `${base == null && dk == null ? "Ingen dansk mærkning" : "Tilladt for alle i DK"}, men nabolandene sætter højere alder: ${nord.tekst} (via TMDB)` : strengere ? `Dansk mærkning via TMDB · DR: ${r.min_age ? r.min_age + "+" : "alle"}` : r.age_source;
       const bil = r.bil && r.bil.url ? r.bil : null;
       return {
-        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: alder, as: asrc,
+        id: r.id.slice(0, 8), sl, k: r.kind, t: r.title_da, o: r.original_title || undefined, a: alder, as: asrc, aa: beggeMaerker ? base : undefined,
         d: (r.description || "").slice(0, r.kind === "app" || r.kind === "spil" ? 1200 : 400), ds: r.description_source, s: r.summary || undefined,
         w: r.watch ? K.map((k) => lv(r.watch, k)) : undefined,
         wg: r.watch ? K.map((k) => why(r.watch, k)) : undefined,

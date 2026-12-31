@@ -1,5 +1,5 @@
 {
-  "om": "Håndtjekkede titler fra v2.facitliste (tjekket 14. dec 2026). watch-rækkefølge: uhygge, vold, sprog, koeb_reklamer, kontakt_fremmede. null = ikke vurderet. Opdatér filen, når v2.facitliste ændres. Film og serier har ingen forventet tjeneste: hvor de kan ses, skifter og tjekkes hver dag af v2-streaming og dr-catalog-sync.",
+  "om": "Håndtjekkede titler fra v2.facitliste (tjekket 14. dec 2026). watch-rækkefølge: uhygge, vold, sprog, koeb_reklamer, kontakt_fremmede. null = ikke vurderet. Opdatér filen, når v2.facitliste ændres. Undtagelse: Minecraft og Among Us! står her med PEGI 7, som siden viser, men med App Stores 9 i v2.facitliste, fordi den sammenlignes med v2.titles.min_age. Film og serier har ingen forventet tjeneste: hvor de kan ses, skifter og tjekkes hver dag af v2-streaming og dr-catalog-sync.",
   "titler": [
     ["app", "120 ord - læsetræning", 4, [null, null, null, 0, null], ["appstore"]],
     ["app", "Dr. Panda Hospital", 4, [null, null, null, null, null], ["appstore"]],
@@ -47,9 +47,9 @@
     ["serie", "Spidey og hans fantastiske venner", 0, [null, 1, null, null, null], []],
     ["serie", "Svampebob Firkant", 0, [null, null, null, null, null], []],
     ["serie", "Tintin", 0, [null, 1, null, null, null], []],
-    ["spil", "Among Us!", 9, [1, 1, null, 2, 2], ["appstore"]],
+    ["spil", "Among Us!", 7, [1, 1, null, 2, 2], ["appstore"]],
     ["spil", "Brawl Stars", 13, [null, 1, null, 2, 2], ["appstore"]],
-    ["spil", "Minecraft", 9, [1, 1, null, 1, 2], ["appstore"]],
+    ["spil", "Minecraft", 7, [1, 1, null, 1, 2], ["appstore"]],
     ["spil", "Roblox", 13, [1, 2, null, 2, 2], ["appstore"]]
   ]
 }
