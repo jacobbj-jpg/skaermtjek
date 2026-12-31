@@ -10,6 +10,8 @@
   const alder = it => { const r = range(it); if (r) return spaend(r); return /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : it.a == null ? '' : eff(it) === 0 ? 'Til alle' : `Fra ${eff(it)} år`; };
   // Sprog er en oplysning, ikke et forbehold.
   const erSprog = n => /^engelsk$|ikke på dansk/i.test(`${n.titel}`) || /^Appen er ikke på dansk/.test(n.tekst || '');
+  // Kildens korte grund til køb/reklamer uden kildenavnet i parentes. Er den lang, bruges den neutrale tekst.
+  const kortGrund = g => { const t = String(g || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^PEGI( \d+)?:? (for )?/, '').trim(); return t && t.length <= 22 ? t[0].toUpperCase() + t.slice(1) : 'Køb eller reklamer'; };
   // Feltet regnes KUN ud af gemte felter. Rød: over barnets alder. Gul: mindst ét kendt forbehold.
   // Grå: det vigtigste er ikke vurderet. Grøn: kun når det vigtigste er vurderet, og der intet er. Manglende data er aldrig grøn.
   function felt(it, age) {
@@ -20,7 +22,7 @@
     const navne = [[0, 'uhygge'], [1, 'vold'], [2, 'groft sprog']], staerk = navne.filter(([i]) => w[i] === 2), lidt = navne.filter(([i]) => w[i] === 1);
     const og = a => a.map(x => x[1]).join(' og ');
     if (staerk.length) fund.push(`Tydelig ${og(staerk)}`); else if (lidt.length) fund.push(`Lidt ${og(lidt)}`);
-    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push((it.wg || [])[3] || 'Køb eller reklamer');
+    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push(kortGrund((it.wg || [])[3]));
     if (w[4] >= 1) fund.push('Kontakt med andre');
     if (!fund.length && op.length) fund.push(op[0].titel);
     if (!fund.length && v.icon === '♥') fund.push(v.sub);
