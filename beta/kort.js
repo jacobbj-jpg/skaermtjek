@@ -27,7 +27,8 @@
     if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push(kortGrund((it.wg || [])[3]));
     if (w[4] >= 1) fund.push('Kontakt med andre');
     if (!fund.length && op.length) fund.push(op[0].titel);
-    if (!fund.length && v.icon === '♥') fund.push(v.sub);
+    // Kort mærke på forsiden; hele forklaringen (v.sub) står på bagsiden.
+    if (!fund.length && v.icon === '♥') fund.push(age <= 5 && it.nm && it.nm[0] > age ? `Fra ${it.nm[0]} år i ${String(it.nm[1]).split(' ')[0]}` : /hjælp fra en voksen/.test(v.sub) ? 'Kræver hjælp fra en voksen' : v.sub.length <= 30 ? v.sub : 'Se sammen første gang');
     if (fund.length) return { c: 'gul', ic: '!', t: fund.slice(0, 2).join(' · ') };
     if (se && (w[0] == null || w[1] == null)) return { c: 'graa', ic: '?', t: 'Uhygge og vold er ikke vurderet', m: 'Vi har ingen kilde, der siger noget om det. Det betyder ikke, at der ikke er noget.' };
     if (!se && w[3] == null) return { c: 'graa', ic: '?', t: it.kb === false ? 'Reklamer er ikke vurderet' : 'Køb og reklamer er ikke vurderet', m: it.kb === false ? 'App Store siger, at der ikke er køb i appen. Vi har ingen oplysning om reklamer.' : 'Vi har ingen kilde, der siger noget om det.' };
