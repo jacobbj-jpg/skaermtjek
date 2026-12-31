@@ -41,8 +41,8 @@
     return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
   }
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i>${esc(f.t)}</span>`;
-  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}"><span class="nart">${billede(it)}${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}</span>
-    <span class="nbody"><img class="nton" src="${esc(it.img || '')}" alt=""><b>${esc(navn(it))}</b><small>${esc(meta(it))}</small><span class="nlinje">${esc(it.s || it.e?.kort || '')}</span>${feltHtml(felt(it, age))}<span class="nfod"><span>${esc(hvor(it))}</span><span>${esc(alder(it))}</span></span></span></a>`;
+  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}"><span class="nart">${billede(it)}${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}</span>
+    <span class="nbody"><img class="nton" src="${esc(it.img || '')}" alt=""><b>${esc(navn(it))}</b><small>${esc([meta(it), hvor(it)].filter(Boolean).join(' · '))}</small><span class="nlinje">${esc(it.s || it.e?.kort || '')}</span>${feltHtml(felt(it, age))}</span></a>`;
 
   function hurtigtKig(it) {
     const age = getAge(), v = verdict(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
