@@ -5,7 +5,7 @@ Ejeren er ikke udvikler. Forklar kort og på dansk, hvad du gør, og vis, at det
 
 ## Regler (vigtigst først)
 
-1. **Fakta kommer fra navngivne kilder, aldrig fra AI.** Hvert faktum har kilde og dato (`v2.facts`). AI må ikke skrive aldersgrænser, beskrivelser eller andre fakta, der vises for forældre.
+1. **Fakta kommer fra navngivne kilder, aldrig fra AI.** Det gælder titel, år, alder, tjeneste, pris, køb, varighed, medvirkende og niveauer for uhygge, vold og sprog. Hvert faktum har kilde og dato (`v2.facts`). AI må kun omskrive titlens egen gemte kildetekst til korte beskrivelser og foreslå spørgsmål til "Snak om det". Teksten skrives på forhånd, tjekkes mod kilden og mærkes "AI, ud fra kilden" med link. Mangler en kilde, står der "Ikke vurderet" (ejeren 31/12-2026: hellere undlade end gætte).
 2. **Netlify bygger kun produktion, når commit-beskeden indeholder `[udgiv]`** (eller "Månedlig genopbygning"). Netlify Free giver 300 credits/md, og hver udgivelse koster 15. Skriv ALDRIG `[udgiv]` i en commit, medmindre ejeren beder om det. Normalt går ændringer live ved den ugentlige udgivelse mandag. Se `scripts/netlify-ignore.sh`.
 3. **Tæl service workerens version op** (`CACHE` i `beta/sw.js`, fx `skaermtjek-beta-v67` til `v68`), når `beta/app.js`, `beta/index.html` eller andre filer i appens shell ændres. Ellers ser brugerne den gamle udgave.
 4. **Intet deployes til Supabase, før det ligger i en commit.** Edge functions ligger i `supabase/functions/<navn>/index.ts`. Databaseændringer skal fremover ligge som migrationer i `supabase/migrations/`.

@@ -7,7 +7,7 @@
   const meta = it => [TYPE[it.k], it.vm ? (it.k === 'serie' ? `afsnit på ${it.vm} min.` : tid(it.vm)) : (it.k === 'app' || it.k === 'spil') && it.pr ? (isFree(it) ? 'gratis at hente' : it.pr) : ''].filter(Boolean).join(' · ');
   const godt = it => (it.e?.situationer || [])[0] || POS[(it.p || [])[0]] || '';
   const hvor = it => { const p = (it.pl || [])[0]; return p ? svc(p.p) + (/gratis/.test(PLATFORM[p.p] || '') ? ' · gratis' : '') : ''; };
-  const alder = it => { const r = range(it); if (r) return spaend(r); return /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : it.a === 0 ? 'Til alle' : it.a == null ? '' : `Fra ${eff(it)} år`; };
+  const alder = it => { const r = range(it); if (r) return spaend(r); return /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : it.a == null ? '' : eff(it) === 0 ? 'Til alle' : `Fra ${eff(it)} år`; };
   // Sprog er en oplysning, ikke et forbehold.
   const erSprog = n => /^engelsk$|ikke på dansk/i.test(`${n.titel}`) || /^Appen er ikke på dansk/.test(n.tekst || '');
   // Feltet regnes KUN ud af gemte felter. Rød: over barnets alder. Gul: mindst ét kendt forbehold.
@@ -20,7 +20,7 @@
     const navne = [[0, 'uhygge'], [1, 'vold'], [2, 'groft sprog']], staerk = navne.filter(([i]) => w[i] === 2), lidt = navne.filter(([i]) => w[i] === 1);
     const og = a => a.map(x => x[1]).join(' og ');
     if (staerk.length) fund.push(`Tydelig ${og(staerk)}`); else if (lidt.length) fund.push(`Lidt ${og(lidt)}`);
-    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push(it.kb === false ? 'Reklamer' : 'Køb eller reklamer');
+    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push((it.wg || [])[3] || 'Køb eller reklamer');
     if (w[4] >= 1) fund.push('Kontakt med andre');
     if (!fund.length && op.length) fund.push(op[0].titel);
     if (!fund.length && v.icon === '♥') fund.push(v.sub);
@@ -43,7 +43,7 @@
   const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
   const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
   // Forsiden på hylden: lille kort, så man ser flere ad gangen. Billede, alder, titel, type og feltet med forbeholdet.
-  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" aria-label="${esc(navn(it))}. Vend kortet og læs mere">${forside(it)}<span class="nskyg"></span>${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<span class="nvend">${VEND}</span>
+  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span>${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<span class="nvend" aria-hidden="true">${VEND}</span>
     <span class="ntxt"><b>${esc(navn(it))}</b><small>${esc(meta(it))}</small>${feltHtml(felt(it, age))}</span></a>`;
   // Bredt billede til bagsiden: scenebilledet (film/serier) eller skærmbilleder fra App Store.
   function bred(it) {
@@ -62,10 +62,10 @@
     [0, 1, 2].forEach(i => p(WATCH[i], w[i], '', wg[i]));
     if (!se) {
       if (w[3] == null && it.kb != null) p('Køb', it.kb ? 1 : 0, it.kb ? 'Køb i appen' : 'Ingen køb', 'Ifølge App Store. Reklamer er ikke vurderet.');
-      else p('Køb og reklamer', w[3], it.kb === true && w[3] === 1 ? 'Køb i appen' : '', wg[3]);
+      else p('Køb og reklamer', it.kb === true ? Math.max(1, w[3] ?? 1) : w[3], it.kb === true && !(w[3] > 1) ? 'Køb i appen' : '', wg[3]);
       p('Kontakt med andre', w[4], '', wg[4]);
       const pv = it.ap?.pv;
-      if (!pv) p('Persondata', null);
+      if (!pv || !pv.some(x => /^Data (Used to Track You|Linked to You|Not Linked to You|Not Collected)$/.test(x))) p('Persondata', null);
       else if (pv.includes('Data Used to Track You')) p('Persondata', 2, 'Følger på tværs', 'Udvikleren oplyser i App Store, at data bruges til at følge brugeren på tværs af apps og sider.');
       else if (pv.some(x => /Linked/.test(x))) p('Persondata', 1, 'Indsamler data', 'Udvikleren oplyser i App Store, at appen indsamler data' + (pv.includes('Data Linked to You') ? ', der er knyttet til brugeren.' : ', som ikke er knyttet til brugeren.'));
       else p('Persondata', 0, 'Indsamler ikke', 'Udvikleren oplyser i App Store, at appen ikke indsamler data.');
@@ -87,7 +87,7 @@
   }
   function bagside(it) {
     const age = getAge(), v = verdict(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
-    const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || [])[0];
+    const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || []).find(x => x.p === 'appstore' && x.url);
     const hTekst = T?.h || e.kort || it.s || '', dele = /^(.+?[.!?])\s+(.+)$/s.exec(hTekst) || [0, hTekst, ''];
     const kilde = T?.k ? `<a href="${esc(T.u)}" target="_blank" rel="noopener">${esc(T.k)}</a>${T.l ? `, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.da" target="_blank" rel="noopener">${T.l}</a>` : ''}` : app && p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">udviklerens tekst i App Store</a>` : esc((it.src || []).join(', '));
     const guider = [...videnFor(it).slice(0, 2).map(v => [`/viden/${v.k}/`, v.t]), ...guidesFor(it).slice(0, 2).map(g => [`/#/guide/${g.k}`, 'Guide: ' + g.t])];
@@ -116,7 +116,7 @@
       const tabs = [...bag.querySelectorAll('[role=tab]')], panel = bag.querySelector('.npanel');
       tabs.forEach((b, i) => { b.onclick = () => { tabs.forEach(x => x.setAttribute('aria-selected', x === b)); panel.innerHTML = faner[i][1]; panel.scrollTop = 0; };
         
-        b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (tabs[n]) { ev.stopPropagation(); tabs[n].focus(); tabs[n].click(); } }; });
+        b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (/^Arrow(Left|Right)$/.test(ev.key)) ev.stopPropagation(); if (tabs[n]) { tabs[n].focus(); tabs[n].click(); } }; });
       panel.onclick = ev => { const m = ev.target.closest('.nm'); if (!m) return; const g = panel.querySelector('.ngrund'), til = m.getAttribute('aria-pressed') !== 'true'; panel.querySelectorAll('.nm').forEach(x => x.setAttribute('aria-pressed', x === m && til)); g.hidden = !til; g.innerHTML = `<b>${esc(m.dataset.n)}:</b> ${esc(m.dataset.g)}`; };
       bag.querySelector('.nluk').onclick = luk;
       bag.querySelectorAll('[data-gaa]').forEach(b => { const n = kort[kort.indexOf(cur) + +b.dataset.gaa]; b.disabled = !n; b.onclick = () => gaa(+b.dataset.gaa); }); };
@@ -126,7 +126,7 @@
       try { await hent(DB.alle.find(x => x.id === n.dataset.nyt)); } catch { skifter = false; return; }
       skifter = false; if (!d.isConnected) return; cur.style.visibility = ''; cur = n; { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } cur.style.visibility = 'hidden'; fyld();
       if (!rolig()) bag.animate([{ opacity: 0, transform: `rotateY(180deg) translateX(${dx * 46}px)` }, { opacity: 1, transform: 'rotateY(180deg)' }], { duration: 240, easing: 'ease-out' });
-      bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`)?.focus() || bag.querySelector('.nluk').focus(); }
+      (bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`) || bag.querySelector('.nluk')).focus(); }
     let lukker = false;
     function luk() { if (lukker) return; lukker = true; const slut = () => { document.documentElement.classList.remove('nlaas'); cur.style.visibility = ''; d.close(); d.remove(); cur.focus({ preventScroll: true }); };
       if (rolig()) return slut(); d.classList.remove('aaben'); st.style.transform = fra(); fl.style.transform = ''; setTimeout(slut, 520); }
@@ -135,7 +135,7 @@
     cur.style.visibility = 'hidden'; st.style.transform = 'none'; fl.style.transform = 'rotateY(180deg)'; d.classList.add('aaben'); setTimeout(() => d.style.setProperty('--d', '0s'), 1100);
     d.addEventListener('cancel', ev => { ev.preventDefault(); luk(); });
     d.addEventListener('click', ev => { if (ev.target === d) luk(); });
-    d.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') gaa(1); if (ev.key === 'ArrowLeft') gaa(-1); });
+    d.addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return; if (ev.key === 'ArrowRight') gaa(1); if (ev.key === 'ArrowLeft') gaa(-1); });
     let x0 = null, y0 = 0; d.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; }, { passive: true });
     d.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0, dy = ev.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) gaa(dx < 0 ? 1 : -1); }, { passive: true });
     d.addEventListener('click', ev => { const a = ev.target.closest('a[href]'); if (a && !a.target) { cur.style.visibility = ''; d.close(); d.remove(); document.documentElement.classList.remove('nlaas'); } }, true);
