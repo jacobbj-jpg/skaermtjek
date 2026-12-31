@@ -1,5 +1,5 @@
 // Guider til forældre (31/12-2026): temaerne på /guider/ og de nyeste artikler. De første 13 artikler ligger i VIDEN i app.js.
-// Alle artikler har adressen /viden/<k>/. Regel: kun det, kilderne selv siger, med link og dato. Ingen egne råd.
+// Alle artikler har adressen /viden/<k>/. Regel: kun det, kilderne selv siger, med link og dato. Ingen egne råd. Kildetjek 31/12-2026: hver påstand er holdt op mod kildens ordlyd.
 (() => {
   const SDU = ['SDU for Sundhedsstyrelsen: Skærmtid, fysisk aktivitet og stillesiddende tid (2020)', 'https://sst.dk/-/media/Udgivelser/2020/Digital-sundhed/Skaermtid-og-hhv-fysisk-aktivitet-og-stillesiddende-tid.ashx'];
   const SSTR = ['Sundhedsstyrelsen: Skærmbrug i fritiden', 'https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm/skaermbrug-i-fritiden-saadan-kan-du-goere'];
@@ -17,13 +17,13 @@
     { k:'passiv', t:'Bliver børn passive af skærm?', kort:'Det ved man om skærm og bevægelse, og sådan får I mere aktiv skærmtid', ikon:'↯', tjekket:T,
       afsnit:[
         { h:'Det ved man', p:['Børn, der bruger mere skærm, sidder også lidt mere stille. Sammenhængen er svag, og forskerne kalder den usikker.', 'For bevægelse finder studierne enten ingen sikker sammenhæng eller en svag: mere skærm og lidt mindre bevægelse.', 'Spil, hvor man bevæger sig foran skærmen, får ikke børn til at bevæge sig mere i alt.'], kilder:[SDU] },
-        { h:'Der er forskel på skærm', p:['Børns Vilkår skelner mellem passiv underholdning og aktiv leg, og råder til at vælge det aktive og kreative først.', 'De advarer især mod korte videoer, som en algoritme vælger, fordi de holder barnet fast.'], kilder:[BV('3-6'), BV('6-9')] },
+        { h:'Der er forskel på skærm', p:['Børns Vilkår skelner mellem passiv underholdning og aktiv leg, og råder til at vælge det aktive og kreative først.', 'De fraråder passiv skærm, som en algoritme styrer, fx korte videoer, fordi det holder barnet fast.'], kilder:[BV('3-6'), BV('6-9')] },
         { h:'Det kan I gøre', p:['Hjælp barnet med at bevæge sig mindst 60 minutter hver dag. Det gælder fra 5 til 17 år.', 'Vælg videoer, hvor de mindste selv er med, fx dans og rytmik.', 'Lad ikke skærmen tage tiden fra leg og bevægelse.', 'Hjælp barnet med at mødes med vennerne, også uden for skærmen.'], kilder:[SSTR, BV('3-6')] },
       ] },
     { k:'sluk', t:'Når skærmen skal slukkes', kort:'Derfor ender det tit i en konflikt, og det kan hjælpe', ikon:'⏻', tjekket:T,
       afsnit:[
-        { h:'I er ikke alene', p:['82 % af forældre til børn på 6–12 år havde konflikter med barnet om digitale medier i en undersøgelse fra 2021. Oftest handlede det om tiden.', 'Mange børn på 5–6 år bliver vrede, kede af det eller keder sig, når de skal slukke.'], kilder:[KONF, SMAA] },
-        { h:'Det kan I gøre, når der skal slukkes', p:['Vis, at du forstår barnets følelser, og tilbyd noget, I kan lave sammen bagefter.', 'Sig det roligt. Det foreslår børnene selv.', 'Stop et naturligt sted, fx når afsnittet eller kampen er slut, i stedet for midt i det hele.', 'Slå autoplay fra, så det næste afsnit ikke starter af sig selv.'], kilder:[SMAA, BV('3-6'), GAMER] },
+        { h:'I er ikke alene', p:['82 % af forældre til børn på 6–12 år havde konflikter med barnet om digitale medier i en undersøgelse fra 2021. Oftest handlede det om tiden.', 'Flere børn på 4–6 år fortalte i interviews, at de blev vrede, kede af det eller kedede sig, da de skulle slukke.'], kilder:[KONF, SMAA] },
+        { h:'Det kan I gøre, når der skal slukkes', p:['Vis, at du forstår barnets følelser, og tilbyd noget, I kan lave sammen bagefter.', 'Sig det roligt. Det siger et af børnene selv i undersøgelsen.', 'Stop et naturligt sted, fx når afsnittet eller kampen er slut, i stedet for midt i det hele.', 'Slå autoplay fra, så det næste afsnit ikke starter af sig selv.'], kilder:[SMAA, BV('3-6'), GAMER] },
         { h:'Aftal det på forhånd', p:['Aftal med barnet, hvor mange spil eller runder det må spille ad gangen.', 'Aftal faste skærmfri tider, der gælder hele familien, også de voksne.'], kilder:[BV('6-9'), KONF] },
       ] },
     { k:'forskning', t:'Er skærm skadeligt for børn?', kort:'Hvad et dansk forsøg med 89 familier viser, og hvad det ikke viser', ikon:'?', tjekket:T,
@@ -41,7 +41,7 @@
     { k:'hurtige-videoer', t:'Hurtige børnevideoer', kort:'Gør de børn urolige? Det ved man, og det ved man ikke', ikon:'»', tjekket:T,
       afsnit:[
         { h:'Det ved man, og det ved man ikke', p:['Forskere har samlet 15 forsøg med 1.855 børn på 2–7 år. Resultaterne om hurtigt tv og børns opmærksomhed peger i hver sin retning.', 'Forsøgene måler kun, hvad der sker lige bagefter. De siger ikke noget om, hvad der sker på længere sigt.'], kilder:[TEMPO] },
-        { h:'De mindste kan have svært ved tempoet', p:['Hurtige klip, høj lyd og pludselige skift virker ekstra voldsomt på børn på 3–5 år.'], kilder:[GYS] },
+        { h:'De mindste kan have svært ved tempoet', p:['Medierådet skriver om film, at højt tempo, høj lyd og hurtige klip kan virke skræmmende.','Pludselige skift i billede og lyd virker ekstra voldsomt på de yngste.'], kilder:[GYS] },
         { h:'Det kan I gøre', p:['Slå autoplay fra, og stop, når videoen er slut.', 'Vælg selv videoen, i stedet for at lade en algoritme vælge den næste.', 'Hold tiden kort: højst 45 minutter om dagen for børn på 3–6 år.'], kilder:[BV('3-6')] },
       ] },
   ];
