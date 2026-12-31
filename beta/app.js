@@ -952,7 +952,7 @@ const VIDEN = [
     ] },
 ];
 // De nyeste artikler og temaerne på /guider/ ligger i guider.js.
-const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [], forside: () => '', tegning: () => '' }; // uden guider.js virker resten af appen stadig
+const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [], forside: () => '', tegning: () => '', sogetitel: {} }; // uden guider.js virker resten af appen stadig
 VIDEN.push(...GUIDE.nye);
 // Vidensider, der passer til en titel: sociale medier, online spil, uhygge for de mindste.
 const AIBOT = /chatgpt|gemini|copilot|character\.ai|snapchat|my ai|replika|talkie/i;
@@ -985,7 +985,7 @@ function videnView(key) {
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
       + (mere.length ? `<section class="sec"><h2 class="display">Mere om ${esc(tema[0].toLowerCase())}</h2></section><div class="glist">${mere.map(videnCard).join('')}</div>` : '')
       + `<p style="margin:20px"><a class="flere" href="/#/guider">Se alle guider</a></p>`}`;
-  document.title = `${one.t} – skærmtjek`;
+  document.title = `${GUIDE.sogetitel[one.k] || one.t} | skærmtjek`;
   window.scrollTo(0, 0);
 }
 // Guider (menupunkt): forældrenes spørgsmål samlet i temaer, opsætningsguiderne og linkene til Om.
@@ -996,7 +996,7 @@ function guiderView(hop) {
   <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDE.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span>${GUIDE.tegning(v.k)}</a>`).join('')}</div></section>
   <div class="gtemaer">${GUIDE.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
   <section class="sec gom"><h2 class="display">Om skærmtjek</h2><p><a href="/#/om">Hvem står bag</a><a href="/#/om/metode">Sådan vurderer vi</a><a href="/#/privatliv">Privatliv</a><a href="/#/tilgaengelighed">Tilgængelighed</a></p></section>`;
-  document.title = 'Guider til forældre – skærmtjek';
+  document.title = 'Guider til forældre om børn og skærm | skærmtjek';
   if (hop) document.getElementById(hop)?.scrollIntoView(); else window.scrollTo(0, 0);
 }
 function guideView(key) {
