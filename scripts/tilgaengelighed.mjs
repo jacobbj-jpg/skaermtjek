@@ -32,6 +32,8 @@ const SIDER = [
   ['Søgning uden resultat', '/#/soeg/xqzxqz', 6],
   ['Liste', '/#/liste/se', 6],
   ['Huskeliste', '/#/huskeliste', 6],
+  ['Guider', '/#/guider', 6],
+  ['Guide', '/#/viden/passiv', 6],
   ['Om', '/#/om', 6],
   ['Privatliv', '/#/privatliv', 6],
   ['Ukendt adresse', '/findes-ikke/', 6],

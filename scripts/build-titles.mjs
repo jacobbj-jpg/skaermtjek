@@ -119,6 +119,7 @@ try {
   const { items } = data;
   if (!process.env.KATALOG_FILE && !(items?.length > 200)) throw new Error(`kataloget har kun ${items?.length ?? 0} titler`);
   const appSrc = await readFile('beta/app.js', 'utf8');
+  await import('../beta/guider.js'); // sætter globalThis.GUIDER: de nyeste guider og temaerne
   await import('../beta/svaerhed.js'); // sætter globalThis.SVAERHED, som appens fits() bruger
   await import('../beta/kanaler.js');
   appKortNavne(appSrc)(items);
@@ -176,18 +177,33 @@ try {
   // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
   await rm('beta/viden', { recursive: true, force: true });
   for (const v of VIDEN) {
-    const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Med kilder fra Sundhedsstyrelsen, Børns Vilkår, Medierådet og PEGI.`;
+    const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Kort svar til forældre med link til kilderne.`;
     const head = `<title>${esc(v.t)} – ${esc(v.kort.charAt(0).toLowerCase() + v.kort.slice(1))} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(v.t)} – skærmtjek">
 <meta property="og:description" content="${esc(d)}">
 <meta property="og:image" content="${SITE}/og.png">`;
-    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › Godt at vide</p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}</article>`;
+    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › <a href="/guider/">Guider</a></p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}</article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/viden/${v.k}`, { recursive: true });
     await writeFile(`beta/viden/${v.k}/index.html`, html);
+  }
+  // Guider: samlet side med forældrenes spørgsmål i temaer (samme indhold som guiderView i app.js).
+  {
+    const t = 'Guider til forældre om børn og skærm', d = 'Hvor meget skærm er okay? Bliver børn passive? Korte svar til forældre med kilder fra bl.a. Sundhedsstyrelsen, Børns Vilkår og Medierådet.';
+    const head = `<title>${t} | skærmtjek</title>
+<meta name="description" content="${esc(d)}">
+<link rel="canonical" href="${SITE}/guider/">
+<meta property="og:title" content="${t} – skærmtjek">
+<meta property="og:description" content="${esc(d)}">
+<meta property="og:image" content="${SITE}/og.png">`;
+    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › Guider</p><h1>${t}</h1>${GUIDER.temaer.map(([n, , xs]) => `<h2>${esc(n)}</h2><ul>${xs.map(([k, q]) => `<li><a href="/viden/${k}/">${esc(q)}</a></li>`).join('')}</ul>`).join('')}</article>`;
+    let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
+    if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
+    await mkdir('beta/guider', { recursive: true });
+    await writeFile('beta/guider/index.html', html);
   }
   // Lister pr. type og alder til søgemaskiner: /film-til-5-aarige/ osv. Samme udvalg som appens lister
   // (fits, mergeW og kendt hentes direkte fra app.js), sorteret efter "Mest kendte". Kun fakta: navn, år, mærkning og tjenester.
@@ -219,7 +235,7 @@ try {
 <p>${xs.length} ${esc(navn)}, der passer til ${a} år ifølge den officielle aldersmærkning (${kinds.includes('app') ? 'App Store' : kinds.includes('spil') ? 'PEGI og App Store' : 'dansk mærkning og DR'}). Titler med stærke advarsler om fx uhygge eller vold er ikke med under 7 år.${(k === 'spil' || k === 'apps') && a < 7 ? ` Det er ${navn}, vi vurderer som for svære til små børn, heller ikke.` : ''} Vælg en titel for at se indhold, kilder og hvor den findes.</p>
 <ul>${xs.map(li).join('')}</ul>
 <p>Andre lister: ${andre}</p><p>${esc(Navn)} til andre aldre: ${aldre}</p>
-<p><a href="/#/viden">Godt at vide om børn og skærm</a> · <a href="/#/om/metode">Sådan vurderer vi</a></p></article>`;
+<p><a href="/guider/">Guider til forældre om børn og skærm</a> · <a href="/#/om/metode">Sådan vurderer vi</a></p></article>`;
       const html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
       await mkdir(`beta/${k}-til-${a}-aarige`, { recursive: true });
       await writeFile(`beta/${k}-til-${a}-aarige/index.html`, html);
@@ -229,7 +245,7 @@ try {
   } catch (e) {
     console.log(`build-titles: lister pr. alder sprunget over (${e.message})`);
   }
-  const vurls = `<url><loc>${SITE}/</loc></url>` + lurls.join('') + VIDEN.map((v) => `<url><loc>${SITE}/viden/${v.k}/</loc></url>`).join('');
+  const vurls = `<url><loc>${SITE}/</loc></url>` + `<url><loc>${SITE}/guider/</loc></url>` + lurls.join('') + VIDEN.map((v) => `<url><loc>${SITE}/viden/${v.k}/</loc></url>`).join('');
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${vurls}${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);
