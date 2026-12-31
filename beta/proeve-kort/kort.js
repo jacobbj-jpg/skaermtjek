@@ -30,42 +30,49 @@
     return se ? { c: 'groen', ic: '✓', t: 'Ingen kendt uhygge eller vold' } : { c: 'groen', ic: '✓', t: 'Ingen køb eller reklamer', m: (it.wg || [])[3] || '' };
   }
   const stor = u => String(u).replace(/\/\d+x\d+bb\.(jpg|png|webp)$/, '/600x600bb.$1').replace('/t/p/w1280/', '/t/p/w780/').replace('Width=960&Height=540', 'Width=640&Height=360');
-  // Kun rigtige billeder fra kilden: bredt billede (film/serier), ellers skærmbilleder og ikon fra App Store.
-  function billede(it) {
-    if (it.hero) return `<img class="nb" src="${esc(stor(it.hero))}" alt="" onerror="this.remove()">`;
+  // Kun rigtige billeder fra kilden. Forsiden fyldes af plakaten (film/serier) eller af skærmbilleder fra App Store (apps/spil).
+  function forside(it) {
     const ss = it.ss || [], m = /\/(\d+)x(\d+)bb/.exec(ss[0] || ''), liggende = m && +m[1] > +m[2];
     const bag = `<img class="nslor" src="${esc(it.img || '')}" alt="">`;
-    const ikon = it.k === 'app' || it.it ? `<img class="nikon" src="${esc(it.img)}" alt="">` : '';
-    if (ss.length && liggende) return `${bag}<img class="nb" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">${ikon}`;
-    if (ss.length) return `${bag}<span class="n3">${ss.slice(0, 3).map(u => `<img src="${esc(stor(u))}" alt="">`).join('')}</span>${ikon}`;
+    if (it.k === 'film' || it.k === 'serie') return `<img class="nb" src="${esc(it.img || it.hero || '')}" alt="" onerror="this.remove()">`;
+    if (ss.length && liggende) return `${bag}<span class="n2">${ss.slice(0, 2).map(u => `<img src="${esc(stor(u))}" alt="">`).join('')}</span>`;
+    if (ss.length) return `<img class="nb top" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">`;
     return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
   }
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i>${esc(f.t)}</span>`;
-  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}"><span class="nart">${billede(it)}${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}</span>
-    <span class="nbody"><img class="nton" src="${esc(it.img || '')}" alt=""><b>${esc(navn(it))}</b><small>${esc([meta(it), hvor(it)].filter(Boolean).join(' · '))}</small><span class="nlinje">${esc(it.s || it.e?.kort || '')}</span>${feltHtml(felt(it, age))}</span></a>`;
+  const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
+  const nytKort = age => it => `<div class="nkort" data-nyt="${it.id}"><div class="nflip"><a class="nfor" href="${href(it)}" aria-label="${esc(navn(it))}. Vend kortet og læs mere">${forside(it)}<span class="nskyg"></span>${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}
+    <span class="ntxt"><span class="ntit">${it.k === 'app' || it.it ? `<img src="${esc(it.img)}" alt="">` : ''}<b>${esc(navn(it))}</b></span><small>${esc([meta(it), hvor(it)].filter(Boolean).join(' · '))}</small><span class="nlinje">${esc(it.s || it.e?.kort || '')}</span><span class="nrk">${feltHtml(felt(it, age))}<span class="nvend">${VEND}</span></span></span></a><div class="nbag" inert></div></div></div>`;
 
-  function hurtigtKig(it) {
+  // Bagsiden: handling, forbehold og "Snak om det" i felter, der skifter ét stort felt.
+  function bagside(it) {
     const age = getAge(), v = verdict(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
     const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || [])[0];
     const hTekst = T?.h || e.kort || it.s || '';
     const kilde = T?.k ? `<a href="${esc(T.u)}" target="_blank" rel="noopener">${esc(T.k)}</a>${T.l ? `, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.da" target="_blank" rel="noopener">${T.l}</a>` : ''}` : app && p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">udviklerens tekst i App Store</a>` : esc((it.src || []).join(', '));
     const faner = [
       [app ? (it.k === 'spil' ? 'Om spillet' : 'Om appen') : 'Handlingen', hTekst && `<p>${app && T ? '<b>Ifølge udvikleren:</b> ' : ''}${esc(hTekst)}</p><small>AI, ud fra kilden: ${kilde}</small>`],
-      ['Værd at vide', op.length || ib.length ? `${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}${ib.length ? `<details><summary>Vis, hvad der sker (afslører handlingen)</summary>${ib.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>AI, ud fra <a href="${esc(ib[0][3])}" target="_blank" rel="noopener">${esc(ib[0][2])}</a>. Ikke en officiel vurdering</small></details>` : ''}` : ''],
+      ['Værd at vide', op.length || ib.length || f.m ? `${f.m && f.c === 'graa' ? `<p>${esc(f.m)}</p>` : ''}${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}${ib.length ? `<details><summary>Vis, hvad der sker (afslører handlingen)</summary>${ib.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>AI, ud fra <a href="${esc(ib[0][3])}" target="_blank" rel="noopener">${esc(ib[0][2])}</a>. Ikke en officiel vurdering</small></details>` : ''}` : ''],
       ['Snak om det', (e.snak_om || []).length ? `${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag fra AI, ud fra kilderne</small>` : ''],
     ].filter(x => x[1]);
-    const mere = f.m || (f.c === 'gul' ? (app ? 'Se "Værd at vide" herunder.' : ib.length ? `Skærmtjeks niveau ud fra handlingen på ${ib[0][2]}. Ikke officielt.` : '') : '');
-    document.getElementById('nkig')?.remove();
-    const d = document.createElement('dialog'); d.id = 'nkig'; d.className = 'sheet nkig'; d.setAttribute('aria-label', navn(it));
-    d.innerHTML = `<div class="nart">${billede(it)}${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}</div><div class="nkb"><h2 class="display">${esc(navn(it))}</h2><small class="nmeta">${esc([meta(it), hvor(it)].filter(Boolean).join(' · '))}</small>
-      <div class="ndom" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b><span>${esc(v.sub)}</span></div>
-      <div class="ndom ${f.c}"><b>${esc(f.t)}</b>${mere && f.c !== 'roed' ? `<span>${esc(mere)}</span>` : ''}</div>
-      <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" id="nf${i}" aria-controls="npanel" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div id="npanel" class="npanel" role="tabpanel" aria-labelledby="nf0">${faner[0]?.[1] || ''}</div>
-      <a class="cta" style="justify-content:center" href="${href(it)}" target="_top">Se hele titlen</a></div>`;
-    const tabs = [...d.querySelectorAll('[role=tab]')], panel = d.querySelector('#npanel');
-    tabs.forEach((b, i) => { b.onclick = () => { tabs.forEach(x => x.setAttribute('aria-selected', x === b)); panel.innerHTML = faner[i][1]; panel.setAttribute('aria-labelledby', b.id); };
-      b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (tabs[n]) { tabs[n].focus(); tabs[n].click(); } }; });
-    d.addEventListener('close', () => d.remove()); showSheet(d); d.scrollTop = 0;
+    const html = `<img class="nton" src="${esc(it.img || '')}" alt=""><button type="button" class="nluk" aria-label="Vend kortet tilbage">${VEND}</button><b class="nbt">${esc(navn(it))}</b>
+      <span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>${feltHtml(f)}
+      <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div>
+      <a class="cta" href="${href(it)}" target="_top">Se hele titlen<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
+    return { html, faner };
+  }
+  function vend(k, om) {
+    const bag = k.querySelector('.nbag'), forS = k.querySelector('.nfor');
+    if (om && !bag.dataset.klar) {
+      const { html, faner } = bagside(DB.alle.find(x => x.id === k.dataset.nyt)); bag.innerHTML = html; bag.dataset.klar = '1';
+      const tabs = [...bag.querySelectorAll('[role=tab]')], panel = bag.querySelector('.npanel');
+      tabs.forEach((b, i) => { b.onclick = () => { tabs.forEach(x => x.setAttribute('aria-selected', x === b)); panel.innerHTML = faner[i][1]; panel.scrollTop = 0; };
+        b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (tabs[n]) { tabs[n].focus(); tabs[n].click(); } }; });
+      bag.querySelector('.nluk').onclick = () => vend(k, false);
+    }
+    if (om) app.querySelectorAll('.nkort.vendt').forEach(x => x !== k && vend(x, false));
+    k.classList.toggle('vendt', om); bag.inert = !om; forS.inert = om;
+    (om ? bag.querySelector('.nluk') : forS).focus({ preventScroll: true });
   }
 
   const find = sl => DB.alle.find(x => x.sl === sl);
@@ -85,6 +92,7 @@
     s2.append(rk(ekstra)); sek.after(s2);
     bindPile();
   }
-  app.addEventListener('click', ev => { const a = ev.target.closest('[data-nyt]'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); hurtigtKig(DB.alle.find(x => x.id === a.dataset.nyt)); });
+  app.addEventListener('click', ev => { const a = ev.target.closest('.nfor'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); vend(a.closest('.nkort'), true); });
+  app.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const k = ev.target.closest('.nkort.vendt'); if (k) vend(k, false); } });
   new MutationObserver(saet).observe(app, { childList: true }); saet();
 })();
