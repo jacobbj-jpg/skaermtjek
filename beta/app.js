@@ -469,7 +469,8 @@ function home() {
   for (const r of ROWS) { let items = sortBy(byGodt(picks(r.kinds, age))); if (r.key === 'spil') items = blandSpil(items); items = items.slice(0, 12);
     // Under 4 kanaler til alderen: ingen hylde (PO 31/12).
     if (items.length >= (r.key === 'kanaler' ? 4 : 1)) html[r.key] = bothAge() && r.key === 'spil' ? shelf(r.key, 'Spil, I kan spille sammen', [r.color, '#fff', r.icon], items, 'Kun spil mærket "Godt sammen", som passer til alle børnene.') : shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Guider til forældre</h2><a href="/#/guider">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}${GUIDE.forside(age)}</section>`;
+  const guider = GUIDE.forside(guideHvem()); // tom, hvis guider.js ikke er hentet
+  if (guider) html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Guider til forældre</h2><a href="/#/guider">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}${guider}</section>`;
   if (!first) html.spoerger = spoergerShelf(age);
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
