@@ -130,6 +130,19 @@ const toml = await readFile('netlify.toml', 'utf8');
 if (/from = "\/\*"/.test(toml)) fejl.push('netlify.toml sender alle ukendte adresser til forsiden (skal give 404)');
 if (!toml.includes('from = "https://xn--skrmtjek-k0a.dk/*"')) fejl.push('netlify.toml mangler omdirigering fra skærmtjek.dk');
 
+// 6b. Guiderne: korte titler og gyldige strukturerede data (Google)
+try {
+  await import('../beta/guider.js');
+  const ks = GUIDER.temaer.flatMap((x) => x[2]).map((x) => x[0]);
+  for (const k of ks) {
+    const side = await readFile(`beta/viden/${k}/index.html`, 'utf8'), titel = side.match(/<title>([^<]*)/)[1];
+    if (titel.length > 60) fejl.push(`Titlen på /viden/${k}/ er ${titel.length} tegn (højst 60)`);
+    const a = JSON.parse(side.match(/ld\+json">(.*?)<\/script>/)[1])['@graph'][0];
+    if (a['@type'] !== 'Article' || !/^\d{4}-\d\d-\d\d$/.test(a.dateModified) || !a.citation.length) fejl.push(`/viden/${k}/ mangler artikeldata`);
+  }
+  ok(`${ks.length} guider er tjekket (titel og artikeldata)`);
+} catch (e) { fejl.push(`Guiderne kunne ikke tjekkes: ${e.message}`); }
+
 if (fejl.length) {
   console.error(`\nRøgtesten fandt ${fejl.length} problem(er):\n- ${fejl.join('\n- ')}`);
   process.exit(1);

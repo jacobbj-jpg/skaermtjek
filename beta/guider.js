@@ -78,5 +78,26 @@
   const kort = (url, tekst, k) => `<a class="gstor" href="${url}"><b class="display">${tekst}</b>${tegning(k)}</a>`;
   // Forsidens ene guidehylde: tre artikler efter alder og ét kort til opsætning af enheden.
   const forside = age => `<div class="rail gstore">${top(age).map(k => kort(`/viden/${k}/`, spg(k), k)).join('')}${kort('/#/guider/trygt', 'Sæt enheden trygt op', 'trygt')}</div>`;
-  globalThis.GUIDER = { nye, temaer, top, forside, tegning };
+  // Titler til Google og browserfanen: højst 48 tegn, så hele titlen kan vises (røgtesten tjekker det).
+  const sogetitel = {
+    skaermtid: 'Hvor meget skærmtid er okay for børn?',
+    sluk: 'Når barnet bliver vred, og skærmen skal slukkes',
+    aftaler: 'Regler for skærmtid i familien',
+    soevn: 'Skærm og søvn: ud af børnenes soveværelse',
+    passiv: 'Bliver børn passive af skærm?',
+    forskning: 'Er skærm skadeligt for børn?',
+    'hurtige-videoer': 'Gør hurtige børnevideoer børn urolige?',
+    'de-mindste': 'Skærmtid for børn på 2–4 år',
+    'spiller-for-meget': 'Spiller mit barn for meget computer?',
+    online: 'Når børn spiller og chatter med fremmede',
+    'koeb-i-spil': 'Køb i spil og lootbokse: guide til forældre',
+    maerker: 'Aldersmærker på film, spil og apps forklaret',
+    'foerste-telefon': 'Hvornår skal barnet have sin første telefon?',
+    'sociale-medier': 'Aldersgrænser på sociale medier for børn',
+    youtube: 'YouTube og børn: sådan styrer I algoritmen',
+    chatbots: 'Børn og AI-chatbots: det skal forældre vide',
+    mobning: 'Mobning på nettet: hvad kan forældre gøre?',
+    uhygge: 'Når barnet har set noget for uhyggeligt',
+  };
+  globalThis.GUIDER = { nye, temaer, top, forside, tegning, sogetitel };
 })();

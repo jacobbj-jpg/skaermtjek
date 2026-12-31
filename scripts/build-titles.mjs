@@ -176,14 +176,26 @@ try {
   }
   // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
   await rm('beta/viden', { recursive: true, force: true });
+  // Strukturerede data til Google: artikel, dato for kildetjek og brødkrummer.
+  const ORG = { '@type': 'Organization', name: 'skærmtjek', url: `${SITE}/`, logo: `${SITE}/icon-512.png` };
+  const TJEKKET = appSrc.match(/const TJEKKET = '([^']+)'/)[1];
+  const MD = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const isoDato = (s) => { const [dag, md, aar] = s.split(' '), m = MD.indexOf(md.slice(0, 3)) + 1; if (!m) throw new Error(`ukendt dato: ${s}`); return `${aar}-${String(m).padStart(2, '0')}-${String(parseInt(dag, 10)).padStart(2, '0')}`; };
+  const kruemmer = (...xs) => ({ '@type': 'BreadcrumbList', itemListElement: [['skærmtjek', `${SITE}/`], ...xs].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) });
+  const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
   for (const v of VIDEN) {
     const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Kort svar til forældre med link til kilderne.`;
-    const head = `<title>${esc(v.t)} – ${esc(v.kort.charAt(0).toLowerCase() + v.kort.slice(1))} | skærmtjek</title>
+    const ld = { '@context': 'https://schema.org', '@graph': [
+      { '@type': 'Article', headline: v.t, description: `${v.kort}.`, inLanguage: 'da', mainEntityOfPage: url, image: `${SITE}/og.png`, dateModified: isoDato(v.tjekket || TJEKKET), author: ORG, publisher: ORG,
+        citation: [...new Set(v.afsnit.flatMap((a) => a.kilder.map((x) => x[1])))] },
+      kruemmer(['Guider', `${SITE}/guider/`], [v.t, url]) ] };
+    const head = `<title>${esc(GUIDER.sogetitel[v.k] || v.t)} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(v.t)} – skærmtjek">
 <meta property="og:description" content="${esc(d)}">
-<meta property="og:image" content="${SITE}/og.png">`;
+<meta property="og:image" content="${SITE}/og.png">
+${ldTag(ld)}`;
     const art = `<article class="seo"><p><a href="/">skærmtjek</a> › <a href="/guider/">Guider</a></p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}</article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
@@ -198,7 +210,11 @@ try {
 <link rel="canonical" href="${SITE}/guider/">
 <meta property="og:title" content="${t} – skærmtjek">
 <meta property="og:description" content="${esc(d)}">
-<meta property="og:image" content="${SITE}/og.png">`;
+<meta property="og:image" content="${SITE}/og.png">
+${ldTag({ '@context': 'https://schema.org', '@graph': [
+  { '@type': 'CollectionPage', name: t, description: d, inLanguage: 'da', url: `${SITE}/guider/`, publisher: ORG,
+    mainEntity: { '@type': 'ItemList', itemListElement: GUIDER.temaer.flatMap((x) => x[2]).map(([k, q], i) => ({ '@type': 'ListItem', position: i + 1, name: q, url: `${SITE}/viden/${k}/` })) } },
+  kruemmer(['Guider', `${SITE}/guider/`]) ] })}`;
     const art = `<article class="seo"><p><a href="/">skærmtjek</a> › Guider</p><h1>${t}</h1>${GUIDER.temaer.map(([n, , xs]) => `<h2>${esc(n)}</h2><ul>${xs.map(([k, q]) => `<li><a href="/viden/${k}/">${esc(q)}</a></li>`).join('')}</ul>`).join('')}</article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
