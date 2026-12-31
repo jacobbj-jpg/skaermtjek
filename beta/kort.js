@@ -23,16 +23,18 @@
     const se = it.k === 'film' || it.k === 'serie', fund = [];
     const navne = [[0, 'uhygge'], [1, 'vold'], [2, 'groft sprog']], staerk = navne.filter(([i]) => w[i] === 2), lidt = navne.filter(([i]) => w[i] === 1);
     const og = a => a.map(x => x[1]).join(' og ');
-    if (staerk.length) fund.push(`Tydelig ${og(staerk)}`); else if (lidt.length) fund.push(`Lidt ${og(lidt)}`);
-    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push(kortGrund((it.wg || [])[3]));
+    // Det alvorligste først: feltet på forsiden har kun plads til to korte forbehold.
+    if (staerk.length) fund.push(`Tydelig ${og(staerk)}`);
     if (w[4] >= 1) fund.push('Kontakt med andre');
+    if (it.kb === true) fund.push('Køb i appen'); else if (w[3] >= 1) fund.push(kortGrund((it.wg || [])[3]));
+    if (!staerk.length && lidt.length) fund.push(`Lidt ${og(lidt)}`);
     if (!fund.length && op.length) fund.push(op[0].titel);
     // Kort mærke på forsiden; hele forklaringen (v.sub) står på bagsiden.
-    if (!fund.length && v.icon === '♥') fund.push(age <= 5 && it.nm && it.nm[0] > age ? `Fra ${it.nm[0]} år i ${String(it.nm[1]).split(' ')[0]}` : /hjælp fra en voksen/.test(v.sub) ? 'Kræver hjælp fra en voksen' : v.sub.length <= 30 ? v.sub : 'Se sammen første gang');
+    if (!fund.length && v.icon === '♥') fund.push(age <= 5 && it.nm && it.nm[0] > age ? `Fra ${it.nm[0]} år i ${String(it.nm[1]).split(' ')[0]}` : /hjælp fra en voksen/.test(v.sub) ? 'Kræver voksenhjælp' : v.sub.length <= 19 ? v.sub : 'Se sammen først');
     if (fund.length) return { c: 'gul', ic: '!', t: fund.slice(0, 2).join(' · ') };
-    if (se && (w[0] == null || w[1] == null)) return { c: 'graa', ic: '?', t: 'Uhygge og vold er ikke vurderet', m: 'Vi har ingen kilde, der siger noget om det. Det betyder ikke, at der ikke er noget.' };
-    if (!se && w[3] == null) return { c: 'graa', ic: '?', t: it.kb === false ? 'Reklamer er ikke vurderet' : 'Køb og reklamer er ikke vurderet', m: it.kb === false ? 'App Store siger, at der ikke er køb i appen. Vi har ingen oplysning om reklamer.' : 'Vi har ingen kilde, der siger noget om det.' };
-    return se ? { c: 'groen', ic: '✓', t: 'Ingen kendt uhygge eller vold' } : { c: 'groen', ic: '✓', t: 'Ingen køb eller reklamer', m: (it.wg || [])[3] || '' };
+    if (se && (w[0] == null || w[1] == null)) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: 'Uhygge og vold er ikke vurderet', m: 'Vi har ingen kilde, der siger noget om det. Det betyder ikke, at der ikke er noget.' };
+    if (!se && w[3] == null) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: it.kb === false ? 'Reklamer er ikke vurderet' : 'Køb og reklamer er ikke vurderet', m: it.kb === false ? 'App Store siger, at der ikke er køb i appen. Vi har ingen oplysning om reklamer.' : 'Vi har ingen kilde, der siger noget om det.' };
+    return se ? { c: 'groen', ic: '✓', k: 'Ingen uhygge/vold', t: 'Ingen kendt uhygge eller vold' } : { c: 'groen', ic: '✓', k: 'Ingen køb/reklamer', t: 'Ingen køb eller reklamer', m: (it.wg || [])[3] || '' };
   }
   const stor = u => String(u).replace(/\/\d+x\d+bb\.(jpg|png|webp)$/, '/600x600bb.$1').replace('/t/p/w1280/', '/t/p/w780/').replace('Width=960&Height=540', 'Width=640&Height=360');
   // Kun rigtige billeder fra kilden. Forsiden fyldes af plakaten (film/serier) eller af skærmbilleder fra App Store (apps/spil).
@@ -44,12 +46,12 @@
     if (ss.length) return `<img class="nb top" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">`;
     return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
   }
-  const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i>${esc(f.t)}</span>`;
+  const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i><span>${esc(f.k || f.t)}</span></span>`;
   const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
   const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
   // Forsiden på hylden: lille kort, så man ser flere ad gangen. Billede, alder, titel, type og feltet med forbeholdet.
-  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span>${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<span class="nvend" aria-hidden="true">${VEND}</span>
-    <span class="ntxt"><b>${esc(navn(it))}</b><small>${esc(meta(it))}</small>${feltHtml(felt(it, age))}</span></a>`;
+  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span><span class="nvend" aria-hidden="true">${VEND}</span>
+    <span class="ntxt"><b>${esc(navn(it))}</b><span class="nlin">${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<small>${esc(meta(it))}</small></span>${feltHtml(felt(it, age))}</span></a>`;
   // Bredt billede til bagsiden: scenebilledet (film/serier) eller skærmbilleder fra App Store.
   function bred(it) {
     if (it.hero) return `<img class="nb" src="${esc(stor(it.hero))}" alt="" onerror="this.remove()">`;
