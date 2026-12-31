@@ -919,7 +919,8 @@ const VIDEN = [
     ] },
 ];
 // De nyeste artikler og temaerne på /guider/ ligger i guider.js.
-VIDEN.push(...(globalThis.GUIDER?.nye || []));
+const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [] }; // uden guider.js virker resten af appen stadig
+VIDEN.push(...GUIDE.nye);
 // Vidensider, der passer til en titel: sociale medier, online spil, uhygge for de mindste.
 const AIBOT = /chatgpt|gemini|copilot|character\.ai|snapchat|my ai|replika|talkie/i;
 const videnFor = it => {
@@ -949,7 +950,7 @@ const videnKort = v => v.afsnit.length < 2 ? '' : `<nav class="vkort" aria-label
 function videnView(key) {
   const one = VIDEN.find(v => v.k === key);
   if (!one) return guiderView();
-  const tema = GUIDER.temaer.find(t => t[2].some(x => x[0] === key)), mere = VIDEN.filter(v => v !== one && tema?.[2].some(x => x[0] === v.k));
+  const tema = GUIDE.temaer.find(t => t[2].some(x => x[0] === key)), mere = VIDEN.filter(v => v !== one && tema?.[2].some(x => x[0] === v.k));
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/guider" aria-label="Alle guider" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px">${esc(one.t)}</h1></header>
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${esc(one.kort)}${/[.?]$/.test(one.kort) ? '' : '.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${one.tjekket || TJEKKET}.</p>
   ${videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}" id="va${i}" style="scroll-margin-top:16px"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
@@ -964,8 +965,8 @@ const guideHvem = () => bothAge() || !hasAge() ? 0 : getAge();
 function guiderView(hop) {
   const age = guideHvem(), find = k => VIDEN.find(v => v.k === k);
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px;line-height:1.05">Hvad er I i tvivl om?</h1><p class="muted" style="margin:8px 0 0;font-size:15px;line-height:1.5;max-width:560px">Korte svar til forældre fra bl.a. Sundhedsstyrelsen, Børns Vilkår og Medierådet. Der er link til kilden ved hvert svar.</p></header>
-  <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDER.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`).join('')}</div></section>
-  <div class="gtemaer">${GUIDER.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
+  <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDE.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`).join('')}</div></section>
+  <div class="gtemaer">${GUIDE.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
   <section class="sec gom"><h2 class="display">Om skærmtjek</h2><p><a href="/#/om">Hvem står bag</a><a href="/#/om/metode">Sådan vurderer vi</a><a href="/#/privatliv">Privatliv</a><a href="/#/tilgaengelighed">Tilgængelighed</a></p></section>`;
   document.title = 'Guider til forældre – skærmtjek';
   if (hop) document.getElementById(hop)?.scrollIntoView(); else window.scrollTo(0, 0);

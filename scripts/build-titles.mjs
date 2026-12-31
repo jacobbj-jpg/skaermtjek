@@ -173,7 +173,7 @@ try {
   // Vidensider som statiske sider til søgemaskiner (indholdet hentes fra VIDEN i app.js).
   await rm('beta/viden', { recursive: true, force: true });
   for (const v of VIDEN) {
-    const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Med kilder fra Sundhedsstyrelsen, Børns Vilkår, Medierådet og PEGI.`;
+    const url = `${SITE}/viden/${v.k}/`, d = `${v.kort}. Kort svar til forældre med link til kilderne.`;
     const head = `<title>${esc(v.t)} – ${esc(v.kort.charAt(0).toLowerCase() + v.kort.slice(1))} | skærmtjek</title>
 <meta name="description" content="${esc(d)}">
 <link rel="canonical" href="${url}">
