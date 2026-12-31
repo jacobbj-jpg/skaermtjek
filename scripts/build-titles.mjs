@@ -64,7 +64,7 @@ function appKortNavne(src) {
 let uenig = () => false; // sættes fra app.js (uenigAlder), når den er læst
 function appFns(src) {
   const pick = (re) => { const m = src.match(re); if (!m) throw new Error(`app.js mangler ${re}`); return m[0]; };
-  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'navnAlder', 'ALDER_SET', 'uenigAlder', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
+  const consts = ['MIN_AGE', 'WKEY', 'STAERK', 'asRen', 'navnAlder', 'ALDER_SET', 'uenigAlder', 'range', 'maxAge', 'minU', 'eff', 'svaer', 'forSvaer', 'fits', 'kendt', 'LISTENAVN', 'alderslister'].map((n) => pick(new RegExp(`^const ${n} = .*$`, 'm')));
   const merge = pick(/^function mergeW\(it\) \{[\s\S]*?\n\}/m);
   return new Function(`${consts.join('\n')}\n${merge}\nreturn { fits, kendt, mergeW, alderslister, uenigAlder };`)();
 }
