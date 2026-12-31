@@ -449,12 +449,12 @@ function shelfOrder(age) {
 }
 function basisOrder(age) {
   // Fælles udvalg for flere børn: ingen "Kom godt i gang", "Næste alder" eller "Det spørger børnene om", som kun handler om den yngste.
-  if (bothAge()) return ['sammen', 'saeson', 'se', 'aktuelt', 'spil', 'nyt', 'viden', 'guide'];
+  if (bothAge()) return ['sammen', 'saeson', 'se', 'aktuelt', 'spil', 'nyt', 'viden'];
   // PO 15/12: for 6–12 år kommer Kom godt i gang lige efter sæsonen, og Aktuelt på DR efter Se, Spil og Apps.
   // PO 19/12: fra 10 år fylder det, børnene taler om (og ikke må endnu), meget hos forældrene, så den hylde kommer højt op.
-  return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'guide', 'spil', 'naeste', 'spoerger', 'nyt']
-       : age >= 10 ? ['saeson', 'spoerger', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'viden', 'nyt', 'guide']
-                  : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'spoerger', 'viden', 'nyt', 'guide'];
+  return age <= 5 ? ['saeson', 'start', 'se', 'kanaler', 'aktuelt', 'apps', 'viden', 'spil', 'naeste', 'spoerger', 'nyt']
+       : age >= 10 ? ['saeson', 'spoerger', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'viden', 'nyt']
+                  : ['saeson', 'start', 'se', 'spil', 'apps', 'aktuelt', 'kanaler', 'naeste', 'spoerger', 'viden', 'nyt'];
 }
 function home() {
   const age = getAge(), first = !hasAge();
@@ -469,9 +469,9 @@ function home() {
   for (const r of ROWS) { let items = sortBy(byGodt(picks(r.kinds, age))); if (r.key === 'spil') items = blandSpil(items); items = items.slice(0, 12);
     // Under 4 kanaler til alderen: ingen hylde (PO 31/12).
     if (items.length >= (r.key === 'kanaler' ? 4 : 1)) html[r.key] = bothAge() && r.key === 'spil' ? shelf(r.key, 'Spil, I kan spille sammen', [r.color, '#fff', r.icon], items, 'Kun spil mærket "Godt sammen", som passer til alle børnene.') : shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
-  html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Guider til forældre</h2><a href="/#/guider">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}<div class="rail">${videnOrder(age).map(videnCard).join('')}</div></section>`;
+  const guider = GUIDE.forside(guideHvem()); // tom, hvis guider.js ikke er hentet
+  if (guider) html.viden = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--sun);color:#1E2A24;font-weight:800;font-size:14px">i</span><h2 class="display">Guider til forældre</h2><a href="/#/guider">Se alle</a></div>${first || bothAge() ? '' : `<p class="muted" style="margin:-4px 20px 10px;font-size:14px">Skærmtid for ${age}-årige: ${esc(tidFor(age))}.</p>`}${guider}</section>`;
   if (!first) html.spoerger = spoergerShelf(age);
-  html.guide = `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:var(--green);color:#fff;font-weight:800;font-size:14px">✓</span><h2 class="display">Sæt enheden trygt op</h2><a href="/#/guider/trygt">Se alle</a></div><div class="rail">${GUIDES.map(guideCard).join('')}</div></section>`;
   const anyRow = ROWS.some(r => html[r.key]);
   app.innerHTML = `
   ${first ? `<div aria-hidden="true" style="position:absolute;top:-90px;right:-70px;width:240px;height:240px;border-radius:50%;background:var(--sun);opacity:.55"></div>
@@ -836,7 +836,7 @@ function titleView(id) {
 // Opsætningsguides: korte trin, der hver bygger på producentens egen hjælpeside (link ved hvert trin).
 // Ingen egne råd: trinnene gengiver kun, hvad hjælpesiden siger. Links tjekkes månedligt (scripts/check-guides.mjs).
 const GUIDES = [
-  { k:'ipad', t:'iPad og iPhone: Skærmtid', kort:'Begræns apps, indhold og tid på barnets enhed', ikon:'▢', kilde:'Apple Support', url:'https://support.apple.com/da-dk/108806',
+  { k:'ipad', t:'iPad og iPhone: Skærmtid', kort:'Begræns apps, indhold og tid på barnets enhed', ikon:'<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="1" width="14" height="16" rx="2.5"/><path d="M7 13.5h2"/></svg>', kilde:'Apple Support', url:'https://support.apple.com/da-dk/108806',
     trin:['Sæt Familiedeling op, og opret en børnekonto til barnet.', 'Åbn Indstillinger på din egen enhed, tryk på Familie og derefter på barnets navn.', 'Tryk på Skærmtid, og følg vejledningen på skærmen.'] },
   { k:'koeb', t:'iPad og iPhone: Spørg før køb', kort:'Barnet skal spørge dig, før det henter eller køber', ikon:'kr', kilde:'Apple Support', url:'https://support.apple.com/da-dk/105055',
     trin:['Åbn Indstillinger på din egen enhed, og tryk på Familie.', 'Tryk på barnets navn.', 'Find Spørg før køb, og slå godkendelse af køb til.'] },
@@ -923,7 +923,7 @@ const VIDEN = [
       { h:'Sammen med de andre forældre', p:['Det er lettere at holde en aftale, når vennerne har den samme. Tal om telefoner og skærm i klassens forældregruppe.', 'Trivselskommissionen foreslår forældreaftaler i klassen og aftaler om skærm i hjemmet.'], kilder:[['Medierådet m.fl.: Der er så meget forældre ikke forstår (2025)', 'https://cdn.medieraadet.dk/medieraadet/Media/639045811368970308/der-er-saa-meget_2025.pdf'], ['Regeringen: Trivselskommissionen kort fortalt (2025)', 'https://regeringen.dk/media/13642/250224-kort-om-trivselskommissionens-afrapportering.pdf']] },
       { h:'Gode spørgsmål til aftalen', p:['Hvornår og hvor må skærmen bruges? Hvad sker der, når tiden er gået?', 'Hvilke spil og apps er ok, og hvem må barnet spille og skrive med?', 'Må barnet købe noget? Aftal et beløb, eller sæt en grænse for køb.', 'Hvad gør barnet, hvis det ser noget ubehageligt? Svaret skal altid være: kom til en voksen.'], kilder:[['Medierådet m.fl.: Der er så meget forældre ikke forstår (2025)', 'https://cdn.medieraadet.dk/medieraadet/Media/639045811368970308/der-er-saa-meget_2025.pdf'], BV('6-9')] },
     ] },
-  { k:'foerste-telefon', t:'Barnets første telefon', kort:'Hvornår, hvilken slags, og hvad I skal aftale først', ikon:'▯',
+  { k:'foerste-telefon', t:'Barnets første telefon', kort:'Hvornår, hvilken slags, og hvad I skal aftale først', ikon:'<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="1" width="10" height="16" rx="2.5"/><path d="M7 13.5h2"/></svg>',
     afsnit:[
       { h:'Hvornår?', p:['Trivselskommissionen og regeringen siger, at børn først bør få en smartphone, når de er fyldt 13 år. Målet er, at det bliver normalt at vente.', 'I virkeligheden får danske børn deres første mobil, når de er godt 8 år i gennemsnit. Forældrene i samme undersøgelse synes selv, at 10 år ville være bedre.'], kilder:[['Regeringen: Trivselskommissionen kort fortalt (2025)', 'https://regeringen.dk/media/13642/250224-kort-om-trivselskommissionens-afrapportering.pdf'], ['Digitaliseringsministeriet: En tryg barndom i en digital virkelighed (2025)', 'https://www.digmin.dk/Media/638954161947353382/Publikation%20-%20En%20tryg%20barndom%20i%20en%20digital%20virkelighed.pdf'], ['YouSee/Wilke-undersøgelse (2025)', 'https://via.ritzau.dk/pressemeddelelse/14531004/for%C3%A6ldre-giver-deres-born-den-forste-mobiltelefon-to-ar-tidligere-end-de-faktis']] },
       { h:'Hvilken slags?', p:['Overvej, om barnet er klar til en telefon, og om en telefon uden internet er nok i starten.', 'Det er lettere at vente, når flere i klassen gør det. Tag snakken i forældregruppen.'], kilder:[['Medierådet m.fl.: Der er så meget forældre ikke forstår (2025)', 'https://cdn.medieraadet.dk/medieraadet/Media/639045811368970308/der-er-saa-meget_2025.pdf']] },
@@ -952,7 +952,7 @@ const VIDEN = [
     ] },
 ];
 // De nyeste artikler og temaerne på /guider/ ligger i guider.js.
-const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [] }; // uden guider.js virker resten af appen stadig
+const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [], forside: () => '', tegning: () => '' }; // uden guider.js virker resten af appen stadig
 VIDEN.push(...GUIDE.nye);
 // Vidensider, der passer til en titel: sociale medier, online spil, uhygge for de mindste.
 const AIBOT = /chatgpt|gemini|copilot|character\.ai|snapchat|my ai|replika|talkie/i;
@@ -964,11 +964,6 @@ const videnFor = it => {
     (it.k === 'film' || it.k === 'serie' || it.k === 'app') && (maxAge(it) ?? 99) <= 4 && 'de-mindste'];
   return [...new Set(ks.filter(Boolean))].slice(0, 3).map(k => VIDEN.find(v => v.k === k)).filter(Boolean);
 };
-// Rækkefølge på forsiden efter barnets alder (de mest relevante først).
-const VIDEN_ORDEN = { smaa: ['de-mindste', 'skaermtid', 'sluk', 'hurtige-videoer', 'soevn', 'uhygge', 'aftaler', 'youtube', 'maerker', 'koeb-i-spil'],
-  mellem: ['skaermtid', 'sluk', 'passiv', 'aftaler', 'youtube', 'koeb-i-spil', 'online', 'maerker', 'soevn', 'uhygge', 'foerste-telefon', 'chatbots', 'mobning', 'sociale-medier'],
-  store: ['foerste-telefon', 'sociale-medier', 'spiller-for-meget', 'online', 'koeb-i-spil', 'chatbots', 'mobning', 'youtube', 'aftaler', 'soevn', 'skaermtid', 'maerker', 'uhygge'] };
-const videnOrder = age => { const o = VIDEN_ORDEN[!age ? 'mellem' : age <= 4 ? 'smaa' : age <= 8 ? 'mellem' : 'store']; return [...o.map(k => VIDEN.find(v => v.k === k)).filter(Boolean), ...VIDEN.filter(v => !o.includes(v.k) && (v.k !== 'de-mindste' || !age || age <= 5))]; };
 const TJEKKET = '14. dec. 2026';
 // Kort tal til forsiden for den valgte alder (fra Sundhedsstyrelsen og Børns Vilkår ovenfor).
 const tidFor = age => age <= 2 ? 'Højst en halv time om dagen, helst sammen med en voksen' : age <= 4 ? 'Højst 1 time om dagen (SST), helst under 45 minutter (Børns Vilkår)' : age <= 6 ? 'Højst 1–2 timer om dagen i fritiden (SST), helst under 45 minutter (Børns Vilkår)' : 'Højst 1–2 timer om dagen i fritiden ifølge Sundhedsstyrelsen';
@@ -998,7 +993,7 @@ const guideHvem = () => bothAge() || !hasAge() ? 0 : getAge();
 function guiderView(hop) {
   const age = guideHvem(), find = k => VIDEN.find(v => v.k === k);
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px;line-height:1.05">Hvad er I i tvivl om?</h1><p class="muted" style="margin:8px 0 0;font-size:15px;line-height:1.5;max-width:560px">Korte svar til forældre fra bl.a. Sundhedsstyrelsen, Børns Vilkår og Medierådet. Der er link til kilden ved hvert svar.</p></header>
-  <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDE.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span></a>`).join('')}</div></section>
+  <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDE.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span>${GUIDE.tegning(v.k)}</a>`).join('')}</div></section>
   <div class="gtemaer">${GUIDE.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
   <section class="sec gom"><h2 class="display">Om skærmtjek</h2><p><a href="/#/om">Hvem står bag</a><a href="/#/om/metode">Sådan vurderer vi</a><a href="/#/privatliv">Privatliv</a><a href="/#/tilgaengelighed">Tilgængelighed</a></p></section>`;
   document.title = 'Guider til forældre – skærmtjek';
