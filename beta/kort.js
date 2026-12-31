@@ -4,7 +4,7 @@
   const TYPE = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'YouTube-kanal' };
   const TEKST = globalThis.KORTTEKST || {};
   const tid = m => m < 60 ? `${m} min.` : `${Math.floor(m / 60)} t.${m % 60 ? ` ${m % 60} min.` : ''}`;
-  const meta = it => [TYPE[it.k], it.vm ? (it.k === 'serie' ? `afsnit på ${it.vm} min.` : tid(it.vm)) : (it.k === 'app' || it.k === 'spil') && it.pr ? (isFree(it) ? 'gratis at hente' : it.pr) : ''].filter(Boolean).join(' · ');
+  const meta = it => [soonGone(it) ? 'Forsvinder snart' : '', TYPE[it.k], it.vm ? (it.k === 'serie' ? `afsnit på ${it.vm} min.` : tid(it.vm)) : (it.k === 'app' || it.k === 'spil') && it.pr ? (isFree(it) ? 'gratis at hente' : it.pr) : ''].filter(Boolean).join(' · ');
   const godt = it => (it.e?.situationer || [])[0] || POS[(it.p || [])[0]] || '';
   const hvor = it => { const p = (it.pl || [])[0]; return p ? svc(p.p) + (/gratis/.test(PLATFORM[p.p] || '') ? ' · gratis' : '') : ''; };
   const alder = it => { const r = range(it); if (r) return spaend(r); return /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : it.a == null ? '' : eff(it) === 0 ? 'Til alle' : `Fra ${eff(it)} år`; };
@@ -14,8 +14,10 @@
   const kortGrund = g => { const t = String(g || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^PEGI( \d+)?:? (for )?/, '').trim(); return t && t.length <= 22 ? t[0].toUpperCase() + t.slice(1) : 'Køb eller reklamer'; };
   // Feltet regnes KUN ud af gemte felter. Rød: over barnets alder. Gul: mindst ét kendt forbehold.
   // Grå: det vigtigste er ikke vurderet. Grøn: kun når det vigtigste er vurderet, og der intet er. Manglende data er aldrig grøn.
+  // Uden valgt alder dømmes der ikke ud fra alder (samme regel som appens titelside).
+  const dom = (it, age) => hasAge() && it.a != null ? verdict(it, age) : neutral(it);
   function felt(it, age) {
-    const v = verdict(it, age), w = it.w || [], op = (it.e?.opmaerksom || []).filter(n => !erSprog(n));
+    const v = dom(it, age), w = it.w || [], op = (it.e?.opmaerksom || []).filter(n => !erSprog(n));
     if (v.icon === '✋') return { c: 'roed', ic: '✋', t: voksen(it, age) ? `Ikke til børn · ${maerke(it)}` : `Ikke til ${age} år endnu`, m: v.sub };
     if (['↓', '↑', '?'].includes(v.icon)) return { c: 'graa', ic: v.icon, t: v.t, m: v.sub };
     const se = it.k === 'film' || it.k === 'serie', fund = [];
@@ -88,7 +90,7 @@
     return r.slice(0, 3);
   }
   function bagside(it) {
-    const age = getAge(), v = verdict(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
+    const age = getAge(), v = dom(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
     const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || []).find(x => x.p === 'appstore' && x.url);
     const hTekst = T?.h || e.kort || it.s || '', dele = /^(.+?[.!?])\s+(.+)$/s.exec(hTekst) || [0, hTekst, ''];
     const kilde = T?.k ? `<a href="${esc(T.u)}" target="_blank" rel="noopener">${esc(T.k)}</a>${T.l ? `, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.da" target="_blank" rel="noopener">${T.l}</a>` : ''}` : app && p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">udviklerens tekst i App Store</a>` : esc((it.src || []).join(', '));
@@ -145,11 +147,16 @@
   }
 
   // Forsiden tegnes straks ud fra den lette katalogfil. Detaljerne hentes først, når et kort åbnes.
+  // Alle hylder med film, serier, apps og spil får det nye kort, i appens egen rækkefølge. Hylder med kanaler og guider røres ikke.
+  const TITEL = { film: 1, serie: 1, app: 1, spil: 1 };
   function saet() {
-    const sek = [...app.querySelectorAll('section.row')].find(s => /^Kom godt i gang/.test(s.querySelector('h2')?.textContent || ''));
-    const r = sek?.querySelector('.rail'); if (!r || r.dataset.ny) return;
-    const age = getAge(), liste = byGodt(startList(age)).slice(0, 12); if (!liste.length) return;
-    r.dataset.ny = '1'; r.classList.add('nrail'); r.innerHTML = liste.map(nytKort(age)).join('');
+    const age = getAge();
+    for (const r of app.querySelectorAll('section.row .rail:not([data-ny])')) {
+      const t = [...r.children]; if (!t.length || !t.every(x => x.matches('a.tile[href]'))) continue;
+      const liste = t.map(x => DB.alle.find(it => href(it) === x.getAttribute('href')));
+      if (!liste.every(it => it && TITEL[it.k])) continue;
+      r.dataset.ny = '1'; r.classList.add('nrail'); r.classList.remove('lav'); r.innerHTML = liste.map(nytKort(age)).join('');
+    }
   }
   const hent = it => it.lt ? loadDetail(it) : Promise.resolve();
   app.addEventListener('click', ev => {
