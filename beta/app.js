@@ -104,11 +104,11 @@ function verdict(it, age) {
   if (it.k === 'kanal' && it.a === 0) return (it.w || []).some(l => l === 2) ? { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Lavet til børn ifølge YouTube, men har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' } : groen(age, `YouTube: lavet til børn${it.yt?.sb ? ` (${it.yt.sb} seneste videoer)` : ''}`);
   if (it.sm && it.sm[0] > age && it.sm[0] >= (it.a || 0)) return { t:`Vent til ${it.sm[0]} år`, sub:`${it.sm[2]} kræver selv mindst ${it.sm[0]} år (App Store: ${it.a}+)`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
   if (eff(it) > age) return { t:`Vent til ${it.a} år`, sub:`Mærket fra ${it.a} år`, bg:'var(--coral-soft)', dot:'var(--coral)', ink:'#8A2F17', icon:'✋' };
-  // Mellem de to mærker, fx Minecraft til en 7-årig: i orden på konsol og pc, men ikke efter App Stores mærke.
-  if (it.aa > age) return { t:`Passer til ${age} år på konsol og pc`, sub:`App Store siger ${it.aa}+ på iPhone og iPad${(it.w || []).some(l => l === 2) ? ' · Har tydelige opmærksomhedspunkter' : ''}`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'!', kort:['Kun konsol og pc', 'mid'] };
   // Mærket passer, men titlen er svær (PO 29/12): PEGI og App Stores 4+ handler kun om indholdet.
   const mrk = `${maerkeKilde(it)} ${it.a}${maerkeKilde(it) === 'App Store' ? '+' : ''}`;
   if (forSvaer(it, age)) return { t:`Svært for en ${age}-årig`, sub:`${mrk} handler om indholdet, ikke om hvor svært det er`, bg:'#ECE6DA', dot:'#5C665F', ink:'#1E2A24', icon:'↑' };
+  // Mellem de to mærker, fx Minecraft til en 7-årig: i orden på konsol og pc, men ikke efter App Stores mærke.
+  if (it.aa > age) return { t:`Passer til ${age} år på konsol og pc`, sub:`App Store siger ${it.aa}+ på iPhone og iPad${(it.w || []).some(l => l === 2) ? ' · Har tydelige opmærksomhedspunkter' : ''}`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'!', kort:['Kun konsol og pc', 'mid'] };
   if ((it.w || []).some(l => l === 2)) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:'Har tydelige opmærksomhedspunkter', bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
   // De mindste (2–4 år): selv lidt uhygge eller vold gør det til noget, man ser sammen.
   if (age <= 5 && it.nm && it.nm[0] > age) return { t:`${sammenVerb(it)} sammen med ${age}-årige`, sub:`${it.a ? `Mærket fra ${it.a} år i Danmark` : "Tilladt for alle i Danmark"}, men ${it.nm[1]} mærker den fra ${it.nm[0]} år`, bg:'var(--sun-soft)', dot:'#E3A21A', ink:'#7A4E00', icon:'♥' };
@@ -178,6 +178,8 @@ function tileBadge(it) { const sv = shortV(it); if (sv.c === 'ok') return soonGo
 const koebLinje = it => it.kb === true ? '<span>Køb i appen</span>' : '';
 const tile = it => { const tb = tileBadge(it); return `<a class="tile" href="${href(it)}">${art(it)}${tb ? `<em class="age ${tb.c}">${esc(tb.t)}</em>` : ''}</div><b>${esc(navn(it))}</b><span>${esc(tagline(it))}</span>${koebLinje(it)}</a>`; };
 const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tagline(it))}</span>${koebLinje(it)}</div></a>`; };
+// Kanalens øvre alder på titelsiden, med kilde (kanaler.js).
+const kanalRow = it => { const [m, g, k, u] = KANALER[it.sl], l = u || (it.pl || []).find(p => p.p === 'youtube')?.url; return `<span class="muted">Mest til børn op til ${m} år: ${esc(g)} · Skærmtjeks vurdering ud fra ${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(k)}</a>` : esc(k)}</span>`; };
 // Hylde: én række. Er alle billeder ikoner (apps, kanaler), er kortene lavere.
 const rail = (items, kort = tile) => `<div class="rail${items.some(it => it.img && it.k !== 'app' && !it.it) ? '' : ' lav'}">${items.map(kort).join('')}</div>`;
 // Pc: pile til at bladre i hylderne (PO 29/12). På mobil er de skjult i CSS, dér swiper man.
@@ -791,6 +793,7 @@ function titleView(id) {
   ${facts.length || gone ? `<div class="facts">${gone ? `<span style="background:var(--coral-soft);color:#B4472D;font-weight:700">${esc(gone)}</span>` : ''}${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
   ${e.tempo ? `<div class="tempo" aria-label="Tempo: ${TEMPO[e.tempo.niveau]}"><span class="lbl">Tempo</span><span class="seg">${[1,2,3].map(n => `<i class="${n <= e.tempo.niveau ? 'on' + e.tempo.niveau : ''}"></i>`).join('')}</span><b>${TEMPO[e.tempo.niveau]}</b></div><span class="muted" style="margin-top:-8px">${e.tempo.grund ? esc(e.tempo.grund) + ' · ' : ''}Skærmtjeks vurdering ud fra kilderne</span>` : ''}
   ${svaer(it) ? svaerRow(svaer(it)) : ''}
+  ${it.k === 'kanal' && KANALER[it.sl] ? kanalRow(it) : ''}
   ${(e.situationer || []).length ? `<div><div class="muted" style="font-weight:600;margin-bottom:6px">Godt til</div><div class="sit">${e.situationer.map(x => `<span><span aria-hidden="true">${SIT_ICON[x] || '•'}</span>${esc(x)}</span>`).join('')}</div></div>` : ''}
   ${pl ? `<a class="cta" href="${esc(pl.url || '#')}" target="_blank" rel="noopener">${pl.p === 'web' ? 'Åbn hjemmesiden' : it.k === 'app' ? 'Hent i App Store' : 'Se på ' + esc(PLATFORM[pl.p] || pl.p)}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ''}
   ${(it.pl || []).length > 1 ? `<span class="muted">Også på ${it.pl.filter(p => p !== pl).map(p => esc(PLATFORM[p.p] || p.p)).join(', ')}</span>` : ''}
