@@ -97,7 +97,7 @@
       ['Snak om det', `<h3>Før I går i gang</h3>${raad(it, f).map(x => `<p class="nraad">${esc(x)}</p>`).join('')}${(e.snak_om || []).length ? `<h3>Spørg bagefter</h3>${e.snak_om.map(q => `<p class="nboble">${esc(q)}</p>`).join('')}<small>Spørgsmålene er forslag fra AI, ud fra kilderne</small>` : ''}${guider.length ? `<h3>Sæt det op</h3>${guider.map(g => `<a class="nguide" href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}` : ''}`],
     ].filter(x => x[1]);
     const html = `<img class="nton" src="${esc(it.img || '')}" alt=""><div class="nhero">${bred(it)}<span class="nskyg"></span>${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}<div><h2 class="display">${esc(navn(it))}</h2><small>${esc([meta(it), hvor(it), alder(it)].filter(Boolean).join(' · '))}</small></div></div>
-      <button type="button" class="nluk" aria-label="Vend kortet tilbage">${VEND}</button>
+      <button type="button" class="nluk" aria-label="Luk kortet"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="nind"><span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>
       <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div></div>
       <div class="nfodb"><button type="button" data-gaa="-1" aria-label="Forrige titel">${PIL(-1)}</button><a class="cta" href="${href(it)}" target="_top">Se hele titlen</a><button type="button" data-gaa="1" aria-label="Næste titel">${PIL(1)}</button></div>`;
@@ -121,13 +121,13 @@
       bag.querySelector('.nluk').onclick = luk;
       bag.querySelectorAll('[data-gaa]').forEach(b => { const n = kort[kort.indexOf(cur) + +b.dataset.gaa]; b.disabled = !n; b.onclick = () => gaa(+b.dataset.gaa); }); };
     const fra = () => { const r = cur.getBoundingClientRect(), c = st.getBoundingClientRect(); return `translate(${r.left - c.left}px,${r.top - c.top}px) scale(${r.width / c.width},${r.height / c.height})`; };
-    function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n) return; cur.style.visibility = ''; cur = n; cur.scrollIntoView({ inline: 'center', block: 'nearest' }); cur.style.visibility = 'hidden'; fyld();
+    function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n) return; cur.style.visibility = ''; cur = n; { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } cur.style.visibility = 'hidden'; fyld();
       if (!rolig()) bag.animate([{ opacity: 0, transform: `rotateY(180deg) translateX(${dx * 46}px)` }, { opacity: 1, transform: 'rotateY(180deg)' }], { duration: 240, easing: 'ease-out' });
       bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`)?.focus() || bag.querySelector('.nluk').focus(); }
     let lukker = false;
-    function luk() { if (lukker) return; lukker = true; const slut = () => { cur.style.visibility = ''; d.close(); d.remove(); cur.focus({ preventScroll: true }); };
+    function luk() { if (lukker) return; lukker = true; const slut = () => { document.documentElement.classList.remove('nlaas'); cur.style.visibility = ''; d.close(); d.remove(); cur.focus({ preventScroll: true }); };
       if (rolig()) return slut(); d.classList.remove('aaben'); st.style.transform = fra(); fl.style.transform = ''; setTimeout(slut, 520); }
-    fyld(); document.body.append(d); d.showModal();
+    fyld(); document.body.append(d); d.showModal(); document.documentElement.classList.add('nlaas');
     st.style.transition = fl.style.transition = 'none'; st.style.transform = fra(); st.offsetWidth; st.style.transition = fl.style.transition = '';
     cur.style.visibility = 'hidden'; st.style.transform = 'none'; fl.style.transform = 'rotateY(180deg)'; d.classList.add('aaben'); setTimeout(() => d.style.setProperty('--d', '0s'), 1100);
     d.addEventListener('cancel', ev => { ev.preventDefault(); luk(); });
@@ -156,6 +156,6 @@
     bindPile();
   }
   app.addEventListener('click', ev => { const a = ev.target.closest('.nkort'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); aabn(a); });
-  ['hashchange', 'popstate'].forEach(n => addEventListener(n, () => document.getElementById('nlag')?.remove()));
+  ['hashchange', 'popstate'].forEach(n => addEventListener(n, () => { document.getElementById('nlag')?.remove(); document.documentElement.classList.remove('nlaas'); }));
   new MutationObserver(saet).observe(app, { childList: true }); saet();
 })();

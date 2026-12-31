@@ -18,17 +18,19 @@
 .nfelt i{flex:0 0 17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:800;background:rgba(255,255,255,.75)}
 .groen{background:#D3EADF;color:#1F4D40}.gul{background:#FBE1A0;color:#5F3D00}.graa{background:#E3DED4;color:#1E2A24}.roed{background:#F9CDBE;color:#7A2612}
 /* Det store kort */
-dialog.nlag{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:14px;border:0;background:transparent;overflow:clip;--d:.55s}
+html.nlaas,html.nlaas body{overflow:hidden;overscroll-behavior:none}
+
+dialog.nlag{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:14px;border:0;background:transparent;overflow:clip;--d:.55s;touch-action:none;overscroll-behavior:contain}
 dialog.nlag[open]{display:flex;align-items:center;justify-content:center}
 dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,backdrop-filter .4s}dialog.nlag.aaben::backdrop{background:rgba(16,24,20,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
-.nstor{width:min(370px,100%);height:min(620px,100%);transform-origin:0 0;perspective:1500px;transition:transform .5s cubic-bezier(.2,.75,.2,1)}
+.nstor{width:min(370px,100%);height:min(700px,100%);transform-origin:0 0;perspective:1500px;transition:transform .5s cubic-bezier(.2,.75,.2,1)}
 .nflip{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.75,.2,1)}
 .nface,.nbag{position:absolute;inset:0;border-radius:28px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 18px 50px rgba(0,0,0,.4)}
 .nface{background:#1E2A24}
 .nbag{transform:rotateY(180deg);display:flex;flex-direction:column;background:#14201A;color:#fff;isolation:isolate}
 .nbag .nton{position:absolute;inset:-40px;z-index:-2;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(36px) saturate(1.7)}
 .nbag::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,22,18,.55),rgba(14,22,18,.8))}
-.nhero{position:relative;flex:0 0 172px;overflow:hidden}
+.nhero{position:relative;flex:0 0 clamp(112px,20vh,172px);overflow:hidden}
 .nhero .nskyg{background:linear-gradient(180deg,rgba(0,0,0,.3) 0,rgba(0,0,0,0) 30%,rgba(14,22,18,.9) 100%)}
 .nhero>div{position:absolute;left:16px;right:16px;bottom:10px}.nhero h2{margin:0;font-size:27px;line-height:1.05;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5)}.nhero small{font-size:13px;color:#E8ECE9}
 .nluk{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#1E2A24;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3)}
@@ -36,9 +38,9 @@ dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,back
 .nv{padding:7px 11px;border-radius:12px;font-size:12.5px;line-height:1.35}
 .ntael{font-size:13px!important;color:#D5DBD7!important;margin-bottom:8px!important}.ntael b{color:#fff}
 .ngit{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px}
-.nm{display:flex;align-items:center;gap:9px;min-height:52px;padding:7px 9px;border-radius:15px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.1);color:#fff;text-align:left;cursor:pointer;font:inherit;transition:transform .15s,border-color .15s}
+.nm{display:flex;align-items:center;gap:9px;min-height:46px;padding:5px 9px;border-radius:15px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.1);color:#fff;text-align:left;cursor:pointer;font:inherit;transition:transform .15s,border-color .15s}
 .nm:active{transform:scale(.96)}.nm[aria-pressed=true]{border-color:#fff}
-.nm i{flex:0 0 34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;background:rgba(255,255,255,.2)}
+.nm i{flex:0 0 30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;background:rgba(255,255,255,.2)}
 .nm span{min-width:0;display:flex;flex-direction:column}.nm small{font-size:11px;font-weight:600;color:#D5DBD7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm b{font-size:13.5px;line-height:1.15}
 .lv0{background:rgba(127,209,174,.2)}.lv0 i{background:#7FD1AE}.lv0 b{color:#B5EBD3}
 .lv1{background:rgba(246,197,82,.2)}.lv1 i{background:#F6C552}.lv1 b{color:#FBDD8A}
@@ -49,7 +51,7 @@ dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,back
 .nraad{padding-left:26px;position:relative}.nraad::before{content:"✓";position:absolute;left:0;top:1px;width:19px;height:19px;border-radius:50%;background:#7FD1AE;color:#14201A;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .nguide{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-bottom:7px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff!important;font-size:14px;font-weight:700;text-decoration:none}
 .nfaner{display:flex;gap:6px}.nfaner button{flex:1;min-height:44px;padding:4px;border:0;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,color .2s}.nfaner button[aria-selected=true]{background:var(--sun);color:#1E2A24}
-.npanel{flex:1;min-height:0;overflow-y:auto;padding:2px 2px 8px}.npanel p{margin:0 0 9px;font-size:15px;line-height:1.5;color:#F2F4F2}
+.npanel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding:2px 2px 8px}.npanel p{margin:0 0 9px;font-size:15px;line-height:1.5;color:#F2F4F2}
 .npanel .nlead{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:19px;line-height:1.25;color:#fff}
 .npanel small{display:block;font-size:11.5px;line-height:1.4;color:#C5CCC8}.npanel a{color:#FBDD8A}.npanel .nifl{margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#FBDD8A}
 .npanel summary{min-height:40px;font-size:14px;color:#FBDD8A}
