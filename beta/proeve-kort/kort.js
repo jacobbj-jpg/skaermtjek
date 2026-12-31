@@ -41,38 +41,101 @@
   }
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i>${esc(f.t)}</span>`;
   const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
-  const nytKort = age => it => `<div class="nkort" data-nyt="${it.id}"><div class="nflip"><a class="nfor" href="${href(it)}" aria-label="${esc(navn(it))}. Vend kortet og læs mere">${forside(it)}<span class="nskyg"></span>${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}
-    <span class="ntxt"><span class="ntit">${it.k === 'app' || it.it ? `<img src="${esc(it.img)}" alt="">` : ''}<b>${esc(navn(it))}</b></span><small>${esc([meta(it), hvor(it)].filter(Boolean).join(' · '))}</small><span class="nlinje">${esc(it.s || it.e?.kort || '')}</span><span class="nrk">${feltHtml(felt(it, age))}<span class="nvend">${VEND}</span></span></span></a><div class="nbag" inert></div></div></div>`;
-
-  // Bagsiden: handling, forbehold og "Snak om det" i felter, der skifter ét stort felt.
+  const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
+  // Forsiden på hylden: lille kort, så man ser flere ad gangen. Billede, alder, titel, type og feltet med forbeholdet.
+  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" aria-label="${esc(navn(it))}. Vend kortet og læs mere">${forside(it)}<span class="nskyg"></span>${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<span class="nvend">${VEND}</span>
+    <span class="ntxt"><b>${esc(navn(it))}</b><small>${esc(meta(it))}</small>${feltHtml(felt(it, age))}</span></a>`;
+  // Bredt billede til bagsiden: scenebilledet (film/serier) eller skærmbilleder fra App Store.
+  function bred(it) {
+    if (it.hero) return `<img class="nb" src="${esc(stor(it.hero))}" alt="" onerror="this.remove()">`;
+    const ss = it.ss || [], m = /\/(\d+)x(\d+)bb/.exec(ss[0] || ''), liggende = m && +m[1] > +m[2];
+    const bag = `<img class="nslor" src="${esc(it.img || '')}" alt="">`;
+    if (ss.length && liggende) return `${bag}<img class="nb" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">`;
+    if (ss.length) return `${bag}<span class="n3">${ss.slice(0, 3).map(u => `<img src="${esc(stor(u))}" alt="">`).join('')}</span>`;
+    return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
+  }
+  // Tryghedstjek: faste punkter, kun fra gemte felter. Mangler niveauet, står der "Ikke vurderet", aldrig "Intet".
+  const IKON = { Uhygge: '👻', Vold: '💥', Sprog: '💬', 'Køb': '💳', 'Køb og reklamer': '💳', 'Kontakt med andre': '👥', Persondata: '🔒', Tempo: '⏱', 'Sværhed': '🎮' };
+  function tjek(it) {
+    const w = it.w || [], wg = it.wg || [], e = it.e || {}, se = it.k === 'film' || it.k === 'serie', ud = [];
+    const p = (n, l, o, g) => ud.push({ n, l, o: o || (l == null ? 'Ikke vurderet' : LEVEL[l]), g: g || (l == null ? 'Ingen af vores kilder siger noget om det endnu. Det betyder ikke, at der ikke er noget.' : '') });
+    [0, 1, 2].forEach(i => p(WATCH[i], w[i], '', wg[i]));
+    if (!se) {
+      if (w[3] == null && it.kb != null) p('Køb', it.kb ? 1 : 0, it.kb ? 'Køb i appen' : 'Ingen køb', 'Ifølge App Store. Reklamer er ikke vurderet.');
+      else p('Køb og reklamer', w[3], it.kb === true && w[3] === 1 ? 'Køb i appen' : '', wg[3]);
+      p('Kontakt med andre', w[4], '', wg[4]);
+      const pv = it.ap?.pv;
+      if (!pv) p('Persondata', null);
+      else if (pv.includes('Data Used to Track You')) p('Persondata', 2, 'Følger på tværs', 'Udvikleren oplyser i App Store, at data bruges til at følge brugeren på tværs af apps og sider.');
+      else if (pv.some(x => /Linked/.test(x))) p('Persondata', 1, 'Indsamler data', 'Udvikleren oplyser i App Store, at appen indsamler data' + (pv.includes('Data Linked to You') ? ', der er knyttet til brugeren.' : ', som ikke er knyttet til brugeren.'));
+      else p('Persondata', 0, 'Indsamler ikke', 'Udvikleren oplyser i App Store, at appen ikke indsamler data.');
+    }
+    const t = e.tempo; p('Tempo', t ? t.niveau - 1 : null, t && TEMPO[t.niveau], t?.grund);
+    if (!se) { const sv = svaer(it); p('Sværhed', sv ? sv[0] - 1 : null, sv && SVAER_NAVN[sv[0]], sv && `${sv[1]}. Skærmtjeks vurdering, kilde: ${sv[2]}.`); }
+    return ud;
+  }
+  const tjekHtml = T => `<p class="ntael"><b>${T.filter(x => x.l != null).length} af ${T.length}</b> punkter er vurderet. Tryk på et punkt.</p><p class="ngrund" aria-live="polite" hidden></p><div class="ngit">${T.map((x, i) => `<button type="button" class="nm lv${x.l ?? 'x'}" data-g="${esc(x.g || 'Ingen uddybning fra kilden.')}" data-n="${esc(x.n)}" style="--i:${i}"><i aria-hidden="true">${IKON[x.n] || '•'}</i><span><small>${esc(x.n)}</small><b>${esc(x.o)}</b></span></button>`).join('')}</div>`;
+  // Råd før start: faste sætninger valgt ud fra punkterne. Ikke skrevet af AI og ikke fakta om titlen.
+  function raad(it, f) {
+    const w = it.w || [], r = [];
+    if (w[0] >= 1 || w[1] >= 1) r.push('Sig på forhånd, at der er spændende eller uhyggelige steder, og at I kan holde pause.');
+    if (it.kb === true || w[3] >= 1) r.push('Aftal før start, om der må købes noget.');
+    if (w[4] >= 1) r.push('Aftal, hvem barnet må skrive og tale med.');
+    if (f.c === 'graa') r.push('Vær med første gang, for ikke alt er vurderet.');
+    if (!r.length) r.push('Sid med de første minutter, og spørg, hvad barnet bedst kan lide.');
+    return r.slice(0, 3);
+  }
   function bagside(it) {
     const age = getAge(), v = verdict(it, age), f = felt(it, age), T = TEKST[it.sl], e = it.e || {}, app = it.k === 'app' || it.k === 'spil';
     const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || [])[0];
-    const hTekst = T?.h || e.kort || it.s || '';
+    const hTekst = T?.h || e.kort || it.s || '', dele = /^(.+?[.!?])\s+(.+)$/s.exec(hTekst) || [0, hTekst, ''];
     const kilde = T?.k ? `<a href="${esc(T.u)}" target="_blank" rel="noopener">${esc(T.k)}</a>${T.l ? `, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.da" target="_blank" rel="noopener">${T.l}</a>` : ''}` : app && p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">udviklerens tekst i App Store</a>` : esc((it.src || []).join(', '));
+    const guider = guidesFor(it).map(k => GUIDES.find(g => g.k === k)).filter(Boolean).slice(0, 2);
     const faner = [
-      [app ? (it.k === 'spil' ? 'Om spillet' : 'Om appen') : 'Handlingen', hTekst && `<p>${app && T ? '<b>Ifølge udvikleren:</b> ' : ''}${esc(hTekst)}</p><small>AI, ud fra kilden: ${kilde}</small>`],
-      ['Værd at vide', op.length || ib.length || f.m ? `${f.m && f.c === 'graa' ? `<p>${esc(f.m)}</p>` : ''}${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}${ib.length ? `<details><summary>Vis, hvad der sker (afslører handlingen)</summary>${ib.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>AI, ud fra <a href="${esc(ib[0][3])}" target="_blank" rel="noopener">${esc(ib[0][2])}</a>. Ikke en officiel vurdering</small></details>` : ''}` : ''],
-      ['Snak om det', (e.snak_om || []).length ? `${e.snak_om.map(q => `<p>${esc(q)}</p>`).join('')}<small>Forslag fra AI, ud fra kilderne</small>` : ''],
+      ['Tryghed', `${tjekHtml(tjek(it))}${f.m && f.c === 'graa' ? `<p><b>${esc(f.t)}</b><br>${esc(f.m)}</p>` : ''}${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}${ib.length ? `<details><summary>Vis, hvad der sker (afslører handlingen)</summary>${ib.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>AI, ud fra <a href="${esc(ib[0][3])}" target="_blank" rel="noopener">${esc(ib[0][2])}</a>. Ikke en officiel vurdering</small></details>` : ''}`],
+      [app ? (it.k === 'spil' ? 'Om spillet' : 'Om appen') : 'Handlingen', hTekst && `${app && T ? '<small class="nifl">Ifølge udvikleren</small>' : ''}<p class="nlead">${esc(dele[1])}</p>${dele[2] ? `<p>${esc(dele[2])}</p>` : ''}<small>AI, ud fra kilden: ${kilde}</small>`],
+      ['Snak om det', `<h3>Før I går i gang</h3>${raad(it, f).map(x => `<p class="nraad">${esc(x)}</p>`).join('')}${(e.snak_om || []).length ? `<h3>Spørg bagefter</h3>${e.snak_om.map(q => `<p class="nboble">${esc(q)}</p>`).join('')}<small>Spørgsmålene er forslag fra AI, ud fra kilderne</small>` : ''}${guider.length ? `<h3>Sæt det op</h3>${guider.map(g => `<a class="nguide" href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}` : ''}`],
     ].filter(x => x[1]);
-    const html = `<img class="nton" src="${esc(it.img || '')}" alt=""><button type="button" class="nluk" aria-label="Vend kortet tilbage">${VEND}</button><b class="nbt">${esc(navn(it))}</b>
-      <span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>${feltHtml(f)}
-      <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div>
-      <a class="cta" href="${href(it)}" target="_top">Se hele titlen<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6C552" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>`;
+    const html = `<img class="nton" src="${esc(it.img || '')}" alt=""><div class="nhero">${bred(it)}<span class="nskyg"></span>${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}<div><h2 class="display">${esc(navn(it))}</h2><small>${esc([meta(it), hvor(it), alder(it)].filter(Boolean).join(' · '))}</small></div></div>
+      <button type="button" class="nluk" aria-label="Vend kortet tilbage">${VEND}</button>
+      <div class="nind"><span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>
+      <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div></div>
+      <div class="nfodb"><button type="button" data-gaa="-1" aria-label="Forrige titel">${PIL(-1)}</button><a class="cta" href="${href(it)}" target="_top">Se hele titlen</a><button type="button" data-gaa="1" aria-label="Næste titel">${PIL(1)}</button></div>`;
     return { html, faner };
   }
-  function vend(k, om) {
-    const bag = k.querySelector('.nbag'), forS = k.querySelector('.nfor');
-    if (om && !bag.dataset.klar) {
-      const { html, faner } = bagside(DB.alle.find(x => x.id === k.dataset.nyt)); bag.innerHTML = html; bag.dataset.klar = '1';
+  // Tryk: kortet løfter sig, vokser og vender. Tryk udenfor, på vend-knappen eller Esc vender det tilbage. Pile og swipe bladrer til næste titel.
+  const rolig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function aabn(k) {
+    document.getElementById('nlag')?.remove();
+    let cur = k; const kort = [...k.parentElement.querySelectorAll('.nkort')];
+    const d = document.createElement('dialog'); d.id = 'nlag'; d.className = 'nlag';
+    d.innerHTML = '<div class="nstor"><div class="nflip"><div class="nface"></div><div class="nbag"></div></div></div>';
+    const st = d.firstChild, fl = st.firstChild, face = fl.firstChild, bag = fl.lastChild;
+    const fyld = () => { const it = DB.alle.find(x => x.id === cur.dataset.nyt), { html, faner } = bagside(it);
+      face.innerHTML = forside(it); bag.innerHTML = html; d.setAttribute('aria-label', navn(it));
       const tabs = [...bag.querySelectorAll('[role=tab]')], panel = bag.querySelector('.npanel');
       tabs.forEach((b, i) => { b.onclick = () => { tabs.forEach(x => x.setAttribute('aria-selected', x === b)); panel.innerHTML = faner[i][1]; panel.scrollTop = 0; };
-        b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (tabs[n]) { tabs[n].focus(); tabs[n].click(); } }; });
-      bag.querySelector('.nluk').onclick = () => vend(k, false);
-    }
-    if (om) app.querySelectorAll('.nkort.vendt').forEach(x => x !== k && vend(x, false));
-    k.classList.toggle('vendt', om); bag.inert = !om; forS.inert = om;
-    (om ? bag.querySelector('.nluk') : forS).focus({ preventScroll: true });
+        
+        b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (tabs[n]) { ev.stopPropagation(); tabs[n].focus(); tabs[n].click(); } }; });
+      panel.onclick = ev => { const m = ev.target.closest('.nm'); if (!m) return; const g = panel.querySelector('.ngrund'), til = m.getAttribute('aria-pressed') !== 'true'; panel.querySelectorAll('.nm').forEach(x => x.setAttribute('aria-pressed', x === m && til)); g.hidden = !til; g.innerHTML = `<b>${esc(m.dataset.n)}:</b> ${esc(m.dataset.g)}`; };
+      bag.querySelector('.nluk').onclick = luk;
+      bag.querySelectorAll('[data-gaa]').forEach(b => { const n = kort[kort.indexOf(cur) + +b.dataset.gaa]; b.disabled = !n; b.onclick = () => gaa(+b.dataset.gaa); }); };
+    const fra = () => { const r = cur.getBoundingClientRect(), c = st.getBoundingClientRect(); return `translate(${r.left - c.left}px,${r.top - c.top}px) scale(${r.width / c.width},${r.height / c.height})`; };
+    function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n) return; cur.style.visibility = ''; cur = n; cur.scrollIntoView({ inline: 'center', block: 'nearest' }); cur.style.visibility = 'hidden'; fyld();
+      if (!rolig()) bag.animate([{ opacity: 0, transform: `rotateY(180deg) translateX(${dx * 46}px)` }, { opacity: 1, transform: 'rotateY(180deg)' }], { duration: 240, easing: 'ease-out' });
+      bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`)?.focus() || bag.querySelector('.nluk').focus(); }
+    let lukker = false;
+    function luk() { if (lukker) return; lukker = true; const slut = () => { cur.style.visibility = ''; d.close(); d.remove(); cur.focus({ preventScroll: true }); };
+      if (rolig()) return slut(); d.classList.remove('aaben'); st.style.transform = fra(); fl.style.transform = ''; setTimeout(slut, 520); }
+    fyld(); document.body.append(d); d.showModal();
+    st.style.transition = fl.style.transition = 'none'; st.style.transform = fra(); st.offsetWidth; st.style.transition = fl.style.transition = '';
+    cur.style.visibility = 'hidden'; st.style.transform = 'none'; fl.style.transform = 'rotateY(180deg)'; d.classList.add('aaben'); setTimeout(() => d.style.setProperty('--d', '0s'), 1100);
+    d.addEventListener('cancel', ev => { ev.preventDefault(); luk(); });
+    d.addEventListener('click', ev => { if (ev.target === d) luk(); });
+    d.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') gaa(1); if (ev.key === 'ArrowLeft') gaa(-1); });
+    let x0 = null, y0 = 0; d.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; }, { passive: true });
+    d.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0, dy = ev.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) gaa(dx < 0 ? 1 : -1); }, { passive: true });
+    bag.querySelector('.nluk').focus({ preventScroll: true });
   }
 
   const find = sl => DB.alle.find(x => x.sl === sl);
@@ -92,7 +155,7 @@
     s2.append(rk(ekstra)); sek.after(s2);
     bindPile();
   }
-  app.addEventListener('click', ev => { const a = ev.target.closest('.nfor'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); vend(a.closest('.nkort'), true); });
-  app.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const k = ev.target.closest('.nkort.vendt'); if (k) vend(k, false); } });
+  app.addEventListener('click', ev => { const a = ev.target.closest('.nkort'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); aabn(a); });
+  ['hashchange', 'popstate'].forEach(n => addEventListener(n, () => document.getElementById('nlag')?.remove()));
   new MutationObserver(saet).observe(app, { childList: true }); saet();
 })();
