@@ -1,4 +1,5 @@
 // export-site: skriver hele kataloget som én offentlig JSON-fil (Storage: site/katalog.json), som web-appen læser.
+// v31: katalog-lite.json får de to første skærmbilleder (ss) til det nye kort på forsiden.
 // v30: spil med både PEGI og App Store-mærke og en konsol- eller pc-udgave (Minecraft, Among Us!, Fortnite): a = PEGI, aa = App Stores alder.
 //      PEGI gælder på konsol og pc, App Stores mærke på iPhone og iPad. Appen viser begge. v2.titles.min_age er fortsat App Stores alder.
 // v29: + av (brugernes bedømmelse i App Store: gennemsnit af 5, antal, link, hentet). Kun visning, påvirker ikke dommen.
@@ -210,6 +211,8 @@ Deno.serve(async () => {
           opmaerksom: Array.isArray(e.opmaerksom) ? e.opmaerksom.map((n: any) => ({ kategori: n?.kategori, titel: n?.titel, tekst: n?.tekst })) : undefined };
       }
       if (o.ib) o.ib = { n: o.ib.n };
+      // v31: de to første skærmbilleder følger med, så kortet på "Kom godt i gang" kan vise et rigtigt billede fra appen.
+      if (Array.isArray(it.ss) && it.ss.length) o.ss = it.ss.slice(0, 2);
       if (o.yt) { const { sen, ...yt } = o.yt; o.yt = yt; }
       return o;
     });

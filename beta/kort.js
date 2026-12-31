@@ -1,5 +1,5 @@
-// PRØVE (31/12-2026): nyt kort på hylden "Kom godt i gang". Lægges oven på den rigtige app i en ramme (se index.html her)
-// og bruger appens egne data og regler (verdict, eff, startList ...). Intet i app.js er ændret.
+// Det nye kort på hylden "Kom godt i gang" (31/12-2026): lille kort med billede, alder og forbehold. Tryk åbner et stort kort, der vender sig,
+// med Tryghed (kun gemte felter, aldrig gæt), Handlingen og Snak om det. Bruger appens egne data og regler (verdict, eff, startList ...).
 (() => {
   const TYPE = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'YouTube-kanal' };
   const TEKST = globalThis.KORTTEKST || {};
@@ -100,7 +100,7 @@
       <button type="button" class="nluk" aria-label="Luk kortet"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="nind"><span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>
       <div class="nfaner" role="tablist">${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div></div>
-      <div class="nfodb"><button type="button" data-gaa="-1" aria-label="Forrige titel">${PIL(-1)}</button><a class="cta" href="${href(it)}" target="_top">Se hele titlen</a><button type="button" data-gaa="1" aria-label="Næste titel">${PIL(1)}</button></div>`;
+      <div class="nfodb"><button type="button" data-gaa="-1" aria-label="Forrige titel">${PIL(-1)}</button><a class="cta" href="${href(it)}">Se hele titlen</a><button type="button" data-gaa="1" aria-label="Næste titel">${PIL(1)}</button></div>`;
     return { html, faner };
   }
   // Tryk: kortet løfter sig, vokser og vender. Tryk udenfor, på vend-knappen eller Esc vender det tilbage. Pile og swipe bladrer til næste titel.
@@ -121,7 +121,10 @@
       bag.querySelector('.nluk').onclick = luk;
       bag.querySelectorAll('[data-gaa]').forEach(b => { const n = kort[kort.indexOf(cur) + +b.dataset.gaa]; b.disabled = !n; b.onclick = () => gaa(+b.dataset.gaa); }); };
     const fra = () => { const r = cur.getBoundingClientRect(), c = st.getBoundingClientRect(); return `translate(${r.left - c.left}px,${r.top - c.top}px) scale(${r.width / c.width},${r.height / c.height})`; };
-    function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n) return; cur.style.visibility = ''; cur = n; { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } cur.style.visibility = 'hidden'; fyld();
+    let skifter = false;
+    async function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n || skifter) return; skifter = true;
+      try { await hent(DB.alle.find(x => x.id === n.dataset.nyt)); } catch { skifter = false; return; }
+      skifter = false; if (!d.isConnected) return; cur.style.visibility = ''; cur = n; { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } cur.style.visibility = 'hidden'; fyld();
       if (!rolig()) bag.animate([{ opacity: 0, transform: `rotateY(180deg) translateX(${dx * 46}px)` }, { opacity: 1, transform: 'rotateY(180deg)' }], { duration: 240, easing: 'ease-out' });
       bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`)?.focus() || bag.querySelector('.nluk').focus(); }
     let lukker = false;
@@ -135,27 +138,25 @@
     d.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') gaa(1); if (ev.key === 'ArrowLeft') gaa(-1); });
     let x0 = null, y0 = 0; d.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; }, { passive: true });
     d.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0, dy = ev.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) gaa(dx < 0 ? 1 : -1); }, { passive: true });
+    d.addEventListener('click', ev => { const a = ev.target.closest('a[href]'); if (a && !a.target) { cur.style.visibility = ''; d.close(); d.remove(); document.documentElement.classList.remove('nlaas'); } }, true);
     bag.querySelector('.nluk').focus({ preventScroll: true });
   }
 
-  const find = sl => DB.alle.find(x => x.sl === sl);
-  const FARVER = ['my-town-airport', 'coco', 'klassen', 'fortnite'];
-  let igang = false;
-  async function saet() {
+  // Forsiden tegnes straks ud fra den lette katalogfil. Detaljerne hentes først, når et kort åbnes.
+  function saet() {
     const sek = [...app.querySelectorAll('section.row')].find(s => /^Kom godt i gang/.test(s.querySelector('h2')?.textContent || ''));
-    if (!sek || sek.dataset.ny || igang) return; igang = true;
-    const age = getAge(), liste = byGodt(startList(age)).slice(0, 12), ekstra = FARVER.map(find).filter(Boolean);
-    await Promise.all([...liste, ...ekstra].map(it => it.lt ? loadDetail(it).catch(() => {}) : 0));
-    igang = false; if (!sek.isConnected) return saet();
-    sek.dataset.ny = '1';
-    const rk = l => { const r = document.createElement('div'); r.className = 'rail nrail'; r.innerHTML = l.map(nytKort(age)).join(''); return r; };
-    (sek.querySelector('.hylde') || sek.querySelector('.rail')).replaceWith(rk(liste));
-    const s2 = document.createElement('section'); s2.className = 'row'; s2.dataset.ny = '1';
-    s2.innerHTML = '<div class="row-h"><h2 class="display">Feltets fire farver</h2></div><p class="muted" style="margin:-6px 20px 10px;font-size:13px">Kun til prøven: grøn, gul, grå og rød ved siden af hinanden.</p>';
-    s2.append(rk(ekstra)); sek.after(s2);
-    bindPile();
+    const r = sek?.querySelector('.rail'); if (!r || r.dataset.ny) return;
+    const age = getAge(), liste = byGodt(startList(age)).slice(0, 12); if (!liste.length) return;
+    r.dataset.ny = '1'; r.classList.add('nrail'); r.innerHTML = liste.map(nytKort(age)).join('');
   }
-  app.addEventListener('click', ev => { const a = ev.target.closest('.nkort'); if (!a || ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); aabn(a); });
+  const hent = it => it.lt ? loadDetail(it) : Promise.resolve();
+  app.addEventListener('click', ev => {
+    const a = ev.target.closest('.nkort'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const it = DB.alle.find(x => x.id === a.dataset.nyt); if (!it) return;
+    ev.preventDefault(); ev.stopPropagation(); if (a.dataset.henter) return; a.dataset.henter = '1';
+    // Kan detaljerne ikke hentes (fx uden net), går vi til titelsiden, som selv viser "Prøv igen".
+    hent(it).then(() => { delete a.dataset.henter; if (a.isConnected) aabn(a); }, () => { delete a.dataset.henter; location.href = a.href; });
+  }, true);
   ['hashchange', 'popstate'].forEach(n => addEventListener(n, () => { document.getElementById('nlag')?.remove(); document.documentElement.classList.remove('nlaas'); }));
   new MutationObserver(saet).observe(app, { childList: true }); saet();
 })();

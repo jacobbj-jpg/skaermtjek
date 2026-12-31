@@ -1,4 +1,4 @@
-// PRØVE (31/12-2026), ikke en del af appen. Handling til hurtigt kig: skrevet på forhånd af AI kun ud fra titlens gemte kildetekst.
+// Handling til det nye kort: skrevet på forhånd af AI, kun ud fra titlens gemte kildetekst. Slutningen afsløres ikke.
 // h = handlingen (3-5 sætninger, uden slutningen), k = kilden, u = link, l = licens (kun Wikipedia).
 // Navne og tal er sammenlignet med kildeteksten (script og gennemlæsning), før de blev lagt ind.
 const WIKI = (side, u) => ({ k: `Wikipedia (engelsk): ${side}`, u, l: 'CC BY-SA 4.0' });

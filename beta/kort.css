@@ -1,4 +1,4 @@
-/* PRØVE: små kort på hylden (flere ad gangen). Ved tryk løfter kortet sig, vokser og vender, og bagsiden har titlens egne farver. */
+/* Det nye kort på "Kom godt i gang": små kort på hylden. Ved tryk løfter kortet sig, vokser og vender, og bagsiden har titlens egne farver. */
 .nrail{gap:12px;padding-top:4px;padding-bottom:14px}
 .nkort{position:relative;flex:0 0 166px;height:268px;border-radius:22px;overflow:hidden;background:#1E2A24;color:#fff;text-decoration:none;box-shadow:0 6px 16px rgba(30,42,36,.16);transition:transform .15s}
 .nkort:active{transform:scale(.97)}
@@ -62,3 +62,4 @@ dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,back
 .aaben .nind>*,.aaben .nhero>div{animation:nop .45s both cubic-bezier(.2,.75,.2,1)}.aaben .nhero>div{animation-delay:.3s}.aaben .nind>:nth-child(1){animation-delay:.36s}.aaben .nind>:nth-child(2){animation-delay:.42s}.aaben .nind>:nth-child(3){animation-delay:.48s}
 .aaben .ngit .nm{animation:npop .4s both cubic-bezier(.3,1.5,.5,1);animation-delay:calc(var(--d) + var(--i)*.05s)}@keyframes npop{from{opacity:0;transform:scale(.7)}}
 @media (prefers-reduced-motion:reduce){.nstor,.nflip,.nkort{transition:none}.aaben .nind>*,.aaben .nhero>div,.aaben .ngit .nm{animation:none}}
+.nkort[data-henter]{opacity:.7}
