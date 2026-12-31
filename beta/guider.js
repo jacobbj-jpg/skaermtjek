@@ -55,5 +55,28 @@
   ];
   // De tre øverste på /guider/ efter barnets alder.
   const top = age => !age ? ['skaermtid', 'sluk', 'passiv'] : age <= 4 ? ['de-mindste', 'sluk', 'hurtige-videoer'] : age <= 8 ? ['sluk', 'passiv', 'skaermtid'] : age <= 11 ? ['foerste-telefon', 'spiller-for-meget', 'sluk'] : ['sociale-medier', 'spiller-for-meget', 'soevn'];
-  globalThis.GUIDER = { nye, temaer, top };
+  // Forældrenes spørgsmål til en artikel (fra temaerne).
+  const spg = k => temaer.flatMap(t => t[2]).find(x => x[0] === k)?.[1];
+  // Tegninger til de farvede guidekort (31/12-2026). Kun pynt, skjult for skærmlæsere. I = mørk, H = hvid, resten er accenter.
+  const I = '#1E2A24', H = '#fff', G = '#2F6B5A', K = '#F27B5A', S = '#F6C552', L = '#7A62C4';
+  const oejne = (x, y, d = 14) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${I}"/><circle cx="${x + d}" cy="${y}" r="3.2" fill="${I}"/>`;
+  const tegn = {
+    skaermtid: `<circle cx="62" cy="66" r="44" fill="${H}"/><path d="M62 66V22a44 44 0 0 1 38 66z" fill="${K}"/><circle cx="62" cy="66" r="44" fill="none" stroke="${I}" stroke-width="6"/><path d="M62 40v26l18 10" fill="none" stroke="${I}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+    sluk: `<rect x="12" y="26" width="96" height="66" rx="12" fill="${I}"/><path d="M42 108h36M60 92v16" stroke="${I}" stroke-width="7" stroke-linecap="round"/><path d="M48 48a18 18 0 1 0 24 0M60 38v20" fill="none" stroke="${S}" stroke-width="7" stroke-linecap="round"/>`,
+    passiv: `<path d="M14 62a16 16 0 0 1 16-16h60a16 16 0 0 1 16 16v38H14z" fill="${G}"/><rect x="6" y="66" width="22" height="38" rx="11" fill="${I}"/><rect x="92" y="66" width="22" height="38" rx="11" fill="${I}"/><circle cx="60" cy="46" r="24" fill="${H}"/>${oejne(53, 44)}<path d="M54 56h12" stroke="${I}" stroke-width="4" stroke-linecap="round"/><rect x="44" y="74" width="32" height="22" rx="5" fill="${S}"/>`,
+    forskning: `<circle cx="50" cy="50" r="34" fill="${H}" stroke="${I}" stroke-width="8"/><path d="M76 76l28 28" stroke="${I}" stroke-width="13" stroke-linecap="round"/><path d="M36 60V48M50 60V36M64 60V52" stroke="${K}" stroke-width="8" stroke-linecap="round"/>`,
+    'hurtige-videoer': `<rect x="44" y="14" width="62" height="92" rx="14" fill="${I}"/><rect x="51" y="24" width="48" height="72" rx="6" fill="${H}"/><path d="M66 44l22 16-22 16z" fill="${K}"/><path d="M8 40h26M18 60h16M4 80h30" stroke="${I}" stroke-width="7" stroke-linecap="round"/>`,
+    'de-mindste': `<circle cx="60" cy="64" r="42" fill="${H}"/><path d="M60 22c-4-12 12-14 10-4" fill="none" stroke="${I}" stroke-width="5" stroke-linecap="round"/>${oejne(46, 58, 28)}<circle cx="60" cy="80" r="11" fill="${K}"/><circle cx="60" cy="80" r="4" fill="${I}"/>`,
+    'spiller-for-meget': `<path d="M34 38h52c20 0 30 58 16 62-12 3-16-18-26-18H44c-10 0-14 21-26 18C4 96 14 38 34 38z" fill="${L}"/><path d="M40 50v18M31 59h18" stroke="${H}" stroke-width="6" stroke-linecap="round"/><circle cx="76" cy="64" r="5" fill="${S}"/><circle cx="88" cy="54" r="5" fill="${H}"/>`,
+    'foerste-telefon': `<rect x="32" y="8" width="58" height="102" rx="14" fill="${I}"/><rect x="39" y="20" width="44" height="74" rx="6" fill="${H}"/>${oejne(53, 50, 16)}<path d="M52 64q9 9 18 0" fill="none" stroke="${I}" stroke-width="4" stroke-linecap="round"/><circle cx="61" cy="102" r="3" fill="${H}"/>`,
+    'sociale-medier': `<path d="M14 22h70a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H46L26 94V76H14A10 10 0 0 1 4 66V32a10 10 0 0 1 10-10z" fill="${H}"/><path d="M49 65C22 48 36 32 49 43c13-11 27 5 0 22z" fill="${K}"/><circle cx="94" cy="86" r="22" fill="${I}"/><path d="M85 94c0-10 18-10 18 0" fill="${S}"/><circle cx="94" cy="80" r="6" fill="${S}"/>`,
+    soevn: `<path d="M76 14a46 46 0 1 0 30 66A40 40 0 0 1 76 14z" fill="${L}"/><path d="M84 30h18L84 52h18" fill="none" stroke="${I}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+    trygt: `<path d="M60 8l42 15v32c0 28-18 46-42 57C36 101 18 83 18 55V23z" fill="${G}"/><path d="M40 60l15 15 28-31" fill="none" stroke="${H}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`,
+  };
+  const tegning = k => tegn[k] ? `<svg aria-hidden="true" viewBox="0 0 120 120">${tegn[k]}</svg>` : '';
+  // Stort farvet kort til forsiden: [adresse, spørgsmål, tegning].
+  const kort = (url, tekst, k) => `<a class="gstor" href="${url}"><b class="display">${tekst}</b>${tegning(k)}</a>`;
+  // Forsidens ene guidehylde: tre artikler efter alder og ét kort til opsætning af enheden.
+  const forside = age => `<div class="rail gstore">${top(age).map(k => kort(`/viden/${k}/`, spg(k), k)).join('')}${kort('/#/guider/trygt', 'Sæt enheden trygt op', 'trygt')}</div>`;
+  globalThis.GUIDER = { nye, temaer, top, forside, tegning };
 })();
