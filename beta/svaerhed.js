@@ -102,4 +102,6 @@ globalThis.SVAERHED = {
   "procreate-pocket": [3,"Tegneprogram med lag og hundredvis af pensler · Ikke på dansk","App Store","https://apps.apple.com/dk/app/procreate-pocket/id916366645"],
   "bluey-s-quest-for-the-gold-pen": [2,"Gåder og skjulte skatte · Ikke på dansk","Steam","https://store.steampowered.com/app/4127530/"],
   "tomodachi-life-living-the-dream": [2,"Lav figurer og indret en ø · Ikke på dansk","Nintendo","https://ec.nintendo.com/AU/en/titles/70010000116664"],
+  "just-dance-decades-of-hits": [2,"Dans efter trinene på skærmen","PEGI","https://pegi.info/search-pegi?q=Just%20Dance%20Decades%20of%20Hits"],
+  "football-manager-27": [3,"Styr transfers, træning, hold og taktik i et fodboldhold","PEGI","https://pegi.info/search-pegi?q=Football%20Manager%2027"],
 };
