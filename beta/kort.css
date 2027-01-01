@@ -29,7 +29,7 @@ dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,back
 .nface{background:#1E2A24}
 .nbag{transform:rotateY(180deg);display:flex;flex-direction:column;background:#14201A;color:#fff;isolation:isolate}
 .nbag .nton{position:absolute;inset:-40px;z-index:-2;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(36px) saturate(1.7)}
-.nbag::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,22,18,.72),rgba(14,22,18,.86))}
+.nbag::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,22,18,.75),rgba(14,22,18,.87))}
 .nhero{position:relative;flex:0 0 clamp(112px,20vh,172px);overflow:hidden}
 .nhero .nskyg{background:linear-gradient(180deg,rgba(0,0,0,.3) 0,rgba(0,0,0,0) 30%,rgba(14,22,18,.9) 100%)}
 .nhero>div{position:absolute;left:16px;right:16px;bottom:10px}.nhero h2{margin:0;font-size:27px;line-height:1.05;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5)}.nhero small{font-size:13px;color:#E8ECE9}
