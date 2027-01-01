@@ -22,6 +22,15 @@ Besluttet 29. december 2026. Ejeren har overladt valget af strategi til Claude: 
    - *Før start:* Er datoerne rigtige i år? Er der mindst fire titler til 3, 7 og 12 år, og kan de stadig ses? Passer titlerne til temaet? Mangler der kendte titler, tilføjes de samme uge.
    - *Efter slut:* Åbn forsiden for 4 og 12 år, og se, at hylden er væk, og at temaets titler ikke dukker op på andre hylder.
 
+6. **Tv-events** (`beta/events.js`): Kun events, der er lavet til børn, eller hvor vi har mindst fire titler til barnet at vise sammen med kortet. Ingen almindelige sportskampe (ejeren 1/1-2027: siden er ikke en tv-guide). Tjek dato, tid og kanal hos kilderne, og ret `tjekket`. Uden et tjek inden for 21 dage vises hylden ikke.
+
+| Event | Vises | Tjek fredag |
+|---|---|---|
+| MGP for børn | 13.-20. februar | 5. februar (skal med i udgivelsen mandag den 8.) og 12. februar |
+| Kvindernes VM i fodbold | måske, som hylde med fodboldserier og spil | 4. juni: spørg ejeren |
+
+Forhåndsvisning af en bestemt dag: sæt `?dag=2027-02-15` efter adressen på Netlifys forhåndsvisning.
+
 ### Temakalender
 
 Hylderne tænder og slukker selv efter datoen (`SEASONS` og `THEMES` i `beta/app.js`), og der vises højst én ad gangen. Det kræver ingen udgivelse.

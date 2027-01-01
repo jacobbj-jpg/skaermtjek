@@ -232,6 +232,11 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 }
 @media (min-width:1060px){.hylde{--n:6}}
 .gaftale{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:6px;margin:16px 20px 0;padding:18px 128px 18px 18px;min-height:124px;border-radius:22px;text-decoration:none;color:var(--ink);background:#CDBFF2}.gaftale b{font-size:22px;line-height:1.12}.gaftale span{font-size:14.5px;line-height:1.4;max-width:46ch}.gaftale svg{position:absolute;right:16px;top:50%;width:96px;height:96px;margin-top:-48px;transform:rotate(4deg)}
+/* Tv-event øverst på forsiden (events.js) */
+.evt{position:relative;overflow:hidden;margin:20px 20px 0;border-radius:24px;background:var(--evt);color:var(--ink)}.evt p,.evt h2{margin:0}.evt h2{font-size:24px;line-height:1.08;margin:0 0 8px}.evt-k{font-size:16px;font-weight:600;line-height:1.35}.evt .evt-h{margin-top:8px;font-size:14px;line-height:1.4}
+.evt details{font-size:14px;line-height:1.45}.evt summary{color:inherit;display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;cursor:pointer;list-style:none}.evt summary::-webkit-details-marker{display:none}.evt summary::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.evt details[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}.evt details p{padding-bottom:16px;font-size:13px}.evt details a{color:inherit}
+.evt{padding:18px 18px 0}.evt .evt-t{padding-right:124px;min-height:112px}.evt>svg{position:absolute;right:14px;top:18px;width:116px;height:116px}.evt details{margin-top:4px}
+@media (min-width:900px){.evt{max-width:560px}}
 .gtop-l{margin:20px 20px 8px;font-size:13px;font-weight:700;color:var(--muted)}
 .gtop{display:flex;flex-direction:column;gap:10px;padding:0 20px}.gtop a{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:22px;text-decoration:none;color:var(--ink);background:var(--sun)}.gtop a:nth-child(2){background:#F9B9A5}.gtop a:nth-child(3){background:#A9D8C8}.gtop b{font-size:21px;line-height:1.12}.gtop span{font-size:14px;line-height:1.4}
 .gtemaer{column-gap:14px;padding:28px 20px 0}.gtema{border-radius:22px;padding:16px 18px 8px;margin:0 0 14px;break-inside:avoid;scroll-margin-top:80px}.gtema.hvid{background:var(--card)}.gtema p{margin:0 0 8px;font-size:14px}.gtema h2{margin:0 0 4px;font-size:19px}
@@ -259,6 +264,7 @@ details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)
 </nav>
 <script src="/svaerhed.js" defer></script>
 <script src="/kanaler.js" defer></script>
+<script src="/events.js" defer></script>
 <script src="/familie.js" defer></script>
 <script src="/guider.js" defer></script>
 <script src="/app.js" defer></script>
