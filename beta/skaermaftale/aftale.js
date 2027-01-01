@@ -1,4 +1,4 @@
-// Skærmaftalen (prøve, 1/1-2027). Familien svarer på ét spørgsmål ad gangen, og svarene bliver til en aftale på papir.
+// Skærmaftalen (1/1-2027). Familien svarer på ét spørgsmål ad gangen, og svarene bliver til en aftale på papir.
 // Alt gemmes kun på enheden (localStorage). Råd med link er fra kilden; valgmulighederne er skærmtjeks egne idéer.
 (() => {
   const { DELE, tegn } = VAGT;

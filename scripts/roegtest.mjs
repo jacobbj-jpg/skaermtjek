@@ -33,10 +33,10 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest', 'beta/skaermaftale/index.html', 'beta/skaermaftale/aftale.css', 'beta/skaermaftale/og.png']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
-for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js']) {
+for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/skaermaftale/vagt.js', 'beta/skaermaftale/pdf.js', 'beta/skaermaftale/aftale.js']) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok(`${f} er gyldig JavaScript`); }
   catch (e) { fejl.push(`${f} har en syntaksfejl:\n${String(e.stderr || e.message).slice(0, 500)}`); }
 }
@@ -142,6 +142,16 @@ try {
   }
   ok(`${ks.length} guider er tjekket (titel og artikeldata)`);
 } catch (e) { fejl.push(`Guiderne kunne ikke tjekkes: ${e.message}`); }
+
+// 6c. Skærmaftalen er synlig for Google og linket fra guiderne
+try {
+  const side = await readFile('beta/skaermaftale/index.html', 'utf8');
+  if (/noindex/.test(side)) fejl.push('/skaermaftale/ er skjult for Google (noindex)');
+  if (side.match(/<title>([^<]*)/)[1].length > 60) fejl.push('Titlen på /skaermaftale/ er over 60 tegn');
+  if (!(await readFile('beta/sitemap.xml', 'utf8')).includes('/skaermaftale/')) fejl.push('/skaermaftale/ mangler i sitemap');
+  for (const f of ['beta/guider/index.html', 'beta/viden/aftaler/index.html']) if (!(await readFile(f, 'utf8')).includes('href="/skaermaftale/"')) fejl.push(`${f} linker ikke til skærmaftalen`);
+  ok('Skærmaftalen er tjekket (Google, sitemap og links)');
+} catch (e) { fejl.push(`Skærmaftalen kunne ikke tjekkes: ${e.message}`); }
 
 if (fejl.length) {
   console.error(`\nRøgtesten fandt ${fejl.length} problem(er):\n- ${fejl.join('\n- ')}`);

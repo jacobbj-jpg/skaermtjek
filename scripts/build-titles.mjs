@@ -198,7 +198,7 @@ try {
 <meta property="og:description" content="${esc(d)}">
 <meta property="og:image" content="${SITE}/og.png">
 ${ldTag(ld)}`;
-    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › <a href="/guider/">Guider</a></p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}</article>`;
+    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › <a href="/guider/">Guider</a></p><h1>${esc(v.t)}</h1><p>${esc(v.kort)}.</p>${v.afsnit.map((a) => `<h2>${esc(a.h)}</h2>${a.p.map((x) => `<p>${esc(x)}</p>`).join('')}${a.kilder.length ? `<p>Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}">${esc(n)}</a>`).join(' · ')}</p>` : ''}`).join('')}${GUIDER.AFTALE_HOS.includes(v.k) ? '<p><a href="/skaermaftale/">Lav jeres egen skærmaftale, og print den gratis</a></p>' : ''}</article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir(`beta/viden/${v.k}`, { recursive: true });
@@ -217,7 +217,7 @@ ${ldTag({ '@context': 'https://schema.org', '@graph': [
   { '@type': 'CollectionPage', name: t, description: d, inLanguage: 'da', url: `${SITE}/guider/`, publisher: ORG,
     mainEntity: { '@type': 'ItemList', itemListElement: GUIDER.temaer.flatMap((x) => x[2]).map(([k, q], i) => ({ '@type': 'ListItem', position: i + 1, name: q, url: `${SITE}/viden/${k}/` })) } },
   kruemmer(['Guider', `${SITE}/guider/`]) ] })}`;
-    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › Guider</p><h1>${t}</h1>${GUIDER.temaer.map(([n, , xs]) => `<h2>${esc(n)}</h2><ul>${xs.map(([k, q]) => `<li><a href="/viden/${k}/">${esc(q)}</a></li>`).join('')}</ul>`).join('')}</article>`;
+    const art = `<article class="seo"><p><a href="/">skærmtjek</a> › Guider</p><h1>${t}</h1>${GUIDER.temaer.map(([n, , xs]) => `<h2>${esc(n)}</h2><ul>${xs.map(([k, q]) => `<li><a href="/viden/${k}/">${esc(q)}</a></li>`).join('')}</ul>`).join('')}<p><a href="/skaermaftale/">Lav jeres egen skærmaftale, og print den gratis</a></p></article>`;
     let html = tpl.replace(/<!--og-->[\s\S]*?<!--\/og-->/, '').replace(/<title>[^<]*<\/title>/, head).replace('<p class="loading">Henter udvalg …</p>', art);
     if (INDEX) html = html.replace('<meta name="robots" content="noindex">', '');
     await mkdir('beta/guider', { recursive: true });
@@ -263,7 +263,7 @@ ${ldTag({ '@context': 'https://schema.org', '@graph': [
   } catch (e) {
     console.log(`build-titles: lister pr. alder sprunget over (${e.message})`);
   }
-  const vurls = `<url><loc>${SITE}/</loc></url>` + `<url><loc>${SITE}/guider/</loc></url>` + lurls.join('') + VIDEN.map((v) => `<url><loc>${SITE}/viden/${v.k}/</loc></url>`).join('');
+  const vurls = `<url><loc>${SITE}/</loc></url>` + `<url><loc>${SITE}/guider/</loc></url><url><loc>${SITE}/skaermaftale/</loc></url>` + lurls.join('') + VIDEN.map((v) => `<url><loc>${SITE}/viden/${v.k}/</loc></url>`).join('');
   const urls = items.filter((i) => i.sl).map((i) => `<url><loc>${SITE}/titel/${i.sl}/</loc>${i.ch ? `<lastmod>${String(i.ch).slice(0, 10)}</lastmod>` : ''}</url>`).join('');
   await writeFile('beta/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${vurls}${urls}</urlset>`);
   console.log(`build-titles: ${items.length} titelsider bygget`);

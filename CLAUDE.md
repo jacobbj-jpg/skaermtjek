@@ -33,6 +33,7 @@ Kilder (DR, TMDB/JustWatch, App Store, PEGI, IGDB, YouTube, Wikipedia)
 - **Hvor titler kan ses:** `v2-streaming` tjekker alle TMDB-koblede film og serier hver dag og fjerner tjenester, de har forladt (regler og test: `regler.ts`, `tests/streaming.test.mjs`). `dr-catalog-sync` gør det samme for DR. Leje hos Viaplay, Amazon og Apple må ikke vises som abonnement.
 - **Sværhedsgrad:** `beta/svaerhed.js` er Skærmtjeks egen vurdering af spil og apps til små børn (let, med hjælp, svært) med grund og kilde. Svære titler er ikke på lister under 7 år. Røgtesten nævner nye titler, der mangler en vurdering.
 - **YouTube-kanaler:** `beta/kanaler.js` giver hver kanal en øvre alder med grund og kilde. Under 4 kanaler til alderen: hylden skjules. Røgtesten nævner nye kanaler, der mangler en linje.
+- **Skærmaftalen:** `beta/skaermaftale/` er en selvstændig side (ikke en del af `app.js`). Svar, navne og underskrifter ligger kun i browserens localStorage, og delebilledet må aldrig få navne eller svar med. Skriv aldrig "jeg" i aftalen, og hold udskriften på ét ark: `tilpas()` måler skriften ned til 250 mm.
 - **PEGI og App Store:** spil med begge mærker og en konsol- eller pc-udgave får PEGI som alder (`a`) og App Stores alder i `aa` (export-site v30). Siden viser begge. Siger appens navn og App Stores målalder noget forskelligt, holdes den ude af listerne (`uenigAlder` i `beta/app.js`).
 - **Sikkerhedsstop:** DR-kørslen stopper ved under 200 titler eller over 20 % tab. Eksporten skriver ikke ved under 200 titler. Bevar disse stop.
 
