@@ -177,7 +177,7 @@ function tileBadge(it) { const sv = shortV(it); if (sv.c === 'ok') return soonGo
 // Køb i appen står på kortet (PO 31/12), når App Store oplyser det.
 const koebLinje = it => it.kb === true ? '<span>Køb i appen</span>' : '';
 const tile = it => { const tb = tileBadge(it); return `<a class="tile" href="${href(it)}">${art(it)}${tb ? `<em class="age ${tb.c}">${esc(tb.t)}</em>` : ''}</div><b>${esc(navn(it))}</b><span>${esc(tagline(it))}</span>${koebLinje(it)}</a>`; };
-const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tagline(it))}</span>${koebLinje(it)}</div></a>`; };
+const li = it => { const sv = shortV(it), tg = tagline(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tg)}</span>${tg ? koebLinje(it).replace('<span>', '<span> · ') : koebLinje(it)}</div></a>`; };
 // Kanalens øvre alder på titelsiden, med kilde (kanaler.js).
 const kanalRow = it => { const [m, g, k, u] = KANALER[it.sl], l = u || (it.pl || []).find(p => p.p === 'youtube')?.url; return `<span class="muted">Mest til børn op til ${m} år: ${esc(g)} · Skærmtjeks vurdering ud fra ${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(k)}</a>` : esc(k)}</span>`; };
 // Hylde: én række. Er alle billeder ikoner (apps, kanaler), er kortene lavere.
@@ -511,7 +511,7 @@ function listView(key) {
   document.title = `${name} – skærmtjek`;
   app.innerHTML = `<header style="padding:22px 20px 4px;display:flex;align-items:center;gap:12px"><a href="/#/${godtQs()}" aria-label="Tilbage" class="back" style="position:static;box-shadow:0 1px 0 rgba(30,42,36,.08)">${backSvg}</a><h1 class="display" style="margin:0;font-size:28px;flex:1">${esc(name)}</h1>${agePill(age)}</header>
   ${(T || r).note ? `<p class="muted" style="margin:4px 20px 0;font-size:13px">${typeof (T || r).note === 'function' ? (T || r).note(age) : (T || r).note}</p>` : ''}
-  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${bothAge() ? '' : shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list">${items.map(li).join('') || `<p class="empty">${bothAge() && (k === 'apps' || k === 'kanaler') ? 'Apps og YouTube-kanaler vises, når I vælger ét barn øverst.' : 'Ingen titler endnu.'}</p>`}</div>`;
+  ${sharedBar()}${kidsRow()}${filterRow(visKun(all))}${filterSummary()}<div style="display:flex;align-items:center;justify-content:space-between;margin:12px 20px 12px"><p class="muted" style="margin:0">${items.length} ${items.length === 1 ? 'titel' : 'titler'}</p>${bothAge() ? '' : shareBtn(`Del listen: ${items.length} titler`)}</div><div class="list" data-kort>${items.map(li).join('') || `<p class="empty">${bothAge() && (k === 'apps' || k === 'kanaler') ? 'Apps og YouTube-kanaler vises, når I vælger ét barn øverst.' : 'Ingen titler endnu.'}</p>`}</div>`;
   bindGodt(() => listView(key));
   const shb = app.querySelector('[data-share]'); if (shb) shb.onclick = () => doShare({ title: `${name} – skærmtjek`, text: `${items.length} ${T ? 'titler: ' + lower : lower} til ${age} år på skærmtjek`, url: `${location.origin}/liste/${k}/${age}/${shareQs()}` });
 }
