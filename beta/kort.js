@@ -83,7 +83,7 @@
     [0, 1, 2].forEach(i => {
       const ib = i < 2 ? (it.ib?.p || []).filter(x => x[0] === IB_KAT[i]) : [], fraIb = wg[i] === IB_GRUND;
       const tavs = i < 2 && w[i] > 0 && !ib.length && (fraIb || /^PEGI|genren/.test(wg[i] || ''));
-      p(WATCH[i], w[i], '', ib.length && fraIb ? '' : fraIb ? 'Handlingen på Wikipedia peger på det, men vi har ikke gemt, hvad der sker.' : wg[i] && tavs ? `${clean(wg[i])}. Kilden siger ikke, hvad der sker.` : clean(wg[i]));
+      p(WATCH[i], w[i], '', ib.length && fraIb ? '' : fraIb ? (w[i] > 0 ? 'Handlingen på Wikipedia peger på det, men vi har ikke gemt, hvad der sker.' : 'Handlingen på Wikipedia nævner det ikke. Det er ikke en officiel vurdering.') : wg[i] && tavs ? `${clean(wg[i])}. Kilden siger ikke, hvad der sker.` : clean(wg[i]));
       if (ib.length) Object.assign(ud.at(-1), { g: fraIb || !wg[i] ? '' : clean(wg[i]), ib });
     });
     if (!se) {
