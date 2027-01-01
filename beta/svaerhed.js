@@ -38,6 +38,7 @@ globalThis.SVAERHED = {
   "cut-the-rope-physics-puzzle": [2,"425 gådebaner, der bliver sværere undervejs","App Store","https://apps.apple.com/dk/app/cut-the-rope-physics-puzzle/id1024506959"],
   "angry-birds-2": [2,"Sigt og skyd · Vælg den rigtige fugl","App Store","https://apps.apple.com/dk/app/angry-birds-2/id880047117"],
   "super-mario-run": [2,"Tryk på det rigtige tidspunkt for at hoppe","App Store","https://apps.apple.com/dk/app/super-mario-run/id1145275343"],
+  "klokko-learn-to-tell-time": [2,"Lær klokken i tre niveauer · Opgaver kan læses højt","App Store","https://apps.apple.com/dk/app/klokko-learn-to-tell-time/id6756516253"],
   "talking-tom-gold-run": [2,"Hurtigt løb med forhindringer","App Store","https://apps.apple.com/dk/app/talking-tom-gold-run/id1089336971"],
   "sonic-dash-run": [2,"Hurtigt løb med forhindringer og bosser","App Store","https://apps.apple.com/dk/app/sonic-dash-run/id582654048"],
   "magic-tiles-3-piano-game": [2,"Ram fliserne i takt til musikken","App Store","https://apps.apple.com/dk/app/magic-tiles-3-piano-game/id1443446174"],
