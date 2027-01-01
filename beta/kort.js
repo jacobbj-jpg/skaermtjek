@@ -57,8 +57,8 @@
     if (ss.length) return `<img class="nb top" src="${esc(stor(ss[0]))}" alt="" onerror="this.remove()">`;
     return `${bag}<img class="nmidt" src="${esc(it.img || '')}" alt="">`;
   }
-  // Ejeren 31/12-2026: "Ikke vurderet" vises ikke på forsiden. Det står på bagsiden under Tryghed.
-  const forsideFelt = f => f.k === 'Ikke vurderet' ? '' : feltHtml(f);
+  // Ejeren 1/1-2027: mangler vurderingen, står der "Ikke vurderet endnu" på forsiden, så et tomt kort ikke ligner "alt i orden" (ændrer valget fra 31/12).
+  const forsideFelt = f => feltHtml(f.k === 'Ikke vurderet' ? { ...f, k: 'Ikke vurderet endnu' } : f);
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i><span>${esc(f.k || f.t)}</span></span>`;
   const INFO = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 11v8M12 5v.01"/></svg>';
   const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
