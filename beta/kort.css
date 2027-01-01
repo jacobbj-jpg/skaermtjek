@@ -68,5 +68,3 @@ dialog.nlag::backdrop{background:rgba(16,24,20,0);transition:background .4s,back
 @media (prefers-reduced-motion:reduce){.nstor,.nflip,.nkort{transition:none}.aaben .nind>*,.aaben .nhero>div,.aaben .ngit .nm{animation:none}}
 .nkort[data-henter]{opacity:.7}
 @media (max-height:480px){.nhero{flex-basis:64px}.nhero em,.nv{display:none}.nstor{height:100%}}
-#nlag .nkil { display: block; margin: -4px 0 12px; }
-.nfaner[hidden]{display:none}
