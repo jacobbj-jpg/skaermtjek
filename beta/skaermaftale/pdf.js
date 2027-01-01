@@ -8,7 +8,7 @@
   // En linje består af stykker [tekst, fed]. Returnerer linjer, der passer i bredden.
   const bryd = (x, stykker, bredde, px) => {
     const linjer = [[]]; let w = 0;
-    for (const [t, fed] of stykker) for (let ord of t.split(/(?<=\s)/)) {
+    for (const [t, fed] of stykker) for (let ord of t.match(/\S+\s*|\s+/g) || []) {
       x.font = TEKST(px, fed ? 700 : 400);
       while (x.measureText(ord).width > bredde) { // ét meget langt ord
         let n = ord.length; while (n > 1 && x.measureText(ord.slice(0, n)).width > bredde) n--;
@@ -86,7 +86,7 @@
     await Promise.all([document.fonts.load('800 60px "Bricolage Grotesque"', 'æøå'), ...[400, 600, 700].map((v) => document.fonts.load(`${v} 30px Inter`, 'æøå'))]);
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = B; c.height = H;
     // Skriften gøres mindre, indtil indholdet ikke rammer underskrifterne.
-    for (let k = 1; k >= .5; k -= .06) if (tegnArk(x, ark, vagt, under, k) < -20) break;
+    for (let k = 1; k >= .28; k -= .06) if (tegnArk(x, ark, vagt, under, k) < -20) break;
     const jpg = await new Promise((f) => c.toBlob(f, 'image/jpeg', .9));
     return pakPdf(new Uint8Array(await jpg.arrayBuffer()));
   };
