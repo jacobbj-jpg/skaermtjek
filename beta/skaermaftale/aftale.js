@@ -8,7 +8,7 @@
   const MR = '<a href="https://cdn.medieraadet.dk/medieraadet/Media/639045811368970308/der-er-saa-meget_2025.pdf" target="_blank" rel="noopener">Medierådet</a>';
   const NOEGLE = 'skaermaftale';
   const ny = () => ({ trin: 0, boern: [{ n: '', a: '' }], voksne: [''], vagt: { form: 'tv', farve: 'koral', oejne: 'to', mund: 'smil', top: 'antenne', navn: '' },
-    valg: {}, egne: {}, fav: ['', '', ''], tegning: {} });
+    valg: {}, egne: {}, steder: {}, tegning: {} });
   let s = ny();
   try { s = { ...ny(), ...JSON.parse(localStorage.getItem(NOEGLE) || '{}') }; } catch { /* ny aftale */ }
   const gem = () => { try { localStorage.setItem(NOEGLE, JSON.stringify(s)); } catch { /* privat vindue */ } };
@@ -26,6 +26,10 @@
     if (store || !a.length) r.push('højst 1–2 timer om dagen for børn på 5–17 år, afhængigt af alder');
     return `${SST} siger ${og(r)}. Det gælder al skærm i fritiden, og mindre er bedre.`;
   };
+  // Steder, hvor familien ser og spiller. Hvert sted får en grad af frihed, og titler er valgfri. steder: { navn: { frihed, titler } }.
+  const STEDER = ['Film og serier', 'YouTube', 'YouTube Kids', 'Spil på telefonen', 'Spil på tablet', 'PlayStation', 'Nintendo Switch', 'Xbox', 'Computer'];
+  const FRIHED = ['Vi vælger selv', 'Vi spørger først', 'Kun sammen med en voksen'];
+  const steder = () => [...STEDER, ...Object.keys(s.steder).filter(x => !STEDER.includes(x))].filter(x => s.steder[x]);
   const TID = ['1 afsnit', '2 afsnit', '2 spil', 'En halv time', '1 time', '1½ time', '2 timer', 'Ingen skærm'];
 
   // hvem: 'barn' = barnet bestemmer, ellers vælger de sammen. papir = overskriften i aftalen.
@@ -38,7 +42,7 @@
       grupper: [['hverdag', 'På en hverdag'], ['weekend', 'På en weekenddag']] },
     { k: 'fri', farve: '#CDBFF2', ting: 'gaffel', q: 'Hvor skal jeg ikke med hen?', papir: 'Her er der skærmfrit', raad: () => `${BV} råder til skærmfri måltider og ingen skærm den sidste time før sengetid.`,
       valg: ['Ved bordet, når vi spiser', 'I sengen', 'Den sidste time før sengetid', 'På badeværelset', 'Når vi har gæster', 'Når vi leger udenfor'] },
-    { k: 'hvad', farve: '#F6C552', ting: 'popcorn', hvem: 'barn', q: 'Hvad skal vi se og spille?', papir: 'Når vi finder noget nyt',
+    { k: 'hvad', farve: '#F6C552', ting: 'popcorn', q: 'Hvad må vi se og spille?', under: 'Vælg alt det, I bruger. I behøver ikke nævne bestemte spil eller film.', papir: 'Når vi finder noget nyt',
       valg: ['Vi spørger, før vi henter noget nyt', 'Vi prøver det sammen første gang', 'Vi køber kun noget, når en voksen har sagt ja', 'Vi spiller kun med nogen, vi kender'] },
     { k: 'stop', farve: '#A9C9EC', ting: 'maane', q: 'Hvordan siger I godnat til mig?', papir: 'Sådan slukker vi', raad: () => `${BV} råder til at aftale antal spil eller runder med barnet og bruge spillets egne pauser til at stoppe.`,
       valg: ['En voksen siger til lidt før', 'Vi gør afsnittet eller banen færdig', 'Barnet trykker selv på sluk', () => `Vi siger “Godnat, ${vagtnavn()}!” i kor`, 'Vi giver high five', 'Barnet vælger, hvad vi laver bagefter'] },
@@ -105,11 +109,21 @@
     delfil = new File([b], 'vores-skaermvagt.png', { type: 'image/png' }); el('delbillede').src = URL.createObjectURL(b);
   };
 
+  const stedvalg = () => {
+    const alle = [...STEDER, ...Object.keys(s.steder).filter(x => !STEDER.includes(x))];
+    return `<div class="valgene">${alle.map(x => knap(`data-sted="${esc(x)}"`, x, s.steder[x])).join('')}</div>
+      <form class="egen" data-nytsted><input maxlength="30" placeholder="Et andet sted eller en app" aria-label="Et andet sted eller en app" autocomplete="off"><button>Tilføj</button></form>
+      ${steder().map(x => `<fieldset class="sted"><legend>${esc(x)}</legend><div class="frihed">${FRIHED.map((f, i) => `<button type="button" data-frihed="${i}" data-hos="${esc(x)}" aria-pressed="${s.steder[x].frihed === i}">${f}</button>`).join('')}</div>
+        <input data-titler="${esc(x)}" value="${esc(s.steder[x].titler)}" maxlength="60" placeholder="Skriv titler, hvis I vil" aria-label="${esc(x)}: titler, hvis I vil" autocomplete="off"></fieldset>`).join('')}
+      <p class="lille">I tvivl om en titel? <a href="/#/soeg" target="_blank" rel="noopener">Slå den op på skærmtjek</a>.</p>
+      <h2 class="mellem">Når vi finder noget nyt</h2>`;
+  };
+
   const spoerg = t => {
     const egne = s.egne[t.k] || [], v = s.valg[t.k] || [];
     return `<div class="figur" id="vagten">${tegn(s.vagt, { ting: t.ting, sover: t.k === 'stop' && v.length > 0 })}</div>${hvemMaerke(t)}
       <h1 tabindex="-1">${t.q}</h1>${t.under ? `<p class="intro">${t.under}</p>` : ''}
-      ${t.k === 'hvad' ? `<fieldset><legend>Mine favoritter</legend>${s.fav.map((f, i) => `<input data-fav="${i}" value="${esc(f)}" maxlength="40" placeholder="${['Fx en film', 'Fx et spil', 'Fx en serie'][i]}" aria-label="Favorit ${i + 1}" autocomplete="off">`).join('')}<p class="lille"><a href="/#/soeg" target="_blank" rel="noopener">Slå dem op på skærmtjek</a>, og se, hvilken alder de er til.</p></fieldset>` : ''}
+      ${t.k === 'hvad' ? stedvalg() : ''}
       ${t.grupper ? t.grupper.map(([k, navn]) => `<fieldset><legend>${navn}</legend><div class="valgene">${TID.map(x => knap(`data-en="${k}" data-v="${esc(x)}"`, x, s.valg[k] === x)).join('')}</div></fieldset>`).join('')
         : `<div class="valgene">${t.valg.map((x, i) => knap(`data-valg="${i}"`, stor(tekst(x)), v.includes(i))).join('')}${egne.map(x => knap(`data-egen="${esc(x)}"`, stor(x), v.includes(x))).join('')}</div>
       <form class="egen"><input maxlength="60" placeholder="Jeres egen idé" aria-label="Jeres egen idé" autocomplete="off"><button>Tilføj</button></form>`}
@@ -123,13 +137,14 @@
     const felt = (h, inde, kl = '') => `<div class="felt ${kl}"><h3>${h}</h3>${inde}</div>`;
     const af = k => TRIN.find(t => t.k === k), punkt = k => felt(af(k).papir, liste(valgte(af(k))), k);
     const tid = (k, n) => `<p>${n}: ${s.valg[k] && !tom ? `<b>${esc(s.valg[k])}</b>` : '<i class="kort"></i>'}</p>`;
-    const fav = s.fav.map(f => f.trim()).filter(Boolean), folk = tom ? ['', '', '', ''] : [...boern(), ...voksne()];
+    const folk = tom ? ['', '', '', ''] : [...boern(), ...voksne()];
+    const stedliste = () => !steder().length || tom ? streger(3) : `<ul>${steder().map(x => { const { frihed, titler } = s.steder[x]; return `<li><b>${esc(x)}</b>${typeof frihed === 'number' ? `: ${FRIHED[frihed].toLowerCase()}` : ''}${titler.trim() ? ` (${esc(titler.trim())})` : ''}</li>`; }).join('')}</ul>`;
     const dato = new Date().toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' });
     // Mange valg eller mange navne: mindre skrift, så aftalen stadig kan være på ét ark.
-    const punkter = TRIN.reduce((n, t) => n + (t.papir ? valgte(t).reduce((m, x) => m + (x.length > 34 ? 2 : 1), 0) : 0), 0) + (folk.length > 4 ? 6 : 0);
+    const punkter = TRIN.reduce((n, t) => n + (t.papir ? valgte(t).reduce((m, x) => m + (x.length > 34 ? 2 : 1), 0) : 0), 0) + (folk.length > 4 ? 6 : 0) + steder().reduce((n, x) => n + (x.length + s.steder[x].titler.length > 22 ? 2 : 1), 0);
     el('papir').innerHTML = `<div class="ark${tom || punkter < 32 ? '' : punkter < 42 ? ' mange' : ' mange flest'}"><header><div><h2>Vores skærmaftale</h2><p>${tom || !boern().length ? 'Mellem <i class="kort lang"></i>' : `Mellem ${esc(og([...boern(), ...voksne()]))}`}</p></div>
       <figure>${tegn(s.vagt, { tom })}<figcaption>${s.vagt.navn.trim() && !tom ? `${esc(s.vagt.navn.trim())} passer på aftalen` : 'Jeg hedder <i class="kort"></i>'}</figcaption></figure></header>
-      <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt('Vores favoritter', liste(fav), 'fav')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
+      <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt('Det må vi se og spille', stedliste(), 'maa')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
       <p class="altid">Ser eller hører vi noget, der føles forkert, siger vi det altid til en voksen.</p>
       <div class="navne">${(folk.length ? folk : ['', '', '']).map((n, i) => `<div>${s.tegning[n] && !tom ? `<img src="${s.tegning[n]}" alt="">` : ''}<span>${esc(n) || '&nbsp;'}</span></div>`).join('')}</div>
       <footer><span>Dato: ${tom ? '<i class="kort"></i>' : dato}</span><span>Vi ser på den igen: ${s.valg.igen && !tom ? esc(s.valg.igen.toLowerCase()) : '<i class="kort"></i>'}</span><span>skaermtjek.dk</span></footer></div>`;
@@ -173,6 +188,8 @@
       if (i < 0) v.push(x); else v.splice(i, 1);
       b.setAttribute('aria-pressed', i < 0); nyVagt({ ting: t.ting, sover: t.k === 'stop' && v.length > 0 }); papir(); gem();
     }
+    else if (d.sted) { if (s.steder[d.sted]) delete s.steder[d.sted]; else s.steder[d.sted] = { titler: '' }; vis(false); [...document.querySelectorAll('[data-sted]')].find(x => x.dataset.sted === d.sted)?.focus({ preventScroll: true }); }
+    else if (d.hos) { const x = s.steder[d.hos], i = +d.frihed; x.frihed = x.frihed === i ? null : i; b.parentNode.querySelectorAll('button').forEach((k, n) => k.setAttribute('aria-pressed', x.frihed === n)); papir(); gem(); }
     else if (d.en) { s.valg[d.en] = s.valg[d.en] === d.v ? '' : d.v; document.querySelectorAll(`[data-en="${d.en}"]`).forEach(k => k.setAttribute('aria-pressed', k.dataset.v === s.valg[d.en])); if (el('vagten')) nyVagt({ ting: t.ting }); papir(); gem(); }
     else if (d.ryd) { const c = document.querySelector(`[data-under="${d.ryd}"]`); c.getContext('2d').clearRect(0, 0, c.width, c.height); delete s.tegning[[...boern(), ...voksne()][d.ryd]]; papir(); gem(); }
     else if ('print' in d) { papir(d.print === 'tom'); print(); }
@@ -183,13 +200,14 @@
   addEventListener('afterprint', () => papir());
   document.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target.querySelector('input'), x = f.value.trim(), k = TRIN[s.trin].k; if (!x) return;
+    if ('nytsted' in e.target.dataset) { s.steder[x] ||= { titler: '' }; vis(false); document.querySelector('[data-nytsted] input').focus(); return; }
     if (!(s.egne[k] ||= []).includes(x)) { s.egne[k].push(x); (s.valg[k] ||= []).push(x); }
-    vis(false); document.querySelector('.egen input').focus();
+    vis(false); document.querySelector('.egen:not([data-nytsted]) input').focus();
   });
   document.addEventListener('input', e => {
     const d = e.target.dataset, v = e.target.value;
     if (d.barn) s.boern[d.barn].n = v; else if (d.alder) s.boern[d.alder].a = v; else if (d.voksen) s.voksne[d.voksen] = v;
-    else if (d.fav) s.fav[d.fav] = v; else if ('vagtnavn' in d) s.vagt.navn = v; else return;
+    else if (d.titler) s.steder[d.titler].titler = v; else if ('vagtnavn' in d) s.vagt.navn = v; else return;
     papir(); gem();
   });
   vis(false);

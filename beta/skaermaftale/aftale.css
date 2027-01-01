@@ -31,6 +31,9 @@ fieldset>input{margin-bottom:8px}
 .valg:active{transform:scale(.96)}
 .valg[aria-pressed=true]{background:var(--ink);color:#fff}.valg[aria-pressed=true]::before{content:"✓ "}
 .egen{display:flex;gap:8px;margin:14px 0 0}.egen button{flex:0 0 auto;border:2px solid var(--ink);border-radius:14px;background:none;padding:0 16px;font-weight:600}
+.sted{margin:22px 0 0}.sted legend{margin-bottom:8px}.frihed{display:grid;grid-template-columns:1fr 1fr 1.2fr;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:#fff}
+.frihed button{min-height:56px;padding:6px 8px;border:0;border-left:2px solid var(--ink);background:none;font-size:15px;font-weight:600;line-height:1.2}.frihed button:first-child{border-left:0}.frihed button[aria-pressed=true]{background:var(--ink);color:#fff}.frihed button:focus-visible{outline-offset:-5px}.frihed button[aria-pressed=true]:focus-visible{outline-color:#fff}
+.sted input{margin-top:8px}.mellem{font-size:24px;margin:32px 0 12px}.sted~.lille,.egen+.lille{margin-top:14px}
 .raad{margin:20px 0 0;padding-top:12px;border-top:2px solid var(--ink);font-size:14.5px;max-width:60ch}
 .under{margin-bottom:12px}.under canvas{display:block;width:100%;height:auto;aspect-ratio:16/5;margin-top:4px;border:2px solid var(--ink);border-radius:16px;background:#fff;touch-action:none;cursor:crosshair}
 .under .ryd{font-size:14px;padding:6px 0}
