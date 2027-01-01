@@ -81,26 +81,18 @@
       <div class="dele">${Object.entries(DELE).map(([k, [navn]]) => `<button type="button" data-del="${k}" aria-describedby="vink">${navn}${slags(k)}</button>`).join('')}<button type="button" class="tilf" data-tilf>Bland det hele</button></div>
       <label class="navn">Hvad hedder den?<input data-vagtnavn value="${esc(s.vagt.navn)}" maxlength="18" placeholder="Fx Blinke eller Bøvsbox" autocomplete="off"></label>`,
     skriv: () => `<div class="figur">${tegn(s.vagt, { ting: 'blyant' })}</div><h1 tabindex="-1">Skriv under</h1><p class="intro">Brug en finger. En krusedulle eller en tegning gælder også.</p>
-      ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="200" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
+      ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="260" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
       <fieldset><legend>Hvornår ser vi på aftalen igen?</legend><div class="valgene">${IGEN.map(x => knap(`data-en="igen" data-v="${esc(x)}"`, x, s.valg.igen === x)).join('')}</div></fieldset>`,
     faerdig: () => `<h1 tabindex="-1">Sådan! Aftalen er klar</h1><p class="intro">${s.vagt.navn.trim() ? esc(s.vagt.navn.trim()) : 'Skærmvagten'} passer på den nu. Hæng den op, hvor alle kan se den.</p>`,
   };
   // Under den færdige aftale. Send og print står også i bunden af skærmen hele tiden.
   const efter = () => `<div class="slut"><p class="lille">“Send aftalen” giver en pdf med navne, svar og underskrifter. Send den til jer selv, fx på mail.</p>
-        ${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}
         <button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button></div>
       <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun billedet her, fx til sociale medier. Aftalen, navne og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del kun billedet</button></div></section>
       <button type="button" class="plus" data-gaa="-1">Tilbage og ret noget</button><button type="button" class="plus" data-forfra>Slet og begynd forfra</button>`;
   const IGEN = ['Om 2 uger', 'Om 1 måned', 'I næste ferie', 'Ved næste fødselsdag'];
 
-  const PAAMIND = { 'Om 2 uger': d => d.setDate(d.getDate() + 14), 'Om 1 måned': d => d.setMonth(d.getMonth() + 1) };
   const hent = (blob, navn) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = navn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
-  // En heldagsaftale til familiens egen kalender. Ingen navne i filen.
-  const kalender = () => {
-    const d = new Date(); PAAMIND[s.valg.igen](d);
-    const dag = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`, slut = new Date(d); slut.setDate(slut.getDate() + 1);
-    hent(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//skaermtjek.dk//Skaermaftale//DA', 'BEGIN:VEVENT', `UID:${Date.now()}@skaermtjek.dk`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${dag(d)}`, `DTEND;VALUE=DATE:${dag(slut)}`, 'SUMMARY:Se på skærmaftalen igen', 'DESCRIPTION:Passer aftalen stadig? Lav den om på skaermtjek.dk', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' }), 'skaermaftale.ics');
-  };
   // Billedet til deling tegnes forfra og får kun vagtens udseende med: aldrig navne (heller ikke vagtens), svar eller underskrifter.
   const svgUrl = v => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tegn(v).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="738" '))}`;
   // Telefonens delemenu, ellers hentes filen. Filerne laves på forhånd, for Safari kræver, at der deles med det samme, der trykkes.
@@ -190,13 +182,26 @@
   function underskrifter() {
     const folk = [...boern(), ...voksne()];
     document.querySelectorAll('canvas[data-under]').forEach(c => {
-      const n = folk[c.dataset.under], x = c.getContext('2d'); let nede = false;
-      Object.assign(x, { lineWidth: 7, lineCap: 'round', lineJoin: 'round', strokeStyle: '#1E2A24' });
-      if (s.tegning[n]) { const b = new Image(); b.onload = () => x.drawImage(b, 0, 0); b.src = s.tegning[n]; }
-      const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
-      c.onpointerdown = e => { nede = true; c.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...pos(e)); x.lineTo(...pos(e)); x.stroke(); e.preventDefault(); };
-      c.onpointermove = e => { if (nede) { x.lineTo(...pos(e)); x.stroke(); } };
-      c.onpointerup = c.onpointercancel = () => { if (!nede) return; nede = false; s.tegning[n] = c.toDataURL(); papir(); gem(); };
+      // Der tegnes på et større, usynligt felt (kant P hele vejen rundt), så intet går tabt, når fingeren ryger uden for rammen.
+      const n = folk[c.dataset.under], x = c.getContext('2d'), P = 400, B = c.width, H = c.height, stort = document.createElement('canvas'), y = stort.getContext('2d'); let nede = false, kasse;
+      stort.width = B + 2 * P; stort.height = H + 2 * P;
+      Object.assign(y, { lineWidth: 7, lineCap: 'round', lineJoin: 'round', strokeStyle: '#1E2A24' });
+      const vis = () => { x.clearRect(0, 0, B, H); x.drawImage(stort, -P, -P); };
+      if (s.tegning[n]) { const b = new Image(); b.onload = () => { y.drawImage(b, P, P); vis(); }; b.src = s.tegning[n]; }
+      const streg = e => {
+        const r = c.getBoundingClientRect(), px = (e.clientX - r.left) * B / r.width, py = (e.clientY - r.top) * H / r.height;
+        kasse = [Math.min(kasse[0], px - 6), Math.min(kasse[1], py - 6), Math.max(kasse[2], px + 6), Math.max(kasse[3], py + 6)];
+        y.lineTo(px + P, py + P); y.stroke(); vis();
+      };
+      c.onpointerdown = e => { nede = true; kasse = [0, 0, B, H]; c.setPointerCapture(e.pointerId); y.beginPath(); streg(e); streg(e); e.preventDefault(); };
+      c.onpointermove = e => { if (nede) streg(e); };
+      c.onpointerup = c.onpointercancel = () => {
+        if (!nede) return; nede = false;
+        const [l, o, r, u] = [Math.max(kasse[0], -P), Math.max(kasse[1], -P), Math.min(kasse[2], B + P), Math.min(kasse[3], H + P)], k = Math.min(B / (r - l), H / (u - o));
+        if (k < 1) { x.clearRect(0, 0, B, H); x.drawImage(stort, l + P, o + P, r - l, u - o, 0, 0, (r - l) * k, (u - o) * k); y.clearRect(0, 0, stort.width, stort.height); y.drawImage(c, P, P); }
+        s.tegning[n] = c.toDataURL(); papir(); gem();
+      };
+      c.ryd = () => { y.clearRect(0, 0, stort.width, stort.height); vis(); };
     });
   }
 
@@ -215,9 +220,8 @@
     else if (d.sted) { if (s.steder[d.sted]) delete s.steder[d.sted]; else s.steder[d.sted] = { titler: '' }; vis(false); [...document.querySelectorAll('[data-sted]')].find(x => x.dataset.sted === d.sted)?.focus({ preventScroll: true }); }
     else if (d.hos) { const x = s.steder[d.hos], i = +d.frihed; x.frihed = x.frihed === i ? null : i; b.parentNode.querySelectorAll('button').forEach((k, n) => k.setAttribute('aria-pressed', x.frihed === n)); papir(); gem(); }
     else if (d.en) { s.valg[d.en] = s.valg[d.en] === d.v ? '' : d.v; document.querySelectorAll(`[data-en="${d.en}"]`).forEach(k => k.setAttribute('aria-pressed', k.dataset.v === s.valg[d.en])); if (el('vagten')) nyVagt({ ting: t.ting }); papir(); gem(); }
-    else if (d.ryd) { const c = document.querySelector(`[data-under="${d.ryd}"]`); c.getContext('2d').clearRect(0, 0, c.width, c.height); delete s.tegning[[...boern(), ...voksne()][d.ryd]]; papir(); gem(); }
+    else if (d.ryd) { const c = document.querySelector(`[data-under="${d.ryd}"]`); c.ryd(); delete s.tegning[[...boern(), ...voksne()][d.ryd]]; papir(); gem(); }
     else if ('print' in d) { papir(d.print === 'tom'); print(); }
-    else if ('kalender' in d) kalender();
     else if ('delbillede' in d) { if (delfil) del(delfil); }
     else if ('send' in d) { if (pdffil) del(pdffil); else lavPdf().then(del); }
     else if ('forfra' in d) { if (d.forfra) { s = ny(); vis(); } else { b.dataset.forfra = '1'; b.textContent = 'Tryk igen for at slette aftalen'; } }
