@@ -40,15 +40,17 @@ fieldset>input{margin-bottom:8px}
 .bund{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;max-width:560px;margin:0 auto;padding:12px 20px max(16px,env(safe-area-inset-bottom));background:var(--trin,var(--bg));transition:background .35s;z-index:2}
 .frem,.tilbage{min-height:56px;border:2px solid var(--ink);border-radius:18px;font-size:19px;padding:0 22px}.frem{flex:1;background:var(--ink);color:#fff}.tilbage{background:none}
 .slut{display:flex;flex-direction:column;gap:10px}.slut .frem{flex:none}.slut .lille{margin:-2px 0 10px}
-body[data-trin=faerdig] main{padding-bottom:20px}body[data-trin=faerdig] .bund{position:static;padding:4px 0}body[data-trin=faerdig] .bund .tilbage{min-height:44px;border:0;padding:0;font:600 16px Inter,sans-serif;letter-spacing:0;text-decoration:underline}
+body[data-trin=faerdig] main{padding-bottom:6px}body[data-trin=faerdig] h1{margin-top:20px}
+.efter{max-width:560px;margin:0 auto;padding:0 20px 112px}.efter:empty{display:none}.efter .plus{display:block}
 
 .del{display:grid;grid-template-columns:132px 1fr;gap:6px 18px;align-items:center;margin:26px 0 8px}.del h2{grid-column:1/-1;font-size:24px;margin:0 0 4px}.del img{width:132px;height:auto;border-radius:12px}.del p{margin:0 0 12px;font-size:15px}.del button{width:100%;min-height:50px;font-size:17px}
 
 /* Papiret */
 .papir{display:none;--e:calc(var(--b)/190)}
-body[data-trin=faerdig] .papir{display:block;--b:min(100vw - 24px,560px);width:var(--b);margin:0 auto 40px}
+body[data-trin=faerdig] .papir{display:block;--b:min(100vw - 24px,560px);width:var(--b);margin:0 auto 32px}
 .ark{background:#fff;border-radius:6px;box-shadow:0 2px 0 rgba(30,42,36,.14),0 14px 34px rgba(30,42,36,.14);min-height:calc(277*var(--e));padding:calc(9*var(--e)) calc(10*var(--e));display:flex;flex-direction:column;font-size:calc(4.2*var(--e));line-height:1.38}
-.ark.mange{--e:calc(var(--b)/224);min-height:calc(var(--b)*1.45)}.ark.flest{--e:calc(var(--b)/262)}
+/* --n sættes i aftale.js: så meget skal skriften ned, for at aftalen er på ét ark. .maal = samme mål som på papir, mens der måles. */
+.ark.maal{--e:calc(var(--b)/var(--n));padding:0;min-height:0}
 .ark header{display:flex;justify-content:space-between;gap:calc(6*var(--e))}.ark h2{font-size:calc(15*var(--e));line-height:.95;margin:calc(4*var(--e)) 0 calc(4*var(--e));hyphens:manual}.ark header p{margin:0;font-size:calc(5*var(--e));font-weight:600}
 .ark figure{margin:0;flex:0 0 calc(54*var(--e));text-align:center}.ark .vagt{width:calc(46*var(--e));margin-top:calc(5*var(--e))}.ark figcaption{font-size:calc(3.7*var(--e));font-weight:600}
 .felter{display:grid;grid-template-columns:1fr 1fr;column-gap:calc(9*var(--e));row-gap:calc(5*var(--e));margin-top:calc(5*var(--e))}
@@ -60,12 +62,13 @@ body[data-trin=faerdig] .papir{display:block;--b:min(100vw - 24px,560px);width:v
 .ark footer{display:flex;justify-content:space-between;gap:calc(4*var(--e));margin-top:calc(4*var(--e));font-size:calc(3.5*var(--e));color:var(--muted)}
 
 @media (min-width:1020px){
-  body:not([data-trin=hvem]){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:48px;max-width:1240px;margin:0 auto;padding:0 32px}
+  body:not([data-trin=hvem]){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;column-gap:48px;max-width:1240px;margin:0 auto;padding:0 32px}
   body:not([data-trin=hvem]) .top{grid-column:1/-1;width:100%;max-width:none;padding-inline:0}
-  body:not([data-trin=hvem]) main{width:100%;padding-inline:0}body:not([data-trin=hvem]) .papir{display:block;--b:min(520px,66vh);width:var(--b);margin:16px 0 32px;position:sticky;top:24px;align-self:start;transform:rotate(1.2deg)}
-  .bund,body[data-trin=faerdig] .bund{position:static;padding:22px 0;max-width:none}
+  body:not([data-trin=hvem]) main{width:100%;padding-inline:0}body:not([data-trin=hvem]) .papir{display:block;--b:min(520px,66vh);width:var(--b);margin:16px 0 32px;position:sticky;top:24px;align-self:start;grid-column:2;grid-row:2/4;transform:rotate(1.2deg)}body:not([data-trin=hvem]) .ark:not(.maal){--e:calc(var(--b)/var(--n,190));min-height:calc(var(--b)*1.42)}body:not([data-trin=hvem]) .efter{grid-column:1;width:100%;padding:0 0 40px}
+  .bund{position:static;padding:22px 0;max-width:none}
 }
 @media (prefers-reduced-motion:no-preference){
+  body[data-trin=faerdig] .ark{animation:land .5s cubic-bezier(.2,1.3,.5,1)}@keyframes land{from{transform:translateY(40px) rotate(-3deg);opacity:0}}
   .hop .vagt{animation:hop .45s cubic-bezier(.3,1.6,.6,1)}
   @keyframes hop{30%{transform:translateY(-14px) rotate(-3deg)}60%{transform:translateY(3px) scaleY(.96)}}
   .pupil{animation:kig 5s infinite}@keyframes kig{0%,40%,100%{transform:none}50%,62%{transform:translateX(-5px)}70%,84%{transform:translate(4px,1px)}}
@@ -73,6 +76,7 @@ body[data-trin=faerdig] .papir{display:block;--b:min(100vw - 24px,560px);width:v
 @media (prefers-reduced-motion:reduce){body,.bund,.valg{transition:none}}
 @page{size:A4;margin:10mm}
 @media print{
-  html,body{background:#fff!important;transition:none}body:not(#x){display:block;padding:0;margin:0;max-width:none;min-height:0}.top,main,noscript{display:none!important}
-  body:not(#x) .papir{display:block!important;--b:190mm;width:190mm;margin:0;position:static;transform:none}.ark{box-shadow:none;border-radius:0;padding:0;min-height:0;height:276mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff!important;transition:none}body:not(#x){display:block;padding:0;margin:0;max-width:none;min-height:0}.top,main,.efter,noscript{display:none!important}
+  body:not(#x) .papir{display:block!important;--b:190mm;width:190mm;margin:0;position:static;transform:none}/* 250 mm: telefoner lægger selv margener til, så der skal være god luft op til A4's 297 mm */
+  body:not(#x) .ark{--e:calc(190mm/var(--n,190));animation:none;box-shadow:none;border-radius:0;padding:0;min-height:0;height:250mm;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

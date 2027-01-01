@@ -83,13 +83,14 @@
     skriv: () => `<div class="figur">${tegn(s.vagt, { ting: 'blyant' })}</div><h1 tabindex="-1">Skriv under</h1><p class="intro">Brug en finger. En krusedulle eller en tegning gælder også.</p>
       ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="200" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
       <fieldset><legend>Hvornår ser vi på aftalen igen?</legend><div class="valgene">${IGEN.map(x => knap(`data-en="igen" data-v="${esc(x)}"`, x, s.valg.igen === x)).join('')}</div></fieldset>`,
-    faerdig: () => `<div class="figur hop">${tegn(s.vagt)}</div><h1 tabindex="-1">Sådan! Aftalen er klar</h1><p class="intro">${s.vagt.navn.trim() ? esc(s.vagt.navn.trim()) : 'Skærmvagten'} passer på den nu. Hæng den op, hvor alle kan se den.</p>
-      <div class="slut"><button type="button" class="frem" data-send>Send aftalen (pdf)</button><p class="lille">Hele aftalen med navne, svar og underskrifter. Send den til jer selv, fx på mail.</p>
-        <button type="button" class="tilbage" data-print>Print aftalen</button><button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button>
-        ${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}</div>
-      <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun billedet her, fx til sociale medier. Aftalen, navne og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del kun billedet</button></div></section>
-      <button type="button" class="plus" data-forfra>Slet og begynd forfra</button>`,
+    faerdig: () => `<h1 tabindex="-1">Sådan! Aftalen er klar</h1><p class="intro">${s.vagt.navn.trim() ? esc(s.vagt.navn.trim()) : 'Skærmvagten'} passer på den nu. Hæng den op, hvor alle kan se den.</p>`,
   };
+  // Under den færdige aftale. Send og print står også i bunden af skærmen hele tiden.
+  const efter = () => `<div class="slut"><p class="lille">“Send aftalen” giver en pdf med navne, svar og underskrifter. Send den til jer selv, fx på mail.</p>
+        ${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}
+        <button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button></div>
+      <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun billedet her, fx til sociale medier. Aftalen, navne og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del kun billedet</button></div></section>
+      <button type="button" class="plus" data-gaa="-1">Tilbage og ret noget</button><button type="button" class="plus" data-forfra>Slet og begynd forfra</button>`;
   const IGEN = ['Om 2 uger', 'Om 1 måned', 'I næste ferie', 'Ved næste fødselsdag'];
 
   const PAAMIND = { 'Om 2 uger': d => d.setDate(d.getDate() + 14), 'Om 1 måned': d => d.setMonth(d.getMonth() + 1) };
@@ -152,14 +153,20 @@
     const folk = tom ? ['', '', '', ''] : [...boern(), ...voksne()];
     const stedliste = () => !steder().length || tom ? streger(3) : `<ul>${steder().map(x => { const { frihed, titler } = s.steder[x]; return `<li><b>${esc(x)}</b>${typeof frihed === 'number' ? `: ${FRIHED[frihed].toLowerCase()}` : ''}${titler.trim() ? ` (${esc(titler.trim())})` : ''}</li>`; }).join('')}</ul>`;
     const dato = new Date().toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' });
-    // Mange valg eller mange navne: mindre skrift, så aftalen stadig kan være på ét ark.
-    const punkter = TRIN.reduce((n, t) => n + (t.papir ? valgte(t).reduce((m, x) => m + (x.length > 34 ? 2 : 1), 0) : 0), 0) + (folk.length > 4 ? 6 : 0) + steder().reduce((n, x) => n + (x.length + s.steder[x].titler.length > 22 ? 2 : 1), 0);
-    el('papir').innerHTML = `<div class="ark${tom || punkter < 32 ? '' : punkter < 42 ? ' mange' : ' mange flest'}"><header><div><h2>Vores skærmaftale</h2><p>${tom || !boern().length ? 'Mellem <i class="kort lang"></i>' : `Mellem ${esc(og([...boern(), ...voksne()]))}`}</p></div>
+    el('papir').innerHTML = `<div class="ark"><header><div><h2>Vores skærmaftale</h2><p>${tom || !boern().length ? 'Mellem <i class="kort lang"></i>' : `Mellem ${esc(og([...boern(), ...voksne()]))}`}</p></div>
       <figure>${tegn(s.vagt, { tom })}<figcaption>${s.vagt.navn.trim() && !tom ? `${esc(s.vagt.navn.trim())} passer på aftalen` : 'Skærmvagten hedder <i class="kort"></i>'}</figcaption></figure></header>
       <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt(esc(`Det må ${barn()} se og spille`), stedliste(), 'maa')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
       <p class="altid">Hvis noget på skærmen føles forkert, siger man det altid til en voksen.</p>
       <div class="navne">${(folk.length ? folk : ['', '', '']).map((n, i) => `<div>${s.tegning[n] && !tom ? `<img src="${s.tegning[n]}" alt="">` : ''}<span>${esc(n) || '&nbsp;'}</span></div>`).join('')}</div>
       <footer><span>Dato: ${tom ? '<i class="kort"></i>' : dato}</span><span>Vi ser på den igen: ${s.valg.igen && !tom ? esc(s.valg.igen.toLowerCase()) : '<i class="kort"></i>'}</span><span>skaermtjek.dk</span></footer></div>`;
+    tilpas();
+  };
+  // Måler arket med papirets mål og gør skriften mindre, indtil det hele kan være på 190 x 246 mm (se @media print).
+  const tilpas = () => {
+    const a = el('papir').firstElementChild, b = a.offsetWidth; if (!b) return;
+    a.classList.add('maal');
+    for (let n = 180; n <= 340; n += 5) { a.style.setProperty('--n', n); if (a.offsetHeight <= b * 246 / 190) break; }
+    a.classList.remove('maal');
   };
 
   // Gul figur eller krone på gul baggrund forsvinder, så dér bliver baggrunden lys. Det samme for de andre farver.
@@ -171,7 +178,8 @@
     baggrund(); document.body.dataset.trin = t.k;
     el('prikker').innerHTML = s.trin && s.trin < TRIN.length - 1 ? `<span role="img" aria-label="Trin ${s.trin} af ${TRIN.length - 2}">${TRIN.slice(1, -1).map((_, i) => `<i class="${i < s.trin ? 'naaet' : ''}"></i>`).join('')}</span>` : '';
     el('trin').innerHTML = `<div class="kort-trin">${(SIDER[t.k] || spoerg)(t)}</div>
-      <div class="bund">${s.trin ? '<button type="button" class="tilbage" data-gaa="-1">Tilbage</button>' : ''}${s.trin < TRIN.length - 1 ? `<button type="button" class="frem" data-gaa="1">${s.trin === 0 ? 'Begynd' : t.k === 'skriv' ? 'Se aftalen' : 'Næste'}</button>` : ''}</div>`;
+      <div class="bund">${t.k === 'faerdig' ? '<button type="button" class="frem" data-send>Send aftalen</button><button type="button" class="tilbage" data-print>Print</button>' : s.trin ? '<button type="button" class="tilbage" data-gaa="-1">Tilbage</button>' : ''}${s.trin < TRIN.length - 1 ? `<button type="button" class="frem" data-gaa="1">${s.trin === 0 ? 'Begynd' : t.k === 'skriv' ? 'Se aftalen' : 'Næste'}</button>` : ''}</div>`;
+    el('efter').innerHTML = t.k === 'faerdig' ? efter() : '';
     if (t.k === 'skriv') underskrifter();
     papir(); gem();
     if (t.k === 'faerdig') { delbillede(); lavPdf(); }
@@ -215,6 +223,7 @@
     else if ('forfra' in d) { if (d.forfra) { s = ny(); vis(); } else { b.dataset.forfra = '1'; b.textContent = 'Tryk igen for at slette aftalen'; } }
   });
   addEventListener('afterprint', () => papir());
+  addEventListener('resize', tilpas); document.fonts.ready.then(tilpas); // mål igen, når skrifterne er hentet
   document.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target.querySelector('input'), x = f.value.trim(), k = TRIN[s.trin].k; if (!x) return;
     if ('nytsted' in e.target.dataset) { s.steder[x] ||= { titler: '' }; vis(false); document.querySelector('[data-nytsted] input').focus(); return; }
