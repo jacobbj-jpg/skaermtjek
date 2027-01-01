@@ -155,7 +155,7 @@
   const rolig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function aabn(k) {
     document.getElementById('nlag')?.remove();
-    let cur = k; const kort = [...k.parentElement.querySelectorAll('.nkort')];
+    let cur = k; const kort = [...k.parentElement.querySelectorAll(TRYK)].filter(idAf);
     const d = document.createElement('dialog'); d.id = 'nlag'; d.className = 'nlag';
     d.innerHTML = '<div class="nstor"><div class="nflip"><div class="nface"></div><div class="nbag"></div></div></div>';
     const st = d.firstChild, fl = st.firstChild, face = fl.firstChild, bag = fl.lastChild;
@@ -174,7 +174,7 @@
     let skifter = false;
     async function gaa(dx) { const n = kort[kort.indexOf(cur) + dx]; if (!n || skifter) return; skifter = true;
       try { await hent(DB.alle.find(x => x.id === n.dataset.nyt)); } catch { skifter = false; return; }
-      skifter = false; if (!d.isConnected) return; cur.style.visibility = ''; cur = n; { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } cur.style.visibility = 'hidden'; fyld();
+      skifter = false; if (!d.isConnected) return; cur.style.visibility = ''; cur = n; if (cur.matches('.nkort')) { const r = cur.parentElement; r.scrollLeft = cur.offsetLeft - r.offsetLeft - (r.clientWidth - cur.offsetWidth) / 2; } else cur.scrollIntoView({ block: 'center' }); cur.style.visibility = 'hidden'; fyld();
       if (!rolig()) bag.animate([{ opacity: 0, transform: `rotateY(180deg) translateX(${dx * 46}px)` }, { opacity: 1, transform: 'rotateY(180deg)' }], { duration: 240, easing: 'ease-out' });
       (bag.querySelector(`[data-gaa="${dx}"]:not(:disabled)`) || bag.querySelector('.nluk')).focus(); }
     let lukker = false;
@@ -204,10 +204,15 @@
       r.dataset.ny = '1'; r.classList.add('nrail'); r.classList.remove('lav'); r.innerHTML = liste.map(nytKort(age)).join('');
     }
   }
+  // Prøve 1/1-2027: også rækkerne i listerne (fx "Apps til 3 år") åbner kortet. Rækken er stadig et link til titelsiden,
+  // så titelsidens adresse virker som før for Google, delte links og tryk med ctrl/cmd.
+  const TRYK = '.nkort, a.li[href]';
+  const idAf = el => { if (!el.dataset.nyt) { const it = DB.alle.find(x => href(x) === el.getAttribute('href')); if (it && TITEL[it.k]) el.dataset.nyt = it.id; } return el.dataset.nyt; };
   const hent = it => it.lt ? loadDetail(it) : Promise.resolve();
   app.addEventListener('click', ev => {
-    const a = ev.target.closest('.nkort'); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-    const it = DB.alle.find(x => x.id === a.dataset.nyt); if (!it) return;
+    const a = ev.target.closest(TRYK); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    if (!a.matches('.nkort') && !a.closest('[data-kort]')) return; // søgning og huskeliste går til titelsiden som før
+    const id = idAf(a), it = id && DB.alle.find(x => x.id === id); if (!it) return;
     ev.preventDefault(); ev.stopPropagation(); if (a.dataset.henter) return; a.dataset.henter = '1';
     // Kan detaljerne ikke hentes (fx uden net), går vi til titelsiden, som selv viser "Prøv igen".
     hent(it).then(() => { delete a.dataset.henter; if (a.isConnected) aabn(a); }, () => { delete a.dataset.henter; location.href = a.href; });
