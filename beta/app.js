@@ -958,7 +958,7 @@ const VIDEN = [
     ] },
 ];
 // De nyeste artikler og temaerne på /guider/ ligger i guider.js.
-const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [], forside: () => '', tegning: () => '', sogetitel: {} }; // uden guider.js virker resten af appen stadig
+const GUIDE = globalThis.GUIDER || { nye: [], temaer: [], top: () => [], forside: () => '', tegning: () => '', sogetitel: {}, aftale: '', AFTALE_HOS: [] }; // uden guider.js virker resten af appen stadig
 VIDEN.push(...GUIDE.nye);
 // Vidensider, der passer til en titel: sociale medier, online spil, uhygge for de mindste.
 const AIBOT = /chatgpt|gemini|copilot|character\.ai|snapchat|my ai|replika|talkie/i;
@@ -989,6 +989,7 @@ function videnView(key) {
   <p class="muted" style="margin:6px 20px 0;font-size:14px;line-height:1.5">${esc(one.kort)}${/[.?]$/.test(one.kort) ? '' : '.'} Alt bygger på kilderne, der linkes til. Sidst tjekket ${one.tjekket || TJEKKET}.</p>
   ${videnKort(one) + one.afsnit.map((a, i) => { const g = GOER.test(a.h); return `<section class="sec vcard${g ? ' goer' : ''}" id="va${i}" style="scroll-margin-top:16px"><h2 class="display"><span aria-hidden="true">${g ? '✓' : i + 1}</span>${esc(a.h)}</h2><ul class="vlist">${a.p.map(x => `<li>${tal(x)}</li>`).join('')}</ul>${a.kilder.length ? `<p class="src" style="margin:12px 0 0">Kilde: ${a.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}</section>`; }).join('')
       + (key === 'online' || key === 'koeb-i-spil' ? `<section class="sec"><div class="glist">${GUIDES.filter(g => ['switch', 'playstation', 'xbox', 'epic', 'koeb'].includes(g.k)).map(guideCard).join('')}</div></section>` : '')
+      + (GUIDE.AFTALE_HOS.includes(key) ? GUIDE.aftale : '')
       + (mere.length ? `<section class="sec"><h2 class="display">Mere om ${esc(tema[0].toLowerCase())}</h2></section><div class="glist">${mere.map(videnCard).join('')}</div>` : '')
       + `<p style="margin:20px"><a class="flere" href="/#/guider">Se alle guider</a></p>`}`;
   document.title = `${GUIDE.sogetitel[one.k] || one.t} | skærmtjek`;
@@ -1000,6 +1001,7 @@ function guiderView(hop) {
   const age = guideHvem(), find = k => VIDEN.find(v => v.k === k);
   app.innerHTML = `<header style="padding:22px 20px 0"><h1 class="display" style="margin:0;font-size:32px;line-height:1.05">Hvad er I i tvivl om?</h1><p class="muted" style="margin:8px 0 0;font-size:15px;line-height:1.5;max-width:560px">Korte svar til forældre fra bl.a. Sundhedsstyrelsen, Børns Vilkår og Medierådet. Der er link til kilden ved hvert svar.</p></header>
   <section aria-label="${age ? `Udvalgt til ${age} år` : 'Udvalgte guider'}"><p class="gtop-l">${age ? `Udvalgt til ${age} år` : 'Begynd her'}</p><div class="gtop">${GUIDE.top(age).map(find).map(v => `<a href="/viden/${v.k}/"><b class="display">${esc(v.t)}</b><span>${esc(v.kort)}</span>${GUIDE.tegning(v.k)}</a>`).join('')}</div></section>
+  ${GUIDE.aftale}
   <div class="gtemaer">${GUIDE.temaer.map(([navn, farve, xs]) => `<section class="gtema ${farve}"><h2 class="display">${esc(navn)}</h2>${xs.map(([k, q]) => `<a href="/viden/${k}/">${esc(q)}<span aria-hidden="true">›</span></a>`).join('')}</section>`).join('')}<section class="gtema hvid" id="trygt"><h2 class="display">Sæt enheden trygt op</h2><p class="muted">Trin for trin efter producentens egen vejledning.</p>${GUIDES.map(g => `<a href="/#/guide/${g.k}">${esc(g.t)}<span aria-hidden="true">›</span></a>`).join('')}</section></div>
   <section class="sec gom"><h2 class="display">Om skærmtjek</h2><p><a href="/#/om">Hvem står bag</a><a href="/#/om/metode">Sådan vurderer vi</a><a href="/#/privatliv">Privatliv</a><a href="/#/tilgaengelighed">Tilgængelighed</a></p></section>`;
   document.title = 'Guider til forældre om børn og skærm | skærmtjek';
@@ -1047,7 +1049,7 @@ function privacy() {
   <p>skaermtjek.dk drives af ${bag()}.</p>
   <h2>Hvad gemmes på din enhed?</h2>
   <p>Dine valg gemmes kun i browseren på din egen enhed (localStorage), så siden kan huske dem næste gang. De sendes ikke til os og kan ikke ses af andre:</p>
-  <ul><li>Barnets alder (fx 3 år) og eventuelle søskendes alder (op til tre børn)</li><li>Jeres huskeliste med titler</li><li>Jeres streamingtjenester</li><li>Filtrene "Kun gratis" og "Apps uden køb"</li><li>Antal besøg og om du har lukket tippet om at gemme siden som app (så tippet kun vises én gang)</li></ul>
+  <ul><li>Barnets alder (fx 3 år) og eventuelle søskendes alder (op til tre børn)</li><li>Jeres huskeliste med titler</li><li>Jeres streamingtjenester</li><li>Jeres skærmaftale, hvis I laver en: navne, alder, svar og underskrifter. Den forlader kun enheden, hvis I selv sender eller deler den, og I kan slette den på aftalens sidste side</li><li>Filtrene "Kun gratis" og "Apps uden køb"</li><li>Antal besøg og om du har lukket tippet om at gemme siden som app (så tippet kun vises én gang)</li></ul>
   <p>Siden gemmer også en kopi af sig selv i browseren, så den virker hurtigt og uden net. Det er ikke cookies, og det kræver ikke samtykke, fordi det kun bruges til at levere den tjeneste, du selv beder om. Du kan slette det hele ved at rydde browserdata for skaermtjek.dk.</p>
   <h2>Hvem ser, at du besøger siden?</h2>
   <p>Når du åbner siden, sender din browser din IP-adresse til de servere, der leverer indholdet. Det sker ved alle hjemmesider. Vi bruger ikke oplysningerne til noget:</p>
@@ -1059,7 +1061,7 @@ function privacy() {
   <p>Når du klikker videre til fx DR TV, App Store eller Netflix, gælder deres egne regler for privatliv og cookies.</p>
   <h2>Dine rettigheder</h2>
   <p>Du har ret til at spørge, om vi har oplysninger om dig, og få dem rettet eller slettet. Du kan klage til <a href="https://www.datatilsynet.dk/" target="_blank" rel="noopener">Datatilsynet</a>. Skriv til ${bag()}, hvis du har spørgsmål.</p>
-  <p class="muted">Senest opdateret 17. december 2026.</p>`);
+  <p class="muted">Senest opdateret 1. januar 2027.</p>`);
   document.title = 'Privatliv og cookies – skærmtjek';
 }
 function a11y() {

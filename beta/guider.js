@@ -78,6 +78,9 @@
   const kort = (url, tekst, k) => `<a class="gstor" href="${url}"><b class="display">${tekst}</b>${tegning(k)}</a>`;
   // Forsidens ene guidehylde: tre artikler efter alder og ét kort til opsætning af enheden.
   const forside = age => `<div class="rail gstore">${top(age).map(k => kort(`/viden/${k}/`, spg(k), k)).join('')}${kort('/#/guider/trygt', 'Sæt enheden trygt op', 'trygt')}</div>`;
+  // Link til skærmaftalen (/skaermaftale/, en selvstændig side). Vises på /guider/ og på de artikler, der handler om aftaler og tid.
+  const AFTALE_HOS = ['aftaler', 'sluk', 'skaermtid'];
+  const aftale = `<a class="gaftale" href="/skaermaftale/"><b class="display">Lav jeres egen skærmaftale</b><span>Børnene er med til at bestemme, og I kan skrive under og printe den. Gratis.</span><svg aria-hidden="true" viewBox="0 0 120 120"><path d="M24 10h58l18 18v82H24z" fill="${H}" stroke="${I}" stroke-width="6" stroke-linejoin="round"/>${oejne(50, 42, 24)}<path d="M52 56q10 10 20 0" fill="none" stroke="${I}" stroke-width="4" stroke-linecap="round"/><path d="M38 76h32" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M38 94q8-12 14 0t14-2" fill="none" stroke="${G}" stroke-width="5" stroke-linecap="round"/></svg></a>`;
   // Titler til Google og browserfanen: højst 48 tegn, så hele titlen kan vises (røgtesten tjekker det).
   const sogetitel = {
     skaermtid: 'Hvor meget skærmtid er okay for børn?',
@@ -99,5 +102,5 @@
     mobning: 'Mobning på nettet: hvad kan forældre gøre?',
     uhygge: 'Når barnet har set noget for uhyggeligt',
   };
-  globalThis.GUIDER = { nye, temaer, top, forside, tegning, sogetitel };
+  globalThis.GUIDER = { nye, temaer, top, forside, tegning, sogetitel, aftale, AFTALE_HOS };
 })();
