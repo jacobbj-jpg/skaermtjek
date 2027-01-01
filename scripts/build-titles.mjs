@@ -161,7 +161,7 @@ try {
   }
   // Delbare lister: /liste/<se|apps|spil>/<alder>/ med egen forhåndsvisning (filtre ligger i ?-delen).
   const ROWS = { se: 'Film og serier', apps: 'Apps', kanaler: 'YouTube-kanaler', spil: 'Spil', jul: 'Jul på skærmen', aktuelt: 'Aktuelt på DR', start: 'Kom godt i gang', naeste: 'Klar til næste alder', nyt: 'Nyt',
-    film: 'Film', serier: 'Serier', vinter: 'Vinterferie', paaske: 'Påskeferie', efteraar: 'Efterårsferie', sommer: 'Sommerferie', spoerger: 'Det spørger børnene om' };
+    film: 'Film', serier: 'Serier', vinter: 'Vinterferie', paaske: 'Påskeferie', efteraar: 'Efterårsferie', sommer: 'Sommerferie', mgp: 'MGP', kvindevm: 'Fodbold', spoerger: 'Det spørger børnene om' };
   await rm('beta/liste', { recursive: true, force: true });
   for (const [k, name] of Object.entries(ROWS)) for (let a = 2; a <= 15; a++) {
     const t = `${name} til ${a}-årige`, d = `${k === 'spoerger' ? `Kendte titler, som er over ${a} år,` : `${name}, der passer til ${a} år,`} med officielle aldersmærkninger og kilder.`;

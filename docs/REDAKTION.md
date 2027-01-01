@@ -22,6 +22,16 @@ Besluttet 29. december 2026. Ejeren har overladt valget af strategi til Claude: 
    - *Før start:* Er datoerne rigtige i år? Er der mindst fire titler til 3, 7 og 12 år, og kan de stadig ses? Passer titlerne til temaet? Mangler der kendte titler, tilføjes de samme uge.
    - *Efter slut:* Åbn forsiden for 4 og 12 år, og se, at hylden er væk, og at temaets titler ikke dukker op på andre hylder.
 
+6. **Tv-events** (`beta/events.js`): Tjek dato, tid og kanal for de næste 14 dage hos kilderne, og ret `tjekket`. Uden et tjek inden for 21 dage vises kortet ikke. Ved turneringer tilføjes Danmarks næste kamp, når modstander, tid og kanal er meldt ud. Skriv aldrig resultater.
+
+| Event | Kortet vises | Tjek fredag |
+|---|---|---|
+| VM i håndbold | 8.-19. januar, længere hvis Danmark går videre | 8. og 15. januar |
+| MGP for børn | 13.-20. februar | 5. og 12. februar |
+| Kvindernes VM i fodbold | 18. juni-5. juli, længere hvis Danmark går videre | 11., 18. og 25. juni, 2. juli |
+
+Forhåndsvisning af en bestemt dag: sæt `?dag=2027-01-15` efter adressen på Netlifys forhåndsvisning.
+
 ### Temakalender
 
 Hylderne tænder og slukker selv efter datoen (`SEASONS` og `THEMES` i `beta/app.js`), og der vises højst én ad gangen. Det kræver ingen udgivelse.

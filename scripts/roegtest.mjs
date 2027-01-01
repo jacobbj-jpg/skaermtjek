@@ -33,10 +33,10 @@ try {
 }
 
 // 2. Appens filer
-for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest', 'beta/skaermaftale/index.html', 'beta/skaermaftale/aftale.css', 'beta/skaermaftale/og.png']) {
+for (const f of ['beta/index.html', 'beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/events.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/manifest.webmanifest', 'beta/skaermaftale/index.html', 'beta/skaermaftale/aftale.css', 'beta/skaermaftale/og.png']) {
   try { await access(f); } catch { fejl.push(`Filen ${f} mangler`); }
 }
-for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/skaermaftale/vagt.js', 'beta/skaermaftale/pdf.js', 'beta/skaermaftale/aftale.js']) {
+for (const f of ['beta/app.js', 'beta/svaerhed.js', 'beta/kanaler.js', 'beta/events.js', 'beta/familie.js', 'beta/guider.js', 'beta/sw.js', 'beta/skaermaftale/vagt.js', 'beta/skaermaftale/pdf.js', 'beta/skaermaftale/aftale.js']) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); ok(`${f} er gyldig JavaScript`); }
   catch (e) { fejl.push(`${f} har en syntaksfejl:\n${String(e.stderr || e.message).slice(0, 500)}`); }
 }
@@ -111,6 +111,18 @@ if (items.length) {
   const u = items.filter((x) => uenig(x));
   if (u.length) console.log(`! Navn og App Store er uenige om alderen (holdes ude af listerne, se ALDER_SET i app.js): ${u.map((x) => `${x.t} [${x.mr}]`).join(', ')}`);
   ok(`${Object.keys(K).length} YouTube-kanaler har en øvre alder`);
+}
+// 8. Tv-events: kilder og gyldige datoer i rækkefølge. Events de næste 14 dage, der skal tjekkes igen, nævnes.
+{
+  await import('../beta/events.js');
+  const { dato, mellem, FRISK } = globalThis.EVENT, idag = dato(new Date().toLocaleDateString('sv', { timeZone: 'Europe/Copenhagen' }));
+  for (const e of globalThis.EVENTS) {
+    const ds = e.dele.map((x) => x.dato);
+    if (!e.kilder.length || !e.dele.every((x) => x.titel && x.kanal && /^\d\d\.\d\d$/.test(x.kl) && !isNaN(dato(x.dato))) || [...ds].sort().join() !== ds.join()) fejl.push(`events.js: ${e.navn} mangler kilde, tid eller kanal, eller datoerne står forkert`);
+    const gl = e.dele.filter((x) => { const n = mellem(idag, dato(x.dato)); return n >= 0 && n <= 14 && mellem(dato(e.tjekket), dato(x.dato)) > FRISK; });
+    if (gl.length) console.log(`! Tv-event vises ikke, før tider og kanal er tjekket igen (tjekket i events.js): ${e.navn}`);
+  }
+  ok(`${globalThis.EVENTS.length} tv-events har kilde, tid og kanal`);
 }
 // Alle lister, der kan deles fra appen (/liste/<navn>/<alder>/), skal findes som filer, ellers giver delte links 404.
 const app = await readFile('beta/app.js', 'utf8');
