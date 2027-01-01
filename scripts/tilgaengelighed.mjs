@@ -56,7 +56,7 @@ for (const vp of [{ width: 390, height: 844, navn: 'mobil' }, { width: 1280, hei
     await page.waitForFunction(() => !document.querySelector('.loading') && !/Henter/.test(document.getElementById('app')?.textContent || ''), null, { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(500);
     // Første titel fra forsiden testes også (titelsiden er den vigtigste side).
-    if (navn === 'Forside med alder') { if (!titelUrl) { titelUrl = await page.$eval('a.nkort[href], a.tile[href^="/titel/"]', (a) => a.getAttribute('href')).catch(() => null); if (titelUrl) sider.push(['Titelside', titelUrl, 6]); else fejl.push('Forsiden har ingen titelkort, så titelsiden kunne ikke testes'); } }
+    if (navn === 'Forside med alder') { if (!titelUrl) titelUrl = await page.$eval('a.nkort[href], a.tile[href^="/titel/"]', (a) => a.getAttribute('href')).catch(() => null); if (titelUrl) sider.push(['Titelside', titelUrl, 6]); else fejl.push(`Forsiden har ingen titelkort (${vp.navn}), så titelsiden kunne ikke testes`); }
     await page.addScriptTag({ path: AXE });
     const r = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
     for (const v of r.violations) {

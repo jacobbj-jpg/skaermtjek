@@ -31,6 +31,8 @@
     if (!fund.length && op.length) fund.push(op[0].titel);
     // Kort mærke på forsiden; hele forklaringen (v.sub) står på bagsiden.
     if (!fund.length && v.icon === '♥') fund.push(age <= 5 && it.nm && it.nm[0] > age ? `Fra ${it.nm[0]} år i ${String(it.nm[1]).split(' ')[0]}` : /hjælp fra en voksen/.test(v.sub) ? 'Kræver voksenhjælp' : v.sub.length <= 19 ? v.sub : 'Se sammen først');
+    // Dommen "!" fra app.js (App Stores alder er højere end barnets): det skal stå først, ellers viser kortet kun PEGI's lavere alder og kan blive grønt.
+    if (v.icon === '!' && v.kort) fund.unshift(v.kort[0]);
     if (fund.length) return { c: 'gul', ic: '!', t: fund.slice(0, 2).join(' · ') };
     if (se && (w[0] == null || w[1] == null)) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: 'Uhygge og vold er ikke vurderet', m: 'Vi har ingen kilde, der siger noget om det. Det betyder ikke, at der ikke er noget.' };
     if (!se && w[3] == null) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: it.kb === false ? 'Reklamer er ikke vurderet' : 'Køb og reklamer er ikke vurderet', m: it.kb === false ? 'App Store siger, at der ikke er køb i appen. Vi har ingen oplysning om reklamer.' : 'Vi har ingen kilde, der siger noget om det.' };
