@@ -41,7 +41,7 @@
   }
   // Bjælken på bagsiden har feltets farve og siger alder og forbehold samlet: "Fra 7 år · lidt uhygge og vold". Kilden til alderen står under.
   // Siger dommen noget, feltet ikke rummer (vent, se sammen, to aldersmærker), står dommen i stedet.
-  const lille = t => /^[A-ZÆØÅ][a-zæøå]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  const lille = t => String(t || '').split(' · ').map(d => /^[A-ZÆØÅ][a-zæøå]/.test(d) ? d[0].toLowerCase() + d.slice(1) : d).join(' · ');
   function bjaelke(it, f, v) {
     const egen = !['✓', 'i'].includes(v.icon), vag = v.sub === 'Har tydelige opmærksomhedspunkter';
     const [t, u] = egen ? [v.t, vag ? lille(f.t) : v.sub] : [it.a == null && !range(it) ? v.t : alder(it), lille(f.t)];
