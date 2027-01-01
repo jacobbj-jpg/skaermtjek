@@ -16,7 +16,8 @@
   const og = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} og ${xs.at(-1)}`;
   const boern = () => s.boern.map(b => b.n.trim()).filter(Boolean);
   const voksne = () => s.voksne.map(v => v.trim()).filter(Boolean);
-  const vagtnavn = () => s.vagt.navn.trim() || 'skærmvagten';
+  // Hvem reglen gælder: navnet, når der er ét barn, ellers "børnene". Aldrig "jeg", så man ikke er i tvivl om, hvem der menes.
+  const barn = () => s.boern.length > 1 ? 'børnene' : boern()[0] || 'barnet';
   const barnet = () => og(boern()) || 'Barnet';
 
   const tidsraad = () => {
@@ -28,7 +29,7 @@
   };
   // Steder, hvor familien ser og spiller. Hvert sted får en grad af frihed, og titler er valgfri. steder: { navn: { frihed, titler } }.
   const STEDER = ['Film og serier', 'YouTube', 'YouTube Kids', 'Spil på telefonen', 'Spil på tablet', 'PlayStation', 'Nintendo Switch', 'Xbox', 'Computer'];
-  const FRIHED = ['Vi vælger selv', 'Vi spørger først', 'Kun sammen med en voksen'];
+  const FRIHED = ['Vælger selv', 'Spørger først', 'Kun sammen med en voksen'];
   const steder = () => [...STEDER, ...Object.keys(s.steder).filter(x => !STEDER.includes(x))].filter(x => s.steder[x]);
   const TID = ['1 afsnit', '2 afsnit', '2 spil', 'En halv time', '1 time', '1½ time', '2 timer', 'Ingen skærm'];
 
@@ -36,18 +37,18 @@
   const TRIN = [
     { k: 'hvem', farve: '#FBF7F0' },
     { k: 'vagt', farve: '#F6C552', hvem: 'barn' },
-    { k: 'hvornaar', farve: '#A9D8C8', ting: 'sol', q: 'Hvornår må jeg være vågen?', papir: 'Skærmen må være vågen',
+    { k: 'hvornaar', farve: '#A9D8C8', ting: 'sol', q: 'Hvornår må skærmen være tændt?', papir: 'Skærmen må være tændt',
       valg: ['Efter skole eller børnehave', 'Mens maden bliver lavet', 'Efter aftensmaden', 'Weekendmorgen', 'Når vi ser noget sammen', 'På lange køreture'] },
-    { k: 'tid', farve: '#F9B9A5', ting: 'ur', q: 'Hvor længe må jeg være vågen?', raad: tidsraad,
+    { k: 'tid', farve: '#F9B9A5', ting: 'ur', q: 'Hvor længe må skærmen være tændt?', raad: tidsraad,
       grupper: [['hverdag', 'På en hverdag'], ['weekend', 'På en weekenddag']] },
-    { k: 'fri', farve: '#CDBFF2', ting: 'gaffel', q: 'Hvor skal jeg ikke med hen?', papir: 'Her er der skærmfrit', raad: () => `${BV} råder til skærmfri måltider og ingen skærm den sidste time før sengetid.`,
+    { k: 'fri', farve: '#CDBFF2', ting: 'gaffel', q: 'Hvor og hvornår er der skærmfrit?', papir: 'Her er der skærmfrit', raad: () => `${BV} råder til skærmfri måltider og ingen skærm den sidste time før sengetid.`,
       valg: ['Ved bordet, når vi spiser', 'I sengen', 'Den sidste time før sengetid', 'På badeværelset', 'Når vi har gæster', 'Når vi leger udenfor'] },
-    { k: 'hvad', farve: '#F6C552', ting: 'popcorn', q: 'Hvad må vi se og spille?', under: 'Vælg alt det, I bruger. I behøver ikke nævne bestemte spil eller film.', papir: 'Når vi finder noget nyt',
-      valg: ['Vi spørger, før vi henter noget nyt', 'Vi prøver det sammen første gang', 'Vi køber kun noget, når en voksen har sagt ja', 'Vi spiller kun med nogen, vi kender'] },
-    { k: 'stop', farve: '#A9C9EC', ting: 'maane', q: 'Hvordan siger I godnat til mig?', papir: 'Sådan slukker vi', raad: () => `${BV} råder til at aftale antal spil eller runder med barnet og bruge spillets egne pauser til at stoppe.`,
-      valg: ['En voksen siger til lidt før', 'Vi gør afsnittet eller banen færdig', 'Barnet trykker selv på sluk', () => `Vi siger “Godnat, ${vagtnavn()}!” i kor`, 'Vi giver high five', 'Barnet vælger, hvad vi laver bagefter'] },
+    { k: 'hvad', farve: '#F6C552', ting: 'popcorn', q: () => `Hvad må ${barn()} se og spille?`, under: 'Vælg alt det, familien bruger. I behøver ikke nævne bestemte spil eller film.', papir: 'Når der kommer noget nyt',
+      valg: ['Spørg en voksen, før det bliver hentet', 'Prøv det sammen med en voksen første gang', 'Køb kun noget, når en voksen har sagt ja', 'Spil kun med nogen, man kender'] },
+    { k: 'stop', farve: '#A9C9EC', ting: 'maane', q: 'Hvordan slukker vi skærmen?', papir: 'Sådan slukker vi', raad: () => `${BV} råder til at aftale antal spil eller runder med barnet og bruge spillets egne pauser til at stoppe.`,
+      valg: ['En voksen siger til lidt før', 'Afsnittet eller banen må gøres færdig', () => `${barn()} trykker selv på sluk`, 'Alle siger “Godnat, skærm!” i kor', 'Alle giver high five', () => `${barn()} vælger, hvad familien laver bagefter`] },
     { k: 'voksen', farve: '#F9B9A5', ting: 'mobil', hvem: 'barn', q: 'Hvad skal de voksne love?', papir: 'De voksne lover at', raad: () => `${MR} råder til regler, der gælder for hele familien, også de voksne.`,
-      valg: ['lægge telefonen væk, når vi spiser', 'kigge op, når jeg siger noget', 'se eller spille med, når jeg spørger', 'spørge, før de deler billeder af mig', 'holde de samme skærmfri tider som mig'] },
+      valg: ['lægge telefonen væk, når vi spiser', () => `kigge op, når ${barn()} siger noget`, () => `se eller spille med, når ${barn()} spørger`, () => `spørge, før de deler billeder af ${barn()}`, () => `holde de samme skærmfri tider som ${barn()}`] },
     { k: 'glem', farve: '#A9D8C8', ting: 'kylling', hvem: 'barn', q: 'Hvad skal man gøre, hvis man glemmer aftalen?', under: 'Det gælder også de voksne.', papir: 'Den, der glemmer aftalen, skal',
       valg: ['danse kyllingedans', 'synge en sang, de andre vælger', 'fortælle en vittighed', 'gå baglæns ud i køkkenet', 'sige undskyld som en robot', 'give alle et kram'] },
     { k: 'skriv', farve: '#F6C552' },
@@ -55,12 +56,15 @@
   ];
   const tekst = v => typeof v === 'function' ? v() : v;
   // Et valg gemmes som nummer (sidens egne) eller tekst (familiens egne), så navne kan rettes bagefter.
-  const valgte = t => (s.valg[t.k] || []).map(x => typeof x === 'number' ? tekst(t.valg[x]) : x).filter(Boolean);
+  const valgte = t => (s.valg[t.k] || []).map(x => typeof x === 'number' ? tekst(t.valg[x]) : x).filter(Boolean).map(x => t.k === 'stop' ? stor(x) : x);
   const stor = x => x.charAt(0).toUpperCase() + x.slice(1);
 
   const el = id => document.getElementById(id);
   const knap = (attr, label, paa, kl = 'valg') => `<button type="button" class="${kl}" ${attr} aria-pressed="${!!paa}">${esc(label)}</button>`;
   const hvemMaerke = t => `<p class="tur${t.hvem === 'barn' ? ' barn' : ''}">${t.hvem === 'barn' ? `${esc(barnet())} bestemmer` : 'Bestem det sammen'}</p>`;
+
+  // Prikkerne på knapperne viser, hvor mange slags der er, og hvilken man er nået til.
+  const slags = k => `<span class="slags" aria-hidden="true">${DELE[k][1].map(x => `<i class="${x === s.vagt[k] ? 'her' : ''}"></i>`).join('')}</span>`;
 
   const SIDER = {
     hvem: () => `<div class="figur">${tegn(s.vagt)}</div>
@@ -71,9 +75,10 @@
       <fieldset><legend>Hvilke voksne er med?</legend>${s.voksne.map((v, i) => `<div class="person"><input data-voksen="${i}" value="${esc(v)}" maxlength="20" placeholder="Fx mor, far eller et navn" aria-label="Voksen ${i + 1}, navn" autocomplete="off"></div>`).join('')}
       ${s.voksne.length < 4 ? '<button type="button" class="plus" data-plus="voksne">+ En voksen mere</button>' : ''}</fieldset>
       <p class="lille">Det, I skriver, bliver på jeres egen enhed. Vi kan ikke se det.</p>`,
-    vagt: t => `${hvemMaerke(t)}<h1 tabindex="-1">Byg jeres skærmvagt</h1><p class="intro">Den passer på aftalen. Tryk for at skifte.</p>
+    vagt: t => `${hvemMaerke(t)}<h1 tabindex="-1">Byg jeres skærmvagt</h1><p class="intro">Figuren passer på aftalen og følger med jer hele vejen.</p>
       <div class="figur stor" id="vagten">${tegn(s.vagt)}</div>
-      <div class="dele">${Object.entries(DELE).map(([k, [navn]]) => `<button type="button" data-del="${k}">${navn}</button>`).join('')}<button type="button" class="tilf" data-tilf>Overrask mig</button></div>
+      <p class="vink" id="vink">Tryk flere gange på en knap for at se flere slags.</p>
+      <div class="dele">${Object.entries(DELE).map(([k, [navn]]) => `<button type="button" data-del="${k}" aria-describedby="vink">${navn}${slags(k)}</button>`).join('')}<button type="button" class="tilf" data-tilf>Bland det hele</button></div>
       <label class="navn">Hvad hedder den?<input data-vagtnavn value="${esc(s.vagt.navn)}" maxlength="18" placeholder="Fx Blinke eller Bøvsbox" autocomplete="off"></label>`,
     skriv: () => `<div class="figur">${tegn(s.vagt, { ting: 'blyant' })}</div><h1 tabindex="-1">Skriv under</h1><p class="intro">Brug en finger. En krusedulle eller en tegning gælder også.</p>
       ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="200" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
@@ -107,7 +112,7 @@
     const c = document.createElement('canvas'), x = c.getContext('2d'), v = { ...s.vagt, navn: '' }; c.width = 1080; c.height = 1350;
     const svg = new Image(); svg.src = svgUrl(v);
     await Promise.all([svg.decode(), document.fonts.load('800 100px "Bricolage Grotesque"')]);
-    x.fillStyle = { sol: '#A9D8C8', mint: '#F6C552' }[v.farve] || '#F6C552'; x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = v.farve === 'sol' ? '#A9D8C8' : v.top === 'krone' ? (v.farve === 'koral' ? '#A9D8C8' : '#F9B9A5') : '#F6C552'; x.fillRect(0, 0, 1080, 1350);
     x.fillStyle = '#1E2A24'; x.textAlign = 'center'; x.font = '800 104px "Bricolage Grotesque"';
     x.fillText('Vi har lavet vores', 540, 210); x.fillText('egen skærmaftale', 540, 318);
     x.drawImage(svg, 180, 440, 780, 738);
@@ -123,13 +128,13 @@
       ${steder().map(x => `<fieldset class="sted"><legend>${esc(x)}</legend><div class="frihed">${FRIHED.map((f, i) => `<button type="button" data-frihed="${i}" data-hos="${esc(x)}" aria-pressed="${s.steder[x].frihed === i}">${f}</button>`).join('')}</div>
         <input data-titler="${esc(x)}" value="${esc(s.steder[x].titler)}" maxlength="60" placeholder="Skriv titler, hvis I vil" aria-label="${esc(x)}: titler, hvis I vil" autocomplete="off"></fieldset>`).join('')}
       <p class="lille">I tvivl om en titel? <a href="/#/soeg" target="_blank" rel="noopener">Slå den op på skærmtjek</a>.</p>
-      <h2 class="mellem">Når vi finder noget nyt</h2>`;
+      <h2 class="mellem">Når der kommer noget nyt</h2>`;
   };
 
   const spoerg = t => {
     const egne = s.egne[t.k] || [], v = s.valg[t.k] || [];
     return `<div class="figur" id="vagten">${tegn(s.vagt, { ting: t.ting, sover: t.k === 'stop' && v.length > 0 })}</div>${hvemMaerke(t)}
-      <h1 tabindex="-1">${t.q}</h1>${t.under ? `<p class="intro">${t.under}</p>` : ''}
+      <h1 tabindex="-1">${esc(tekst(t.q))}</h1>${t.under ? `<p class="intro">${t.under}</p>` : ''}
       ${t.k === 'hvad' ? stedvalg() : ''}
       ${t.grupper ? t.grupper.map(([k, navn]) => `<fieldset><legend>${navn}</legend><div class="valgene">${TID.map(x => knap(`data-en="${k}" data-v="${esc(x)}"`, x, s.valg[k] === x)).join('')}</div></fieldset>`).join('')
         : `<div class="valgene">${t.valg.map((x, i) => knap(`data-valg="${i}"`, stor(tekst(x)), v.includes(i))).join('')}${egne.map(x => knap(`data-egen="${esc(x)}"`, stor(x), v.includes(x))).join('')}</div>
@@ -150,16 +155,20 @@
     // Mange valg eller mange navne: mindre skrift, så aftalen stadig kan være på ét ark.
     const punkter = TRIN.reduce((n, t) => n + (t.papir ? valgte(t).reduce((m, x) => m + (x.length > 34 ? 2 : 1), 0) : 0), 0) + (folk.length > 4 ? 6 : 0) + steder().reduce((n, x) => n + (x.length + s.steder[x].titler.length > 22 ? 2 : 1), 0);
     el('papir').innerHTML = `<div class="ark${tom || punkter < 32 ? '' : punkter < 42 ? ' mange' : ' mange flest'}"><header><div><h2>Vores skærmaftale</h2><p>${tom || !boern().length ? 'Mellem <i class="kort lang"></i>' : `Mellem ${esc(og([...boern(), ...voksne()]))}`}</p></div>
-      <figure>${tegn(s.vagt, { tom })}<figcaption>${s.vagt.navn.trim() && !tom ? `${esc(s.vagt.navn.trim())} passer på aftalen` : 'Jeg hedder <i class="kort"></i>'}</figcaption></figure></header>
-      <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt('Det må vi se og spille', stedliste(), 'maa')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
-      <p class="altid">Ser eller hører vi noget, der føles forkert, siger vi det altid til en voksen.</p>
+      <figure>${tegn(s.vagt, { tom })}<figcaption>${s.vagt.navn.trim() && !tom ? `${esc(s.vagt.navn.trim())} passer på aftalen` : 'Skærmvagten hedder <i class="kort"></i>'}</figcaption></figure></header>
+      <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt(esc(`Det må ${barn()} se og spille`), stedliste(), 'maa')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
+      <p class="altid">Hvis noget på skærmen føles forkert, siger man det altid til en voksen.</p>
       <div class="navne">${(folk.length ? folk : ['', '', '']).map((n, i) => `<div>${s.tegning[n] && !tom ? `<img src="${s.tegning[n]}" alt="">` : ''}<span>${esc(n) || '&nbsp;'}</span></div>`).join('')}</div>
       <footer><span>Dato: ${tom ? '<i class="kort"></i>' : dato}</span><span>Vi ser på den igen: ${s.valg.igen && !tom ? esc(s.valg.igen.toLowerCase()) : '<i class="kort"></i>'}</span><span>skaermtjek.dk</span></footer></div>`;
   };
 
+  // Gul figur eller krone på gul baggrund forsvinder, så dér bliver baggrunden lys. Det samme for de andre farver.
+  const SAMME = { sol: '#F6C552', mint: '#A9D8C8', lilla: '#CDBFF2', himmel: '#A9C9EC', koral: '#F9B9A5' };
+  const baggrund = () => { const f = TRIN[s.trin].farve; document.documentElement.style.setProperty('--trin', f === SAMME[s.vagt.farve] || (s.vagt.top === 'krone' && f === SAMME.sol) ? '#FBF7F0' : f); };
+
   const vis = (fokus = true) => {
     const t = TRIN[s.trin];
-    document.documentElement.style.setProperty('--trin', t.farve); document.body.dataset.trin = t.k;
+    baggrund(); document.body.dataset.trin = t.k;
     el('prikker').innerHTML = s.trin && s.trin < TRIN.length - 1 ? `<span role="img" aria-label="Trin ${s.trin} af ${TRIN.length - 2}">${TRIN.slice(1, -1).map((_, i) => `<i class="${i < s.trin ? 'naaet' : ''}"></i>`).join('')}</span>` : '';
     el('trin').innerHTML = `<div class="kort-trin">${(SIDER[t.k] || spoerg)(t)}</div>
       <div class="bund">${s.trin ? '<button type="button" class="tilbage" data-gaa="-1">Tilbage</button>' : ''}${s.trin < TRIN.length - 1 ? `<button type="button" class="frem" data-gaa="1">${s.trin === 0 ? 'Begynd' : t.k === 'skriv' ? 'Se aftalen' : 'Næste'}</button>` : ''}</div>`;
@@ -168,7 +177,7 @@
     if (t.k === 'faerdig') { delbillede(); lavPdf(); }
     if (fokus) { scrollTo(0, 0); document.querySelector('#trin h1').focus({ preventScroll: true }); }
   };
-  const nyVagt = o => { el('vagten').innerHTML = tegn(s.vagt, o); el('vagten').classList.remove('hop'); void el('vagten').offsetWidth; el('vagten').classList.add('hop'); };
+  const nyVagt = o => { baggrund(); document.querySelectorAll('[data-del]').forEach(b => { b.querySelector('.slags').outerHTML = slags(b.dataset.del); }); el('vagten').innerHTML = tegn(s.vagt, o); el('vagten').classList.remove('hop'); void el('vagten').offsetWidth; el('vagten').classList.add('hop'); };
 
   function underskrifter() {
     const folk = [...boern(), ...voksne()];

@@ -32,7 +32,7 @@
     if (ark.querySelector('header p i')) { x.font = TEKST(42, 600); x.fillText('Mellem', M, y); vandret(x, M + 165, y + 6, 640); }
     else for (const l of bryd(x, [[navne, true]], B - 2 * M - 400, 42)) { skriv(x, l, M, y, 42); y += 56; }
     x.drawImage(vagt, B - M - 370, M - 20, 340, 322);
-    x.textAlign = 'center'; x.font = TEKST(32, 600); x.fillText(tx('figcaption') === 'Jeg hedder' ? '' : tx('figcaption'), B - M - 200, M + 345, 400); x.textAlign = 'left';
+    x.textAlign = 'center'; x.font = TEKST(32, 600); x.fillText(tx('figcaption') === 'Skærmvagten hedder' ? '' : tx('figcaption'), B - M - 200, M + 345, 400); x.textAlign = 'left';
     y = Math.max(y + 20, M + 400);
     const felter = [...ark.querySelectorAll('.felt')], bredde = (B - 2 * M - 80) / 2;
     for (let r = 0; r < felter.length; r += 2) {

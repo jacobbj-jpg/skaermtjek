@@ -12,7 +12,7 @@ h1:focus{outline:0}
 .top>a{font-size:18px;text-decoration:none}
 .top span{display:flex;gap:6px}.top i{width:10px;height:10px;border-radius:5px;border:2px solid var(--ink)}.top i.naaet{background:var(--ink)}
 main{max-width:560px;margin:0 auto;padding:0 20px 112px}
-.figur{display:flex;justify-content:center;padding-top:22px}.vagt{width:168px;height:auto;overflow:visible}.figur.stor{padding:44px 0 8px}.figur.stor .vagt{width:236px}
+.figur{display:flex;justify-content:center;padding-top:22px}.vagt{width:168px;height:auto;overflow:visible}.figur.stor{padding:28px 0 4px}.figur.stor .vagt{width:196px}
 h1{font-size:clamp(31px,9vw,42px);line-height:1.04;margin:14px 0 10px;text-wrap:balance}
 .intro{margin:0 0 18px;font-size:17px;max-width:46ch}
 .tur{display:inline-block;margin:18px 0 0;padding:5px 12px;border-radius:10px;border:2px solid var(--ink);font-size:15px;letter-spacing:0}.tur.barn{background:var(--ink);color:#fff;transform:rotate(-2deg)}
@@ -23,8 +23,8 @@ input::placeholder{color:#6B746E}
 fieldset>input{margin-bottom:8px}
 .plus,.ryd{border:0;background:none;padding:10px 0;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .lille{font-size:14px;margin:4px 0 0;color:var(--muted)}
-.dele{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 22px}
-.dele button{min-height:54px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:17px}.dele .tilf{background:var(--ink);color:#fff;line-height:1.1}
+.dele{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}
+.dele button{min-height:54px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:17px}.slags{display:flex;justify-content:center;gap:4px;margin-top:5px}.slags i{width:6px;height:6px;border-radius:3px;background:#b9c0bb}.slags i.her{background:var(--ink)}.vink{margin:8px 0 0;font-size:15px;text-align:center}.dele .tilf{background:var(--ink);color:#fff;line-height:1.1}
 .navn{display:block;font-weight:600}.navn input{margin-top:6px}
 .valgene{display:flex;flex-wrap:wrap;gap:10px}
 .valg{min-height:52px;padding:10px 16px;border:2px solid var(--ink);border-radius:16px;background:#fff;font-size:17px;font-weight:600;line-height:1.25;text-align:left;transition:transform .12s}
