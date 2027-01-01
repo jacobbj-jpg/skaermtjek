@@ -42,7 +42,7 @@ globalThis.EVENTS = [
     return `<section class="evt" aria-label="${esc(e.navn)} i tv" style="--evt:${e.farve}"><div class="evt-d" aria-hidden="true"><b>${d.getDate()}</b>${MD[d.getMonth()].slice(0, 3)}</div><div class="evt-t">
   <p class="evt-n">${esc(e.navn)} · direkte i tv</p><h2 class="display">${esc(x.titel)}</h2>
   <p class="evt-k">${stort(dagTekst(x.dato, idag))} kl. ${esc(x.kl)} på ${esc(x.kanal)}</p>
-  ${rest.length ? `<ul>${rest.map((r) => `<li><b>${kortDag(r.dato)} kl. ${esc(r.kl)}</b> ${esc(r.titel)}, ${esc(r.kanal)}</li>`).join('')}</ul>` : ''}
+  ${rest.length ? `<ul>${rest.map((r) => `<li><b>${kortDag(r.dato)} kl. ${esc(r.kl)} på ${esc(r.kanal)}</b>${esc(r.titel)}</li>`).join('')}</ul>` : ''}
   <p class="evt-s">${x.note ? `${esc(x.note)}. ` : ''}Direkte tv er ikke vurderet. Kilder: ${e.kilder.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' og ')}, tjekket ${t.getDate()}. ${MD[t.getMonth()]}.</p></div></section>`;
   };
   globalThis.EVENT = { nu, kort, dato, mellem, FRISK };
