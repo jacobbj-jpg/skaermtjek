@@ -117,12 +117,11 @@ if (items.length) {
   await import('../beta/events.js');
   const { dato, mellem, FRISK } = globalThis.EVENT, idag = dato(new Date().toLocaleDateString('sv', { timeZone: 'Europe/Copenhagen' }));
   for (const e of globalThis.EVENTS) {
-    const ds = e.dele.map((x) => x.dato);
-    if (!e.kilder.length || !e.dele.every((x) => x.titel && x.kanal && /^\d\d\.\d\d$/.test(x.kl) && !isNaN(dato(x.dato))) || [...ds].sort().join() !== ds.join()) fejl.push(`events.js: ${e.navn} mangler kilde, tid eller kanal, eller datoerne står forkert`);
-    const gl = e.dele.filter((x) => { const n = mellem(idag, dato(x.dato)); return n >= 0 && n <= 14 && mellem(dato(e.tjekket), dato(x.dato)) > FRISK; });
-    if (gl.length) console.log(`! Tv-event vises ikke, før tider og kanal er tjekket igen (tjekket i events.js): ${e.navn}`);
+    if (!e.kilder.length || !e.titel || !e.kanal || !/^\d\d\.\d\d$/.test(e.kl) || isNaN(dato(e.dato))) fejl.push(`events.js: ${e.navn} mangler kilde, tid eller kanal`);
+    const n = mellem(idag, dato(e.dato));
+    if (n >= 0 && n <= 14 && mellem(dato(e.tjekket), dato(e.dato)) > FRISK) console.log(`! Tv-event vises ikke, før tid og kanal er tjekket igen (tjekket i events.js): ${e.navn}`);
   }
-  ok(`${globalThis.EVENTS.length} tv-events har kilde, tid og kanal`);
+  ok(`${globalThis.EVENTS.length} tv-event(s) har kilde, tid og kanal`);
 }
 // Alle lister, der kan deles fra appen (/liste/<navn>/<alder>/), skal findes som filer, ellers giver delte links 404.
 const app = await readFile('beta/app.js', 'utf8');

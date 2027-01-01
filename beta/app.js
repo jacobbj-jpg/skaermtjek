@@ -365,13 +365,15 @@ const isFamilie = it => (it.g || []).includes('Familie');
 // Julehylden vises 15/11-26/12 og er væk fra 27/12 (PO 1/1-2027).
 const isJulNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1115 && md <= 1226; };
 const isEfterJul = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1227 || md <= 131; };
-const JUL = /(^|[^a-zæøå])jul(?!i)/i;
+const JUL = /(^|[^a-zæøå])jul(?!i|es(?![a-zæøå]))/i; // ikke juli, Julie eller Jules
 const erJul = it => JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '');
 // Uden for julen: titler med jul i navnet vises ikke på forsidens hylder (de findes stadig i søgning og under "Se alle").
 // DR har julens programmer forrest et stykke ind i januar, så i Aktuelt på DR tæller beskrivelsen også med til og med 31/1.
-const julVaek = (it, k) => !isJulNu() && (JUL.test(it.t) || (k === 'aktuelt' && isEfterJul() && erJul(it)));
+// Film og serier tæller også med, når resuméet handler om jul (fx Elf og Polar-ekspressen). Nævner det også påske, er det ikke en julefilm (De eventyrlige vogtere).
+const julFilm = it => (it.k === 'film' || it.k === 'serie') && JUL.test(it.s || '') && !/påske/i.test(it.s);
+const julVaek = (it, k) => !isJulNu() && (JUL.test(it.t) || julFilm(it) || (k === 'aktuelt' && isEfterJul() && erJul(it)));
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
-// Kom godt i gang: kendte, alderssvarende titler uden tydelige punkter. Blandet, så hver slags er repræsenteret.
+// Kom godt i gang: kendte titler, hvis aldersmærke passer. De kan godt have et gult felt (lidt uhygge, køb), så teksten må ikke love noget andet. Blandet, så hver slags er repræsenteret.
 function startList(age) {
   // Kun titler med grøn dom for alderen: intet "Se sammen med" (fx Biler, som nabolandene mærker højere) i en liste, der skal være let at starte på.
   const ok = it => it.k !== 'kanal' && fits(it, age) && verdict(it, age).icon === '✓' && !(it.k === 'app' && it.kb === true && age <= 6) && (eff(it) ?? 0) >= Math.min(age - 4, 6);
@@ -405,21 +407,19 @@ const THEMES = {
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
   mgp: { name: 'MGP', title: () => 'MGP: sange, danse og shows', badge: ['#CDBFF2', '#1E2A24', '♪'], on: () => eventNu() === 'mgp', note: () => 'Titler med MGP i navnet.',
     all: age => DB.items.filter(it => it.k !== 'kanal' && /\bMGP\b/.test(it.t) && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
-  kvindevm: { name: 'Fodbold', title: () => 'Mere fodbold', badge: ['#A9D8C8', '#1E2A24', '⚽'], on: () => eventNu() === 'kvindevm', note: () => 'Serier og spil om fodbold.',
-    all: age => DB.items.filter(it => FODBOLD.includes(it.sl) && fits(it, age)).sort((a,b) => FODBOLD.indexOf(a.sl) - FODBOLD.indexOf(b.sl)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
-  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler til ${age} år uden tydelige forbehold.`, note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
+  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler, hvis aldersmærke passer til ${age} år.`, note: age => `Kendte film, serier, apps og spil, hvis aldersmærke passer til ${age} år. Kortet viser, hvis der er noget at være opmærksom på.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
     all: age => startList(age) },
   naeste: { name: 'Klar til næste alder', title: age => `Når barnet bliver ${age + 1}`, badge: ['var(--green)', '#fff', '↗'], on: () => getAge() < MAX_AGE, note: age => `Det her bliver tilladt ved ${age + 1} år ifølge den officielle mærkning. Godt at kende, før ønskerne kommer.`,
     all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it, age + 1) && eff(it) === age + 1 && fits(it, age + 1) && (it.k !== 'app' || eff(it) >= 9)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
   nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
-    all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
+    // Kataloget blev bygget op 13.-15/12-2026. De titler er ikke nye.
+    all: age => { const t0 = Date.parse('2026-12-16'), since = Date.now() - 31 * 864e5;
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
 };
-// Hylde under tv-eventet (events.js), når mindst fire titler passer til alderen.
+// Tv-event for børn (events.js): kortet vises kun sammen med sin hylde, altså når mindst fire titler passer til alderen.
 const eventNu = () => globalThis.EVENT?.nu(today0())?.key;
-const FODBOLD = ['broendbypigerne', 'fodboldstjernerne', 'fodboldtalenterne', 'dronningen-af-panna', 'jeg-vil-vaere-fodboldstjerne', 'fodboldhaderne', 'ea-sports-fc-27', 'mario-strikers-battle-league-football', 'rocket-league', 'nintendo-switch-sports', 'football-manager-27', 'ea-sports-fc-football-mobile'];
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
 const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}${rail(items)}</section>`;
@@ -472,7 +472,7 @@ function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const html = {}, used = new Set();
-  for (const k of ['mgp', 'kvindevm', ...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
+  for (const k of ['mgp', ...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
     const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
     const items = byGodt(T.all(age)).filter(it => !julVaek(it, k) && !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
@@ -492,7 +492,7 @@ function home() {
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Film og serier, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen, og spil I kan spille sammen. Apps vises, når I vælger ét barn.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
-  ${globalThis.EVENT?.kort(today0(), esc) || ''}${html.mgp || html.kvindevm || ''}
+  ${html[eventNu()] ? EVENT.kort(today0(), esc) + html[eventNu()] : ''}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om skærmtjek</a> · <a href="/#/om/metode">Sådan vurderer vi</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
