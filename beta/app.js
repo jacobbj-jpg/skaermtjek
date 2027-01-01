@@ -351,7 +351,9 @@ function bindGodt(rerender) {
 }
 // Temahylder: fuld liste pr. alder (forsiden viser de første, "Se alle" viser resten).
 // Sæsonhylder (PO 15/12): kører automatisk efter datoen. Højst én ad gangen, den første aktive i SEASONS.
-const today0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+// Kun i Netlifys forhåndsvisning og lokalt: ?dag=2027-01-15 viser forsiden, som den ser ud den dag.
+const TESTDAG = /(^localhost|\.netlify\.app)$/.test(location.hostname) ? (new URLSearchParams(location.search).get('dag') || '').match(/^\d{4}-\d\d-\d\d$/)?.[0] : null;
+const today0 = () => { const n = TESTDAG ? new Date(`${TESTDAG}T12:00`) : new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const isoUge = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); };
 const paaskeDag = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); };
 const isVinterNu = () => { const w = isoUge(today0()); return today0().getMonth() <= 2 && (w === 7 || w === 8); };
@@ -403,6 +405,8 @@ const THEMES = {
   // Kun som "Se alle"-liste; på forsiden vises den af spoergerShelf().
   spoerger: { name: 'Det spørger børnene om', badge: ['#E4E0D8', '#1E2A24', '?'], title: age => spoergerNavn(age),
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
+  mgp: { name: 'MGP', title: () => 'Mere MGP', badge: ['#CDBFF2', '#1E2A24', '♪'], on: () => eventNu() === 'mgp',
+    all: age => DB.items.filter(it => it.k !== 'kanal' && /\bMGP\b/.test(it.t) && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler, hvis aldersmærke passer til ${age} år.`, note: age => `Kendte film, serier, apps og spil, hvis aldersmærke passer til ${age} år. Kortet viser, hvis der er noget at være opmærksom på.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
@@ -414,6 +418,8 @@ const THEMES = {
     all: age => { const t0 = Date.parse('2026-12-16'), since = Date.now() - 31 * 864e5;
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
 };
+// Tv-event for børn (events.js): kortet vises kun sammen med sin hylde, altså når mindst fire titler passer til alderen.
+const eventNu = () => globalThis.EVENT?.nu(today0(), !!TESTDAG)?.key;
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
 const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}${rail(items)}</section>`;
@@ -466,7 +472,7 @@ function home() {
   const age = getAge(), first = !hasAge();
   const all = ROWS.flatMap(r => picks(r.kinds, age)); CUR_ALL = all;
   const html = {}, used = new Set();
-  for (const k of [...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
+  for (const k of ['mgp', ...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
     const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
     const items = byGodt(T.all(age)).filter(it => !julVaek(it, k) && !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
@@ -486,6 +492,7 @@ function home() {
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Film og serier, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen, og spil I kan spille sammen. Apps vises, når I vælger ét barn.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
+  ${html[eventNu()] ? EVENT.kort(today0(), esc, !!TESTDAG) + html[eventNu()] : ''}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om skærmtjek</a> · <a href="/#/om/metode">Sådan vurderer vi</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
