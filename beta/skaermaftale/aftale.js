@@ -1,0 +1,196 @@
+// Skærmaftalen (prøve, 1/1-2027). Familien svarer på ét spørgsmål ad gangen, og svarene bliver til en aftale på papir.
+// Alt gemmes kun på enheden (localStorage). Råd med link er fra kilden; valgmulighederne er skærmtjeks egne idéer.
+(() => {
+  const { DELE, tegn } = VAGT;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const SST = '<a href="https://www.sst.dk/vidensbase/forebyggelse/anbefalinger-om-brug-af-skaerm/skaermbrug-i-fritiden-saadan-kan-du-goere" target="_blank" rel="noopener">Sundhedsstyrelsen</a>';
+  const BV = '<a href="https://bornsvilkar.dk/skaermguiden/6-9-aar/" target="_blank" rel="noopener">Børns Vilkår</a>';
+  const MR = '<a href="https://cdn.medieraadet.dk/medieraadet/Media/639045811368970308/der-er-saa-meget_2025.pdf" target="_blank" rel="noopener">Medierådet</a>';
+  const NOEGLE = 'skaermaftale';
+  const ny = () => ({ trin: 0, boern: [{ n: '', a: '' }], voksne: [''], vagt: { form: 'tv', farve: 'koral', oejne: 'to', mund: 'smil', top: 'antenne', navn: '' },
+    valg: {}, egne: {}, fav: ['', '', ''], tegning: {} });
+  let s = ny();
+  try { s = { ...ny(), ...JSON.parse(localStorage.getItem(NOEGLE) || '{}') }; } catch { /* ny aftale */ }
+  const gem = () => { try { localStorage.setItem(NOEGLE, JSON.stringify(s)); } catch { /* privat vindue */ } };
+
+  const og = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} og ${xs.at(-1)}`;
+  const boern = () => s.boern.map(b => b.n.trim()).filter(Boolean);
+  const voksne = () => s.voksne.map(v => v.trim()).filter(Boolean);
+  const vagtnavn = () => s.vagt.navn.trim() || 'skærmvagten';
+  const barnet = () => og(boern()) || 'Barnet';
+
+  const tidsraad = () => {
+    const a = s.boern.map(b => +b.a).filter(Boolean), smaa = a.some(x => x < 5), store = a.some(x => x > 4);
+    const r = [];
+    if (smaa || !a.length) r.push('højst 1 time om dagen for børn på 2–4 år');
+    if (store || !a.length) r.push('højst 1–2 timer om dagen for børn på 5–17 år, afhængigt af alder');
+    return `${SST} siger ${og(r)}. Det gælder al skærm i fritiden, og mindre er bedre.`;
+  };
+  const TID = ['1 afsnit', '2 afsnit', '2 spil', 'En halv time', '1 time', '1½ time', '2 timer', 'Ingen skærm'];
+
+  // hvem: 'barn' = barnet bestemmer, ellers vælger de sammen. papir = overskriften i aftalen.
+  const TRIN = [
+    { k: 'hvem', farve: '#FBF7F0' },
+    { k: 'vagt', farve: '#F6C552', hvem: 'barn' },
+    { k: 'hvornaar', farve: '#A9D8C8', ting: 'sol', q: 'Hvornår må jeg være vågen?', papir: 'Skærmen må være vågen',
+      valg: ['Efter skole eller børnehave', 'Mens maden bliver lavet', 'Efter aftensmaden', 'Weekendmorgen', 'Når vi ser noget sammen', 'På lange køreture'] },
+    { k: 'tid', farve: '#F9B9A5', ting: 'ur', q: 'Hvor længe må jeg være vågen?', raad: tidsraad,
+      grupper: [['hverdag', 'På en hverdag'], ['weekend', 'På en weekenddag']] },
+    { k: 'fri', farve: '#CDBFF2', ting: 'gaffel', q: 'Hvor skal jeg ikke med hen?', papir: 'Her er der skærmfrit', raad: () => `${BV} råder til skærmfri måltider og ingen skærm den sidste time før sengetid.`,
+      valg: ['Ved bordet, når vi spiser', 'I sengen', 'Den sidste time før sengetid', 'På badeværelset', 'Når vi har gæster', 'Når vi leger udenfor'] },
+    { k: 'hvad', farve: '#F6C552', ting: 'popcorn', hvem: 'barn', q: 'Hvad skal vi se og spille?', papir: 'Når vi finder noget nyt',
+      valg: ['Vi spørger, før vi henter noget nyt', 'Vi prøver det sammen første gang', 'Vi køber kun noget, når en voksen har sagt ja', 'Vi spiller kun med nogen, vi kender'] },
+    { k: 'stop', farve: '#A9C9EC', ting: 'maane', q: 'Hvordan siger I godnat til mig?', papir: 'Sådan slukker vi', raad: () => `${BV} råder til at aftale antal spil eller runder med barnet og bruge spillets egne pauser til at stoppe.`,
+      valg: ['En voksen siger til lidt før', 'Vi gør afsnittet eller banen færdig', 'Barnet trykker selv på sluk', () => `Vi siger “Godnat, ${vagtnavn()}!” i kor`, 'Vi giver high five', 'Barnet vælger, hvad vi laver bagefter'] },
+    { k: 'voksen', farve: '#F9B9A5', ting: 'mobil', hvem: 'barn', q: 'Hvad skal de voksne love?', papir: 'De voksne lover at', raad: () => `${MR} råder til regler, der gælder for hele familien, også de voksne.`,
+      valg: ['lægge telefonen væk, når vi spiser', 'kigge op, når jeg siger noget', 'se eller spille med, når jeg spørger', 'spørge, før de deler billeder af mig', 'holde de samme skærmfri tider som mig'] },
+    { k: 'glem', farve: '#A9D8C8', ting: 'kylling', hvem: 'barn', q: 'Hvad skal man gøre, hvis man glemmer aftalen?', under: 'Det gælder også de voksne.', papir: 'Den, der glemmer aftalen, skal',
+      valg: ['danse kyllingedans', 'synge en sang, de andre vælger', 'fortælle en vittighed', 'gå baglæns ud i køkkenet', 'sige undskyld som en robot', 'give alle et kram'] },
+    { k: 'skriv', farve: '#F6C552' },
+    { k: 'faerdig', farve: '#FBF7F0' },
+  ];
+  const tekst = v => typeof v === 'function' ? v() : v;
+  // Et valg gemmes som nummer (sidens egne) eller tekst (familiens egne), så navne kan rettes bagefter.
+  const valgte = t => (s.valg[t.k] || []).map(x => typeof x === 'number' ? tekst(t.valg[x]) : x).filter(Boolean);
+  const stor = x => x.charAt(0).toUpperCase() + x.slice(1);
+
+  const el = id => document.getElementById(id);
+  const knap = (attr, label, paa, kl = 'valg') => `<button type="button" class="${kl}" ${attr} aria-pressed="${!!paa}">${esc(label)}</button>`;
+  const hvemMaerke = t => `<p class="tur${t.hvem === 'barn' ? ' barn' : ''}">${t.hvem === 'barn' ? `${esc(barnet())} bestemmer` : 'Bestem det sammen'}</p>`;
+
+  const SIDER = {
+    hvem: () => `<div class="figur">${tegn(s.vagt)}</div>
+      <h1 tabindex="-1">Lav jeres egen skærmaftale</h1>
+      <p class="intro">I svarer på syv spørgsmål sammen. Børnene bestemmer nogle af dem, også hvad de voksne skal love. Til sidst skriver alle under, og I kan hænge aftalen op.</p>
+      <fieldset><legend>Hvilke børn er med?</legend>${s.boern.map((b, i) => `<div class="person"><input data-barn="${i}" value="${esc(b.n)}" maxlength="20" placeholder="Navn" aria-label="Barn ${i + 1}, navn" autocomplete="off"><select data-alder="${i}" aria-label="Barn ${i + 1}, alder"><option value="">Alder</option>${Array.from({ length: 16 }, (_, n) => `<option${+b.a === n + 2 ? ' selected' : ''} value="${n + 2}">${n + 2} år</option>`).join('')}</select></div>`).join('')}
+      ${s.boern.length < 4 ? '<button type="button" class="plus" data-plus="boern">+ Et barn mere</button>' : ''}</fieldset>
+      <fieldset><legend>Hvilke voksne er med?</legend>${s.voksne.map((v, i) => `<div class="person"><input data-voksen="${i}" value="${esc(v)}" maxlength="20" placeholder="Fx mor, far eller et navn" aria-label="Voksen ${i + 1}, navn" autocomplete="off"></div>`).join('')}
+      ${s.voksne.length < 4 ? '<button type="button" class="plus" data-plus="voksne">+ En voksen mere</button>' : ''}</fieldset>
+      <p class="lille">Det, I skriver, bliver på jeres egen enhed. Vi kan ikke se det.</p>`,
+    vagt: t => `${hvemMaerke(t)}<h1 tabindex="-1">Byg jeres skærmvagt</h1><p class="intro">Den passer på aftalen. Tryk for at skifte.</p>
+      <div class="figur stor" id="vagten">${tegn(s.vagt)}</div>
+      <div class="dele">${Object.entries(DELE).map(([k, [navn]]) => `<button type="button" data-del="${k}">${navn}</button>`).join('')}<button type="button" class="tilf" data-tilf>Overrask mig</button></div>
+      <label class="navn">Hvad hedder den?<input data-vagtnavn value="${esc(s.vagt.navn)}" maxlength="18" placeholder="Fx Blinke eller Bøvsbox" autocomplete="off"></label>`,
+    skriv: () => `<div class="figur">${tegn(s.vagt, { ting: 'blyant' })}</div><h1 tabindex="-1">Skriv under</h1><p class="intro">Brug en finger. En krusedulle eller en tegning gælder også.</p>
+      ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="200" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
+      <fieldset><legend>Hvornår ser vi på aftalen igen?</legend><div class="valgene">${IGEN.map(x => knap(`data-en="igen" data-v="${esc(x)}"`, x, s.valg.igen === x)).join('')}</div></fieldset>`,
+    faerdig: () => `<div class="figur hop">${tegn(s.vagt)}</div><h1 tabindex="-1">Sådan! Aftalen er klar</h1><p class="intro">${s.vagt.navn.trim() ? esc(s.vagt.navn.trim()) : 'Skærmvagten'} passer på den nu. Hæng den op, hvor alle kan se den.</p>
+      <div class="slut"><button type="button" class="frem" data-print>Print aftalen</button><button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button>${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}</div>
+      <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun dette billede bliver delt. Navne, svar og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del billedet</button></div></section>
+      <button type="button" class="plus" data-forfra>Slet og begynd forfra</button>`,
+  };
+  const IGEN = ['Om 2 uger', 'Om 1 måned', 'I næste ferie', 'Ved næste fødselsdag'];
+
+  const PAAMIND = { 'Om 2 uger': d => d.setDate(d.getDate() + 14), 'Om 1 måned': d => d.setMonth(d.getMonth() + 1) };
+  const hent = (blob, navn) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = navn; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  // En heldagsaftale til familiens egen kalender. Ingen navne i filen.
+  const kalender = () => {
+    const d = new Date(); PAAMIND[s.valg.igen](d);
+    const dag = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}`, slut = new Date(d); slut.setDate(slut.getDate() + 1);
+    hent(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//skaermtjek.dk//Skaermaftale//DA', 'BEGIN:VEVENT', `UID:${Date.now()}@skaermtjek.dk`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${dag(d)}`, `DTEND;VALUE=DATE:${dag(slut)}`, 'SUMMARY:Se på skærmaftalen igen', 'DESCRIPTION:Passer aftalen stadig? Lav den om på skaermtjek.dk', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' }), 'skaermaftale.ics');
+  };
+  // Billedet til deling tegnes forfra og får kun vagtens udseende med: aldrig navne (heller ikke vagtens), svar eller underskrifter.
+  let delfil = null;
+  const delbillede = async () => {
+    delfil = null;
+    const c = document.createElement('canvas'), x = c.getContext('2d'), v = { ...s.vagt, navn: '' }; c.width = 1080; c.height = 1350;
+    const svg = new Image(); svg.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tegn(v).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="738" '))}`;
+    await Promise.all([svg.decode(), document.fonts.load('800 100px "Bricolage Grotesque"')]);
+    x.fillStyle = { sol: '#A9D8C8', mint: '#F6C552' }[v.farve] || '#F6C552'; x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = '#1E2A24'; x.textAlign = 'center'; x.font = '800 104px "Bricolage Grotesque"';
+    x.fillText('Vi har lavet vores', 540, 210); x.fillText('egen skærmaftale', 540, 318);
+    x.drawImage(svg, 180, 440, 780, 738);
+    x.font = '800 50px "Bricolage Grotesque"'; x.fillText('skaermtjek.dk', 540, 1270);
+    const b = await new Promise(f => c.toBlob(f, 'image/png')); if (!el('delbillede')) return;
+    delfil = new File([b], 'vores-skaermvagt.png', { type: 'image/png' }); el('delbillede').src = URL.createObjectURL(b);
+  };
+
+  const spoerg = t => {
+    const egne = s.egne[t.k] || [], v = s.valg[t.k] || [];
+    return `<div class="figur" id="vagten">${tegn(s.vagt, { ting: t.ting, sover: t.k === 'stop' && v.length > 0 })}</div>${hvemMaerke(t)}
+      <h1 tabindex="-1">${t.q}</h1>${t.under ? `<p class="intro">${t.under}</p>` : ''}
+      ${t.k === 'hvad' ? `<fieldset><legend>Mine favoritter</legend>${s.fav.map((f, i) => `<input data-fav="${i}" value="${esc(f)}" maxlength="40" placeholder="${['Fx en film', 'Fx et spil', 'Fx en serie'][i]}" aria-label="Favorit ${i + 1}" autocomplete="off">`).join('')}<p class="lille"><a href="/#/soeg" target="_blank" rel="noopener">Slå dem op på skærmtjek</a>, og se, hvilken alder de er til.</p></fieldset>` : ''}
+      ${t.grupper ? t.grupper.map(([k, navn]) => `<fieldset><legend>${navn}</legend><div class="valgene">${TID.map(x => knap(`data-en="${k}" data-v="${esc(x)}"`, x, s.valg[k] === x)).join('')}</div></fieldset>`).join('')
+        : `<div class="valgene">${t.valg.map((x, i) => knap(`data-valg="${i}"`, stor(tekst(x)), v.includes(i))).join('')}${egne.map(x => knap(`data-egen="${esc(x)}"`, stor(x), v.includes(x))).join('')}</div>
+      <form class="egen"><input maxlength="60" placeholder="Jeres egen idé" aria-label="Jeres egen idé" autocomplete="off"><button>Tilføj</button></form>`}
+      ${t.raad ? `<p class="raad">${t.raad()}</p>` : ''}`;
+  };
+
+  // Aftalen på papir. Tomme felter får streger, så familien kan skrive i hånden.
+  const papir = tom => {
+    const streger = n => '<i class="streg"></i>'.repeat(n);
+    const liste = xs => xs.length && !tom ? `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : streger(3);
+    const felt = (h, inde, kl = '') => `<div class="felt ${kl}"><h3>${h}</h3>${inde}</div>`;
+    const af = k => TRIN.find(t => t.k === k), punkt = k => felt(af(k).papir, liste(valgte(af(k))), k);
+    const tid = (k, n) => `<p>${n}: ${s.valg[k] && !tom ? `<b>${esc(s.valg[k])}</b>` : '<i class="kort"></i>'}</p>`;
+    const fav = s.fav.map(f => f.trim()).filter(Boolean), folk = tom ? ['', '', '', ''] : [...boern(), ...voksne()];
+    const dato = new Date().toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' });
+    // Mange valg eller mange navne: mindre skrift, så aftalen stadig kan være på ét ark.
+    const punkter = TRIN.reduce((n, t) => n + (t.papir ? valgte(t).reduce((m, x) => m + (x.length > 34 ? 2 : 1), 0) : 0), 0) + (folk.length > 4 ? 6 : 0);
+    el('papir').innerHTML = `<div class="ark${tom || punkter < 32 ? '' : punkter < 42 ? ' mange' : ' mange flest'}"><header><div><h2>Vores skærmaftale</h2><p>${tom || !boern().length ? 'Mellem <i class="kort lang"></i>' : `Mellem ${esc(og([...boern(), ...voksne()]))}`}</p></div>
+      <figure>${tegn(s.vagt, { tom })}<figcaption>${s.vagt.navn.trim() && !tom ? `${esc(s.vagt.navn.trim())} passer på aftalen` : 'Jeg hedder <i class="kort"></i>'}</figcaption></figure></header>
+      <div class="felter">${punkt('hvornaar')}${felt('Så længe om dagen', tid('hverdag', 'Hverdag') + tid('weekend', 'Weekend'), 'tid')}${punkt('fri')}${felt('Vores favoritter', liste(fav), 'fav')}${punkt('hvad')}${punkt('stop')}${punkt('voksen')}${punkt('glem')}</div>
+      <p class="altid">Ser eller hører vi noget, der føles forkert, siger vi det altid til en voksen.</p>
+      <div class="navne">${(folk.length ? folk : ['', '', '']).map((n, i) => `<div>${s.tegning[n] && !tom ? `<img src="${s.tegning[n]}" alt="">` : ''}<span>${esc(n) || '&nbsp;'}</span></div>`).join('')}</div>
+      <footer><span>Dato: ${tom ? '<i class="kort"></i>' : dato}</span><span>Vi ser på den igen: ${s.valg.igen && !tom ? esc(s.valg.igen.toLowerCase()) : '<i class="kort"></i>'}</span><span>skaermtjek.dk</span></footer></div>`;
+  };
+
+  const vis = (fokus = true) => {
+    const t = TRIN[s.trin];
+    document.documentElement.style.setProperty('--trin', t.farve); document.body.dataset.trin = t.k;
+    el('prikker').innerHTML = s.trin && s.trin < TRIN.length - 1 ? `<span role="img" aria-label="Trin ${s.trin} af ${TRIN.length - 2}">${TRIN.slice(1, -1).map((_, i) => `<i class="${i < s.trin ? 'naaet' : ''}"></i>`).join('')}</span>` : '';
+    el('trin').innerHTML = `<div class="kort-trin">${(SIDER[t.k] || spoerg)(t)}</div>
+      <div class="bund">${s.trin ? '<button type="button" class="tilbage" data-gaa="-1">Tilbage</button>' : ''}${s.trin < TRIN.length - 1 ? `<button type="button" class="frem" data-gaa="1">${s.trin === 0 ? 'Begynd' : t.k === 'skriv' ? 'Se aftalen' : 'Næste'}</button>` : ''}</div>`;
+    if (t.k === 'skriv') underskrifter();
+    if (t.k === 'faerdig') delbillede();
+    papir(); gem();
+    if (fokus) { scrollTo(0, 0); document.querySelector('#trin h1').focus({ preventScroll: true }); }
+  };
+  const nyVagt = o => { el('vagten').innerHTML = tegn(s.vagt, o); el('vagten').classList.remove('hop'); void el('vagten').offsetWidth; el('vagten').classList.add('hop'); };
+
+  function underskrifter() {
+    const folk = [...boern(), ...voksne()];
+    document.querySelectorAll('canvas[data-under]').forEach(c => {
+      const n = folk[c.dataset.under], x = c.getContext('2d'); let nede = false;
+      Object.assign(x, { lineWidth: 7, lineCap: 'round', lineJoin: 'round', strokeStyle: '#1E2A24' });
+      if (s.tegning[n]) { const b = new Image(); b.onload = () => x.drawImage(b, 0, 0); b.src = s.tegning[n]; }
+      const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+      c.onpointerdown = e => { nede = true; c.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...pos(e)); x.lineTo(...pos(e)); x.stroke(); e.preventDefault(); };
+      c.onpointermove = e => { if (nede) { x.lineTo(...pos(e)); x.stroke(); } };
+      c.onpointerup = c.onpointercancel = () => { if (!nede) return; nede = false; s.tegning[n] = c.toDataURL(); papir(); gem(); };
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset, t = TRIN[s.trin];
+    if (d.gaa) { s.trin += +d.gaa; vis(); }
+    else if (d.plus) { s[d.plus].push(d.plus === 'boern' ? { n: '', a: '' } : ''); vis(false); [...document.querySelectorAll(d.plus === 'boern' ? '[data-barn]' : '[data-voksen]')].at(-1).focus(); }
+    else if (d.del) { const xs = DELE[d.del][1]; s.vagt[d.del] = xs[(xs.indexOf(s.vagt[d.del]) + 1) % xs.length]; nyVagt(); papir(); gem(); }
+    else if ('tilf' in d) { for (const [k, [, xs]] of Object.entries(DELE)) s.vagt[k] = xs[Math.floor(Math.random() * xs.length)]; nyVagt(); papir(); gem(); }
+    else if (d.valg || d.egen) {
+      const v = s.valg[t.k] ||= [], x = d.valg ? +d.valg : d.egen, i = v.indexOf(x);
+      if (i < 0) v.push(x); else v.splice(i, 1);
+      b.setAttribute('aria-pressed', i < 0); nyVagt({ ting: t.ting, sover: t.k === 'stop' && v.length > 0 }); papir(); gem();
+    }
+    else if (d.en) { s.valg[d.en] = s.valg[d.en] === d.v ? '' : d.v; document.querySelectorAll(`[data-en="${d.en}"]`).forEach(k => k.setAttribute('aria-pressed', k.dataset.v === s.valg[d.en])); if (el('vagten')) nyVagt({ ting: t.ting }); papir(); gem(); }
+    else if (d.ryd) { const c = document.querySelector(`[data-under="${d.ryd}"]`); c.getContext('2d').clearRect(0, 0, c.width, c.height); delete s.tegning[[...boern(), ...voksne()][d.ryd]]; papir(); gem(); }
+    else if ('print' in d) { papir(d.print === 'tom'); print(); }
+    else if ('kalender' in d) kalender();
+    else if ('delbillede' in d) { if (!delfil) return; if (navigator.canShare?.({ files: [delfil] })) navigator.share({ files: [delfil] }).catch(() => {}); else hent(delfil, delfil.name); }
+    else if ('forfra' in d) { if (d.forfra) { s = ny(); vis(); } else { b.dataset.forfra = '1'; b.textContent = 'Tryk igen for at slette aftalen'; } }
+  });
+  addEventListener('afterprint', () => papir());
+  document.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target.querySelector('input'), x = f.value.trim(), k = TRIN[s.trin].k; if (!x) return;
+    if (!(s.egne[k] ||= []).includes(x)) { s.egne[k].push(x); (s.valg[k] ||= []).push(x); }
+    vis(false); document.querySelector('.egen input').focus();
+  });
+  document.addEventListener('input', e => {
+    const d = e.target.dataset, v = e.target.value;
+    if (d.barn) s.boern[d.barn].n = v; else if (d.alder) s.boern[d.alder].a = v; else if (d.voksen) s.voksne[d.voksen] = v;
+    else if (d.fav) s.fav[d.fav] = v; else if ('vagtnavn' in d) s.vagt.navn = v; else return;
+    papir(); gem();
+  });
+  vis(false);
+})();
