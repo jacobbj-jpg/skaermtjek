@@ -363,13 +363,15 @@ const isFamilie = it => (it.g || []).includes('Familie');
 // Julehylden vises 15/11-26/12 og er væk fra 27/12 (PO 1/1-2027).
 const isJulNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1115 && md <= 1226; };
 const isEfterJul = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1227 || md <= 131; };
-const JUL = /(^|[^a-zæøå])jul(?!i)/i;
+const JUL = /(^|[^a-zæøå])jul(?!i|es(?![a-zæøå]))/i; // ikke juli, Julie eller Jules
 const erJul = it => JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '');
 // Uden for julen: titler med jul i navnet vises ikke på forsidens hylder (de findes stadig i søgning og under "Se alle").
 // DR har julens programmer forrest et stykke ind i januar, så i Aktuelt på DR tæller beskrivelsen også med til og med 31/1.
-const julVaek = (it, k) => !isJulNu() && (JUL.test(it.t) || (k === 'aktuelt' && isEfterJul() && erJul(it)));
+// Film og serier tæller også med, når resuméet handler om jul (fx Elf og Polar-ekspressen). Nævner det også påske, er det ikke en julefilm (De eventyrlige vogtere).
+const julFilm = it => (it.k === 'film' || it.k === 'serie') && JUL.test(it.s || '') && !/påske/i.test(it.s);
+const julVaek = (it, k) => !isJulNu() && (JUL.test(it.t) || julFilm(it) || (k === 'aktuelt' && isEfterJul() && erJul(it)));
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
-// Kom godt i gang: kendte, alderssvarende titler uden tydelige punkter. Blandet, så hver slags er repræsenteret.
+// Kom godt i gang: kendte titler, hvis aldersmærke passer. De kan godt have et gult felt (lidt uhygge, køb), så teksten må ikke love noget andet. Blandet, så hver slags er repræsenteret.
 function startList(age) {
   // Kun titler med grøn dom for alderen: intet "Se sammen med" (fx Biler, som nabolandene mærker højere) i en liste, der skal være let at starte på.
   const ok = it => it.k !== 'kanal' && fits(it, age) && verdict(it, age).icon === '✓' && !(it.k === 'app' && it.kb === true && age <= 6) && (eff(it) ?? 0) >= Math.min(age - 4, 6);
@@ -403,12 +405,13 @@ const THEMES = {
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
-  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler til ${age} år uden tydelige forbehold.`, note: age => `Kendte film, serier, apps og spil, der passer til ${age} år uden tydelige opmærksomhedspunkter.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
+  start: { name: 'Kom godt i gang', title: age => `Kom godt i gang: ${age} år`, badge: ['var(--coral)', '#fff', '◆'], kort: age => `Kendte titler, hvis aldersmærke passer til ${age} år.`, note: age => `Kendte film, serier, apps og spil, hvis aldersmærke passer til ${age} år. Kortet viser, hvis der er noget at være opmærksom på.${age <= 5 ? ' Rolige titler og apps lavet til alderen står først.' : ''} Apps uden køb går forud for apps med køb.`,
     all: age => startList(age) },
   naeste: { name: 'Klar til næste alder', title: age => `Når barnet bliver ${age + 1}`, badge: ['var(--green)', '#fff', '↗'], on: () => getAge() < MAX_AGE, note: age => `Det her bliver tilladt ved ${age + 1} år ifølge den officielle mærkning. Godt at kende, før ønskerne kommer.`,
     all: age => DB.items.filter(it => it.k !== 'kanal' && !voksen(it, age + 1) && eff(it) === age + 1 && fits(it, age + 1) && (it.k !== 'app' || eff(it) >= 9)).sort((a,b) => (b.pop || 0) - (a.pop || 0)) },
   nyt: { name: 'Nyt denne måned', badge: ['var(--sun)', '#1E2A24', '★'],
-    all: age => { const t0 = Math.min(...DB.items.map(it => +new Date(it.nu || 0)).filter(Boolean)) + 864e5, since = Date.now() - 31 * 864e5;
+    // Kataloget blev bygget op 13.-15/12-2026. De titler er ikke nye.
+    all: age => { const t0 = Date.parse('2026-12-16'), since = Date.now() - 31 * 864e5;
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
 };
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
