@@ -79,8 +79,10 @@
       ${[...boern(), ...voksne()].map((n, i) => `<div class="under"><b>${esc(n)}</b><canvas data-under="${i}" width="640" height="200" role="img" aria-label="Felt til underskrift fra ${esc(n)}. Kan også skrives i hånden på papiret."></canvas><button type="button" class="ryd" data-ryd="${i}">Prøv igen</button></div>`).join('') || '<p class="intro">I har ikke skrevet navne på. Så kan I skrive under i hånden på papiret.</p>'}
       <fieldset><legend>Hvornår ser vi på aftalen igen?</legend><div class="valgene">${IGEN.map(x => knap(`data-en="igen" data-v="${esc(x)}"`, x, s.valg.igen === x)).join('')}</div></fieldset>`,
     faerdig: () => `<div class="figur hop">${tegn(s.vagt)}</div><h1 tabindex="-1">Sådan! Aftalen er klar</h1><p class="intro">${s.vagt.navn.trim() ? esc(s.vagt.navn.trim()) : 'Skærmvagten'} passer på den nu. Hæng den op, hvor alle kan se den.</p>
-      <div class="slut"><button type="button" class="frem" data-print>Print aftalen</button><button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button>${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}</div>
-      <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun dette billede bliver delt. Navne, svar og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del billedet</button></div></section>
+      <div class="slut"><button type="button" class="frem" data-send>Send aftalen (pdf)</button><p class="lille">Hele aftalen med navne, svar og underskrifter. Send den til jer selv, fx på mail.</p>
+        <button type="button" class="tilbage" data-print>Print aftalen</button><button type="button" class="tilbage" data-print="tom">Print en tom til at tegne på</button>
+        ${PAAMIND[s.valg.igen] ? '<button type="button" class="tilbage" data-kalender>Husk os på at se på den igen</button>' : ''}</div>
+      <section class="del"><h2>Vis jeres skærmvagt frem</h2><img id="delbillede" alt="Billede med jeres skærmvagt og teksten: Vi har lavet vores egen skærmaftale" width="1080" height="1350"><div><p>Kun billedet her, fx til sociale medier. Aftalen, navne og underskrifter er ikke med.</p><button type="button" class="tilbage" data-delbillede>Del kun billedet</button></div></section>
       <button type="button" class="plus" data-forfra>Slet og begynd forfra</button>`,
   };
   const IGEN = ['Om 2 uger', 'Om 1 måned', 'I næste ferie', 'Ved næste fødselsdag'];
@@ -94,11 +96,16 @@
     hent(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//skaermtjek.dk//Skaermaftale//DA', 'BEGIN:VEVENT', `UID:${Date.now()}@skaermtjek.dk`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${dag(d)}`, `DTEND;VALUE=DATE:${dag(slut)}`, 'SUMMARY:Se på skærmaftalen igen', 'DESCRIPTION:Passer aftalen stadig? Lav den om på skaermtjek.dk', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' }), 'skaermaftale.ics');
   };
   // Billedet til deling tegnes forfra og får kun vagtens udseende med: aldrig navne (heller ikke vagtens), svar eller underskrifter.
+  const svgUrl = v => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tegn(v).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="738" '))}`;
+  // Telefonens delemenu, ellers hentes filen. Filerne laves på forhånd, for Safari kræver, at der deles med det samme, der trykkes.
+  const del = f => { if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') hent(f, f.name); }); else hent(f, f.name); };
+  let pdffil = null;
+  const lavPdf = async () => { pdffil = null; pdffil = new File([await aftalePdf(el('papir').querySelector('.ark'), svgUrl(s.vagt))], 'vores-skaermaftale.pdf', { type: 'application/pdf' }); return pdffil; };
   let delfil = null;
   const delbillede = async () => {
     delfil = null;
     const c = document.createElement('canvas'), x = c.getContext('2d'), v = { ...s.vagt, navn: '' }; c.width = 1080; c.height = 1350;
-    const svg = new Image(); svg.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tegn(v).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="738" '))}`;
+    const svg = new Image(); svg.src = svgUrl(v);
     await Promise.all([svg.decode(), document.fonts.load('800 100px "Bricolage Grotesque"')]);
     x.fillStyle = { sol: '#A9D8C8', mint: '#F6C552' }[v.farve] || '#F6C552'; x.fillRect(0, 0, 1080, 1350);
     x.fillStyle = '#1E2A24'; x.textAlign = 'center'; x.font = '800 104px "Bricolage Grotesque"';
@@ -157,8 +164,8 @@
     el('trin').innerHTML = `<div class="kort-trin">${(SIDER[t.k] || spoerg)(t)}</div>
       <div class="bund">${s.trin ? '<button type="button" class="tilbage" data-gaa="-1">Tilbage</button>' : ''}${s.trin < TRIN.length - 1 ? `<button type="button" class="frem" data-gaa="1">${s.trin === 0 ? 'Begynd' : t.k === 'skriv' ? 'Se aftalen' : 'Næste'}</button>` : ''}</div>`;
     if (t.k === 'skriv') underskrifter();
-    if (t.k === 'faerdig') delbillede();
     papir(); gem();
+    if (t.k === 'faerdig') { delbillede(); lavPdf(); }
     if (fokus) { scrollTo(0, 0); document.querySelector('#trin h1').focus({ preventScroll: true }); }
   };
   const nyVagt = o => { el('vagten').innerHTML = tegn(s.vagt, o); el('vagten').classList.remove('hop'); void el('vagten').offsetWidth; el('vagten').classList.add('hop'); };
@@ -194,7 +201,8 @@
     else if (d.ryd) { const c = document.querySelector(`[data-under="${d.ryd}"]`); c.getContext('2d').clearRect(0, 0, c.width, c.height); delete s.tegning[[...boern(), ...voksne()][d.ryd]]; papir(); gem(); }
     else if ('print' in d) { papir(d.print === 'tom'); print(); }
     else if ('kalender' in d) kalender();
-    else if ('delbillede' in d) { if (!delfil) return; if (navigator.canShare?.({ files: [delfil] })) navigator.share({ files: [delfil] }).catch(() => {}); else hent(delfil, delfil.name); }
+    else if ('delbillede' in d) { if (delfil) del(delfil); }
+    else if ('send' in d) { if (pdffil) del(pdffil); else lavPdf().then(del); }
     else if ('forfra' in d) { if (d.forfra) { s = ny(); vis(); } else { b.dataset.forfra = '1'; b.textContent = 'Tryk igen for at slette aftalen'; } }
   });
   addEventListener('afterprint', () => papir());
