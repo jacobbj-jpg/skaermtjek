@@ -177,7 +177,7 @@ function tileBadge(it) { const sv = shortV(it); if (sv.c === 'ok') return soonGo
 // Køb i appen står på kortet (PO 31/12), når App Store oplyser det.
 const koebLinje = it => it.kb === true ? '<span>Køb i appen</span>' : '';
 const tile = it => { const tb = tileBadge(it); return `<a class="tile" href="${href(it)}">${art(it)}${tb ? `<em class="age ${tb.c}">${esc(tb.t)}</em>` : ''}</div><b>${esc(navn(it))}</b><span>${esc(tagline(it))}</span>${koebLinje(it)}</a>`; };
-const li = it => { const sv = shortV(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tagline(it))}</span>${koebLinje(it)}</div></a>`; };
+const li = it => { const sv = shortV(it), tg = tagline(it); return `<a class="li" href="${href(it)}">${art(it)}</div><div><b>${esc(navn(it))}</b>${kidsOn() ? kidPills(it) : `<span class="vpill ${sv.c}">${esc(sv.t)}</span>`}<span>${esc(tg)}</span>${tg ? koebLinje(it).replace('<span>', '<span> · ') : koebLinje(it)}</div></a>`; };
 // Kanalens øvre alder på titelsiden, med kilde (kanaler.js).
 const kanalRow = it => { const [m, g, k, u] = KANALER[it.sl], l = u || (it.pl || []).find(p => p.p === 'youtube')?.url; return `<span class="muted">Mest til børn op til ${m} år: ${esc(g)} · Skærmtjeks vurdering ud fra ${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(k)}</a>` : esc(k)}</span>`; };
 // Hylde: én række. Er alle billeder ikoner (apps, kanaler), er kortene lavere.
