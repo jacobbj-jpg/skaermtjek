@@ -38,6 +38,7 @@ globalThis.SVAERHED = {
   "cut-the-rope-physics-puzzle": [2,"425 gådebaner, der bliver sværere undervejs","App Store","https://apps.apple.com/dk/app/cut-the-rope-physics-puzzle/id1024506959"],
   "angry-birds-2": [2,"Sigt og skyd · Vælg den rigtige fugl","App Store","https://apps.apple.com/dk/app/angry-birds-2/id880047117"],
   "super-mario-run": [2,"Tryk på det rigtige tidspunkt for at hoppe","App Store","https://apps.apple.com/dk/app/super-mario-run/id1145275343"],
+  "klokko-learn-to-tell-time": [2,"Lær klokken i tre niveauer · Opgaver kan læses højt","App Store","https://apps.apple.com/dk/app/klokko-learn-to-tell-time/id6756516253"],
   "talking-tom-gold-run": [2,"Hurtigt løb med forhindringer","App Store","https://apps.apple.com/dk/app/talking-tom-gold-run/id1089336971"],
   "sonic-dash-run": [2,"Hurtigt løb med forhindringer og bosser","App Store","https://apps.apple.com/dk/app/sonic-dash-run/id582654048"],
   "magic-tiles-3-piano-game": [2,"Ram fliserne i takt til musikken","App Store","https://apps.apple.com/dk/app/magic-tiles-3-piano-game/id1443446174"],
@@ -102,4 +103,6 @@ globalThis.SVAERHED = {
   "procreate-pocket": [3,"Tegneprogram med lag og hundredvis af pensler · Ikke på dansk","App Store","https://apps.apple.com/dk/app/procreate-pocket/id916366645"],
   "bluey-s-quest-for-the-gold-pen": [2,"Gåder og skjulte skatte · Ikke på dansk","Steam","https://store.steampowered.com/app/4127530/"],
   "tomodachi-life-living-the-dream": [2,"Lav figurer og indret en ø · Ikke på dansk","Nintendo","https://ec.nintendo.com/AU/en/titles/70010000116664"],
+  "just-dance-decades-of-hits": [2,"Dans efter trinene på skærmen","PEGI","https://pegi.info/search-pegi?q=Just%20Dance%20Decades%20of%20Hits"],
+  "football-manager-27": [3,"Styr transfers, træning, hold og taktik i et fodboldhold","PEGI","https://pegi.info/search-pegi?q=Football%20Manager%2027"],
 };
