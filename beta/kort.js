@@ -191,7 +191,7 @@
   const hent = it => it.lt ? loadDetail(it) : Promise.resolve();
   app.addEventListener('click', ev => {
     const a = ev.target.closest(TRYK); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-    if (!a.matches('.nkort') && !location.hash.startsWith('#/liste')) return; // søgning og huskeliste går til titelsiden som før
+    if (!a.matches('.nkort') && !a.closest('[data-kort]')) return; // søgning og huskeliste går til titelsiden som før
     const id = idAf(a), it = id && DB.alle.find(x => x.id === id); if (!it) return;
     ev.preventDefault(); ev.stopPropagation(); if (a.dataset.henter) return; a.dataset.henter = '1';
     // Kan detaljerne ikke hentes (fx uden net), går vi til titelsiden, som selv viser "Prøv igen".
