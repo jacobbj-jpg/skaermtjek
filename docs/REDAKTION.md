@@ -18,6 +18,23 @@ Besluttet 29. december 2026. Ejeren har overladt valget af strategi til Claude: 
 2. **Tilføj det, der mangler,** de mest kendte først. Mindst fem titler om ugen, når der er fem, som kan dokumenteres. Spring reklamespil, kasinospil og voksenapps over.
 3. **Mangler en vurdering?** Trin 4 og 5 i samme fil. Spil og apps til børn under 7 år skal også have en sværhedsgrad i `beta/svaerhed.js`; `scripts/roegtest.mjs` nævner dem, der mangler.
 4. **Stikprøve:** Læs ti titler, der vises til børn på 2-6 år, som en forælder ville. Passer alder, tekst og sværhedsgrad til hinanden og til kilden? Skift aldersgruppe og type fra uge til uge.
+5. **Temaer:** Se i temakalenderen nedenfor, om et tema starter eller slutter inden næste fredag.
+   - *Før start:* Er datoerne rigtige i år? Er der mindst fire titler til 3, 7 og 12 år, og kan de stadig ses? Passer titlerne til temaet? Mangler der kendte titler, tilføjes de samme uge.
+   - *Efter slut:* Åbn forsiden for 4 og 12 år, og se, at hylden er væk, og at temaets titler ikke dukker op på andre hylder.
+
+### Temakalender
+
+Hylderne tænder og slukker selv efter datoen (`SEASONS` og `THEMES` i `beta/app.js`), og der vises højst én ad gangen. Det kræver ingen udgivelse.
+
+| Tema | Vises | I 2027 | Tjek titler fredag |
+|---|---|---|---|
+| Vinterferie | uge 7 og 8 | 15.-28. februar | 12. februar |
+| Påske | fra en uge før påskedag til 2. påskedag | 21.-29. marts | 19. marts |
+| Sommerferie | 27. juni-9. august | samme | 25. juni |
+| Efterårsferie og halloween | uge 42 og 25.-31. oktober | 18.-24. og 25.-31. oktober | 15. oktober |
+| Jul | 15. november-26. december | samme | 12. november |
+
+Uden for julen vises titler med jul i navnet ikke på forsidens hylder. De kan stadig findes i søgning og i listerne.
 
 ## Hver måned (den 8., efter dataindsamlingen og før udgivelsen den 10.)
 
@@ -45,6 +62,7 @@ Derefter resumé (`v2.r2_set`), `v2.qa_run()`, `v2-billeder` og `export-site`. E
 
 ## Erfaringer
 
+- **1/1-2027:** Julehylden stod til og med 6. januar. Ejeren så den 1. januar og syntes, den burde være væk. Den slutter nu den 26. december. Et tema skal hellere slutte en dag for tidligt end en uge for sent.
 - **29/12-2026:** Percy Jackson og olymperne stod som "for alle". Uden dansk mærke, og når kun to nabolande har mærket, bruger `v2.nordisk_alder` det laveste (Finland "alle"), selv om Norge og det meste af Europa siger 12. Rettet for titlen, og trin 4 finder nu den slags.
 - PEGI's søgning finder nogle spil bedre på et kort navn ("Modern Warfare" og ikke "Call of Duty: Modern Warfare 4"). Prøv det, før et spil markeres som ikke fundet.
 - PEGI's forside viser de spil, der søges mest på. De følger med i hvert svar og er et godt tegn på, hvad der er populært.
