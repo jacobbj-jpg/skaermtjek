@@ -360,11 +360,14 @@ const isEfteraarNu = () => { const t = today0(); return (isoUge(t) === 42 && t.g
 const isSommerNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 627 && md <= 809; };
 const SEASONS = ['jul', 'vinter', 'paaske', 'efteraar', 'sommer'];
 const isFamilie = it => (it.g || []).includes('Familie');
-const isJulNu = () => { const now = new Date(), m = now.getMonth(), dd = now.getDate(); return (m === 10 && dd >= 15) || m === 11 || (m === 0 && dd <= 6); };
-// Fra 27/12 er julen ved at være ovre (PO 29/12): julehylden rykker ned, og Aktuelt på DR står øverst. Efter 6/1 er den helt væk.
-const isEfterJul = () => { const t = today0(); return (t.getMonth() === 11 && t.getDate() >= 27) || (t.getMonth() === 0 && t.getDate() <= 6); };
+// Julehylden vises 15/11-26/12 og er væk fra 27/12 (PO 1/1-2027).
+const isJulNu = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1115 && md <= 1226; };
+const isEfterJul = () => { const t = today0(), md = (t.getMonth() + 1) * 100 + t.getDate(); return md >= 1227 || md <= 131; };
 const JUL = /(^|[^a-zæøå])jul(?!i)/i;
 const erJul = it => JUL.test(it.t) || JUL.test(it.d || '') || JUL.test(it.s || '');
+// Uden for julen: titler med jul i navnet vises ikke på forsidens hylder (de findes stadig i søgning og under "Se alle").
+// DR har julens programmer forrest et stykke ind i januar, så i Aktuelt på DR tæller beskrivelsen også med til og med 31/1.
+const julVaek = (it, k) => !isJulNu() && (JUL.test(it.t) || (k === 'aktuelt' && isEfterJul() && erJul(it)));
 const kal = it => /julekalender/i.test((it.d || '') + ' ' + (it.s || '')) ? 1 : 0;
 // Kom godt i gang: kendte, alderssvarende titler uden tydelige punkter. Blandet, så hver slags er repræsenteret.
 function startList(age) {
@@ -440,11 +443,11 @@ function spoergerShelf(age) {
   const items = spoergerList(age).slice(0, 15); if (items.length < 4) return '';
   return `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:#E4E0D8;color:#1E2A24;font-weight:800;font-size:15px">?</span><h2 class="display">${spoergerNavn(age)}</h2><a href="/#/liste/spoerger">Se alle</a></div><p class="muted" style="margin:-4px 20px 10px;font-size:14px;line-height:1.45">Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken. Læs også <a href="/viden/sociale-medier/">Sociale medier og alder</a> og <a href="/viden/online/">Spil og chat med andre</a>.</p>${rail(items, spoergerTile)}</section>`;
 }
-// Sæsonhylden øverst; er der ingen sæson, eller er julen ovre, står Aktuelt på DR på dens plads (PO 29/12).
+// Sæsonhylden øverst; er der ingen sæson, står Aktuelt på DR på dens plads (PO 29/12).
 function shelfOrder(age) {
   const o = basisOrder(age), i = o.indexOf('saeson');
-  if (SEASONS.some(k => THEMES[k].on()) && !isEfterJul()) return o;
-  const ud = o.filter(k => k !== 'saeson' && k !== 'aktuelt'); ud.splice(i, 0, 'aktuelt'); ud.splice(ud.indexOf('viden'), 0, 'saeson');
+  if (SEASONS.some(k => THEMES[k].on())) return o;
+  const ud = o.filter(k => k !== 'saeson' && k !== 'aktuelt'); ud.splice(i, 0, 'aktuelt');
   return ud;
 }
 function basisOrder(age) {
@@ -462,11 +465,11 @@ function home() {
   const html = {}, used = new Set();
   for (const k of [...SEASONS, 'sammen', 'aktuelt', 'start', 'naeste', 'nyt']) {
     const T = THEMES[k], sz = SEASONS.includes(k); if (T.on && !T.on()) continue; if ((k === 'start' || k === 'naeste') && (first || bothAge())) continue; if (sz && html.saeson) continue;
-    const items = byGodt(T.all(age)).filter(it => !(k === 'aktuelt' && (used.has(it.id) || (isEfterJul() && erJul(it))))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
+    const items = byGodt(T.all(age)).filter(it => !julVaek(it, k) && !(k === 'aktuelt' && used.has(it.id))).slice(0, sz || k === 'aktuelt' ? 15 : 12);
     if (sz) items.forEach(x => used.add(x.id));
     if (items.length >= 4) html[sz ? 'saeson' : k] = shelf(k, T.title ? T.title(age) : T.name, T.badge, items, T.kort ? T.kort(age) : typeof T.note === 'function' ? T.note(age) : T.note);
   }
-  for (const r of ROWS) { let items = sortBy(byGodt(picks(r.kinds, age))); if (r.key === 'spil') items = blandSpil(items); items = items.slice(0, 12);
+  for (const r of ROWS) { let items = sortBy(byGodt(picks(r.kinds, age))).filter(it => !julVaek(it)); if (r.key === 'spil') items = blandSpil(items); items = items.slice(0, 12);
     // Under 4 kanaler til alderen: ingen hylde (PO 31/12).
     if (items.length >= (r.key === 'kanaler' ? 4 : 1)) html[r.key] = bothAge() && r.key === 'spil' ? shelf(r.key, 'Spil, I kan spille sammen', [r.color, '#fff', r.icon], items, 'Kun spil mærket "Godt sammen", som passer til alle børnene.') : shelf(r.key, r.name, [r.color, '#fff', r.icon], items, r.note); }
   const guider = GUIDE.forside(guideHvem()); // tom, hvis guider.js ikke er hentet
