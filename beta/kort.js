@@ -4,7 +4,8 @@
   const TYPE = { film: 'Film', serie: 'Serie', app: 'App', spil: 'Spil', kanal: 'YouTube-kanal' };
   const TEKST = globalThis.KORTTEKST || {};
   const tid = m => m < 60 ? `${m} min.` : `${Math.floor(m / 60)} t.${m % 60 ? ` ${m % 60} min.` : ''}`;
-  const meta = it => [soonGone(it) ? 'Forsvinder snart' : '', TYPE[it.k], it.vm ? (it.k === 'serie' ? `afsnit på ${it.vm} min.` : tid(it.vm)) : (it.k === 'app' || it.k === 'spil') && it.pr ? (isFree(it) ? 'gratis at hente' : it.pr) : ''].filter(Boolean).join(' · ');
+  // kort: forsiden har kun plads til få ord ("Serie · 14 min.", "Film · 95 min.", "Spil · gratis"). Bagsiden siger det helt ud.
+  const meta = (it, kort) => [soonGone(it) ? 'Forsvinder snart' : '', TYPE[it.k], it.vm ? (it.k === 'serie' ? (kort ? `${it.vm} min.` : `afsnit på ${it.vm} min.`) : kort ? `${it.vm} min.` : tid(it.vm)) : (it.k === 'app' || it.k === 'spil') && it.pr ? (isFree(it) ? (kort ? 'gratis' : 'gratis at hente') : kort ? it.pr.replace(/,00(?= kr)/, '') : it.pr) : ''].filter(Boolean).join(' · ');
   const godt = it => (it.e?.situationer || [])[0] || POS[(it.p || [])[0]] || '';
   const hvor = it => { const p = (it.pl || [])[0]; return p ? svc(p.p) + (/gratis/.test(PLATFORM[p.p] || '') ? ' · gratis' : '') : ''; };
   const alder = it => { const r = range(it); if (r) return spaend(r); return /PEGI/i.test(it.as || '') ? `PEGI ${it.a}` : it.a == null ? '' : eff(it) === 0 ? 'Til alle' : `Fra ${eff(it)} år`; };
@@ -33,10 +34,18 @@
     if (!fund.length && v.icon === '♥') fund.push(age <= 5 && it.nm && it.nm[0] > age ? `Fra ${it.nm[0]} år i ${String(it.nm[1]).split(' ')[0]}` : /hjælp fra en voksen/.test(v.sub) ? 'Kræver voksenhjælp' : v.sub.length <= 19 ? v.sub : 'Se sammen først');
     // Dommen "!" fra app.js (App Stores alder er højere end barnets): det skal stå først, ellers viser kortet kun PEGI's lavere alder og kan blive grønt.
     if (v.icon === '!' && v.kort) fund.unshift(v.kort[0]);
-    if (fund.length) return { c: 'gul', ic: '!', t: fund.slice(0, 2).join(' · ') };
+    if (fund.length) { const t = fund.slice(0, 2).join(' · '); return { c: 'gul', ic: '!', k: t.replace('Køb eller reklamer', 'Køb/reklamer'), t }; }
     if (se && (w[0] == null || w[1] == null)) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: 'Uhygge og vold er ikke vurderet', m: 'Vi har ingen kilde, der siger noget om det. Det betyder ikke, at der ikke er noget.' };
     if (!se && w[3] == null) return { c: 'graa', ic: '?', k: 'Ikke vurderet', t: it.kb === false ? 'Reklamer er ikke vurderet' : 'Køb og reklamer er ikke vurderet', m: it.kb === false ? 'App Store siger, at der ikke er køb i appen. Vi har ingen oplysning om reklamer.' : 'Vi har ingen kilde, der siger noget om det.' };
     return se ? { c: 'groen', ic: '✓', k: 'Ingen uhygge/vold', t: 'Ingen kendt uhygge eller vold' } : { c: 'groen', ic: '✓', k: 'Ingen køb/reklamer', t: 'Ingen køb eller reklamer', m: (it.wg || [])[3] || '' };
+  }
+  // Bjælken på bagsiden har feltets farve og siger alder og forbehold samlet: "Fra 7 år · lidt uhygge og vold". Kilden til alderen står under.
+  // Siger dommen noget, feltet ikke rummer (vent, se sammen, to aldersmærker), står dommen i stedet.
+  const lille = t => /^[A-ZÆØÅ][a-zæøå]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  function bjaelke(it, f, v) {
+    const egen = !['✓', 'i'].includes(v.icon), vag = v.sub === 'Har tydelige opmærksomhedspunkter';
+    const [t, u] = egen ? [v.t, vag ? lille(f.t) : v.sub] : [it.a == null && !range(it) ? v.t : alder(it), lille(f.t)];
+    return `<div class="nv ${f.c}"><b>${esc(t)}</b>${u ? ` · ${esc(u)}` : ''}${egen || !v.sub ? '' : `<small>${esc(v.sub)}</small>`}</div>`;
   }
   const stor = u => String(u).replace(/\/\d+x\d+bb\.(jpg|png|webp)$/, '/600x600bb.$1').replace('/t/p/w1280/', '/t/p/w780/').replace('Width=960&Height=540', 'Width=640&Height=360');
   // Kun rigtige billeder fra kilden. Forsiden fyldes af plakaten (film/serier) eller af skærmbilleder fra App Store (apps/spil).
@@ -51,11 +60,11 @@
   // Ejeren 31/12-2026: "Ikke vurderet" vises ikke på forsiden. Det står på bagsiden under Tryghed.
   const forsideFelt = f => f.k === 'Ikke vurderet' ? '' : feltHtml(f);
   const feltHtml = f => `<span class="nfelt ${f.c}"><i aria-hidden="true">${f.ic}</i><span>${esc(f.k || f.t)}</span></span>`;
-  const VEND = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 01-15.5 6.2L3 16M3 21v-5h5"/></svg>';
+  const INFO = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 11v8M12 5v.01"/></svg>';
   const PIL = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg>`;
   // Forsiden på hylden: lille kort, så man ser flere ad gangen. Billede, alder, titel, type og feltet med forbeholdet.
-  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span><span class="nvend" aria-hidden="true">${VEND}</span>
-    <span class="ntxt"><b>${esc(navn(it))}</b><span class="nlin">${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<small>${esc(meta(it))}</small></span>${forsideFelt(felt(it, age))}</span></a>`;
+  const nytKort = age => it => `<a class="nkort" href="${href(it)}" data-nyt="${it.id}" >${forside(it)}<span class="nskyg"></span><span class="ninfo" aria-hidden="true">${INFO}</span>
+    <span class="ntxt"><b>${esc(navn(it))}</b><span class="nlin">${alder(it) ? `<em class="nald">${esc(alder(it))}</em>` : ''}<small>${esc(meta(it, true))}</small></span>${forsideFelt(felt(it, age))}</span></a>`;
   // Bredt billede til bagsiden: scenebilledet (film/serier) eller skærmbilleder fra App Store.
   function bred(it) {
     if (it.hero) return `<img class="nb" src="${esc(stor(it.hero))}" alt="" onerror="this.remove()">`;
@@ -70,7 +79,13 @@
   function tjek(it) {
     const w = it.w || [], wg = it.wg || [], e = it.e || {}, se = it.k === 'film' || it.k === 'serie', ud = [];
     const p = (n, l, o, g) => ud.push({ n, l, o: o || (l == null ? 'Ikke vurderet' : LEVEL[l]), g: g || (l == null ? 'Ingen af vores kilder siger noget om det endnu. Det betyder ikke, at der ikke er noget.' : '') });
-    [0, 1, 2].forEach(i => p(WATCH[i], w[i], '', wg[i]));
+    // Uhygge og vold: det, der sker, kun fra de gemte punkter (it.ib) med kilde. Siger kilden ikke, hvad det er, står det ærligt.
+    [0, 1, 2].forEach(i => {
+      const ib = i < 2 ? (it.ib?.p || []).filter(x => x[0] === IB_KAT[i]) : [], fraIb = wg[i] === IB_GRUND;
+      const tavs = i < 2 && w[i] > 0 && !ib.length && (fraIb || /^PEGI|genren/.test(wg[i] || ''));
+      p(WATCH[i], w[i], '', ib.length && fraIb ? '' : fraIb ? 'Handlingen på Wikipedia peger på det, men vi har ikke gemt, hvad der sker.' : wg[i] && tavs ? `${clean(wg[i])}. Kilden siger ikke, hvad der sker.` : clean(wg[i]));
+      if (ib.length) Object.assign(ud.at(-1), { g: fraIb || !wg[i] ? '' : clean(wg[i]), ib });
+    });
     if (!se) {
       if (w[3] == null && it.kb != null) p('Køb', it.kb ? 1 : 0, it.kb ? 'Køb i appen' : 'Ingen køb', 'Ifølge App Store. Reklamer er ikke vurderet.');
       else p('Køb og reklamer', it.kb === true ? Math.max(1, w[3] ?? 1) : w[3], it.kb === true && !(w[3] > 1) ? 'Køb i appen' : '', wg[3]);
@@ -85,7 +100,8 @@
     if (!se) { const sv = svaer(it); p('Sværhed', sv ? sv[0] - 1 : null, sv && SVAER_NAVN[sv[0]], sv && `${sv[1]}. Skærmtjeks vurdering, kilde: ${sv[2]}.`); }
     return ud;
   }
-  const tjekHtml = T => `<p class="ntael"><b>${T.filter(x => x.l != null).length} af ${T.length}</b> punkter er vurderet. Tryk på et punkt.</p><p class="ngrund" aria-live="polite" hidden></p><div class="ngit">${T.map((x, i) => `<button type="button" class="nm lv${x.l ?? 'x'}" data-g="${esc(x.g || 'Ingen uddybning fra kilden.')}" data-n="${esc(x.n)}" style="--i:${i}"><i aria-hidden="true">${IKON[x.n] || '•'}</i><span><small>${esc(x.n)}</small><b>${esc(x.o)}</b></span></button>`).join('')}</div>`;
+  const svarHtml = x => `<p class="ngrund" role="status"><b>${esc(x.n)}:</b> ${esc([x.g, ...(x.ib || []).map(y => y[1])].filter(Boolean).join(' ') || 'Ingen uddybning fra kilden.')}${x.ib ? `<small>Kan afsløre noget af handlingen. AI, ud fra <a href="${esc(x.ib[0][3])}" target="_blank" rel="noopener">${esc(x.ib[0][2])}</a>. Ikke en officiel vurdering</small>` : ''}</p>`;
+  const tjekHtml = T => `<p class="ntael"><b>${T.filter(x => x.l != null).length} af ${T.length}</b> punkter er vurderet. Tryk på et punkt.</p><div class="ngit">${T.map((x, i) => `<button type="button" class="nm lv${x.l ?? 'x'}" data-i="${i}" aria-pressed="false" style="--i:${i}"><i aria-hidden="true">${IKON[x.n] || '•'}</i><span><small>${esc(x.n)}</small><b>${esc(x.o)}</b></span></button>`).join('')}</div><div class="nsvar" aria-live="polite"></div>`;
   // Råd før start: faste sætninger valgt ud fra punkterne. Ikke skrevet af AI og ikke fakta om titlen.
   function raad(it, f) {
     const w = it.w || [], r = [];
@@ -101,7 +117,7 @@
     const op = e.opmaerksom || [], ib = it.ib?.p || [], p = (it.pl || []).find(x => x.p === 'appstore' && x.url);
     const hTekst = T?.h || e.kort || it.s || '', dele = /^(.+?[.!?])\s+(.+)$/s.exec(hTekst) || [0, hTekst, ''];
     const kilde = T?.k ? `<a href="${esc(T.u)}" target="_blank" rel="noopener">${esc(T.k)}</a>${T.l ? `, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.da" target="_blank" rel="noopener">${T.l}</a>` : ''}` : app && p ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">udviklerens tekst i App Store</a>` : esc((it.src || []).join(', '));
-    // Ejeren 31/12-2026: handling må kun stå ét sted. Tryghed har kun eksempler på uhygge og vold. Handlingen har ét tryk ("Læs mere"):
+    // Ejeren 31/12-2026: handling må kun stå ét sted. Tryghed viser, hvad der er uhyggeligt eller voldsomt, når man trykker på feltet. Handlingen har ét tryk ("Læs mere"):
     // med forskrevet tekst vises den lange tekst og til sidst de gemte punkter, der afslører mere, med deres egen kilde.
     // Punkterne udelades aldrig: de kan rumme noget, en forælder skal vide (fx at forældrene dør i Frost).
     // Ejeren 31/12-2026 ("er det lidt tyndt her?"): spil og apps viser titlens gemte beskrivelse (e.om) som linje og punkter.
@@ -112,7 +128,7 @@
     const omRest = [omS.filter(x => !omP.includes(x)).join(' '), ...(e.om || []).slice(1)].filter(Boolean);
     const omKilde = [...(it.es || []), ...(it.ig?.[1] ? [{ navn: 'IGDB', url: it.ig[1] }] : [])].filter(x => /^(PEGI|App Store|Google Play|Wikipedia|IGDB|Steam|Nintendo)/.test(x.navn) && x.url).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.navn)}</a>`).join(', ');
     const omHtml = app && !T?.p && (kortS.length || omP.length) ? `<p class="nlead">${esc(kortS[0] || omP.shift())}</p>${omP.length ? `<ul class="npkt">${omP.map(x => `<li>${esc(x.replace(/\.$/, ''))}</li>`).join('')}</ul>` : kortS.length > 1 ? `<p>${esc(kortS.slice(1).join(' '))}</p>` : ''}${omRest.length ? `<details><summary>Læs mere</summary>${omRest.map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}<small>AI, ud fra ${omS.length && omKilde ? 'kilderne: ' + omKilde : 'kilden: ' + kilde}</small>` : '';
-    const ibT = ib.filter(x => x[0] === 'uhygge' || x[0] === 'vold'), ibH = ib.filter(x => !ibT.includes(x)), ibA = ibH.filter(x => !/^Ingen /.test(x[1]));
+    const ibH = ib.filter(x => !IB_KAT.includes(x[0])), ibA = ibH.filter(x => !/^Ingen /.test(x[1]));
     const skjult = (titel, l) => l.length ? `<details><summary>${titel}</summary>${l.map(x => `<p>${esc(x[1])}</p>`).join('')}<small>AI, ud fra <a href="${esc(l[0][3])}" target="_blank" rel="noopener">${esc(l[0][2])}</a>. Ikke en officiel vurdering</small></details>` : '';
     const guider = [...videnFor(it).slice(0, 2).map(v => [`/viden/${v.k}/`, v.t]), ...guidesFor(it).slice(0, 2).map(g => [`/#/guide/${g.k}`, 'Guide: ' + g.t])];
     // Ejeren 31/12-2026: et åbnet kort skal give noget. En fane med kun én linje vises ikke; linjen flyttes op over Tryghed.
@@ -120,19 +136,21 @@
     const linje = kortS[0] || (app ? '' : dele[1]) || '';
     const tynd = !T?.p && !omP.length && !omRest.length && !ibH.length && (app ? kortS.length <= 1 : !dele[2]);
     const oeverst = tynd && linje ? `<p class="nlead">${esc(linje)}</p>${kilde ? `<small class="nkil">AI, ud fra kilden: ${kilde}</small>` : ''}` : '';
+    const punkter = tjek(it);
     const faner = [
-      ['Tryghed', `${oeverst}${tjekHtml(tjek(it))}${f.m && f.c === 'graa' ? `<p><b>${esc(f.t)}</b><br>${esc(f.m)}</p>` : ''}${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}${skjult('Vis eksempler på uhygge og vold', ibT)}`],
+      ['Tryghed', `${oeverst}${tjekHtml(punkter)}${f.m && f.c === 'graa' ? `<p><b>${esc(f.t)}</b><br>${esc(f.m)}</p>` : ''}${op.map(n => `<p><b>${esc(clean(n.titel))}</b><br>${esc(clean(n.tekst || ''))}</p>`).join('')}`],
       [app ? (it.k === 'spil' ? 'Om spillet' : 'Om appen') : 'Handlingen', !tynd && (hTekst || T?.p || ibH.length) && `${app && T ? '<small class="nifl">Ifølge udvikleren</small>' : ''}${T?.p ? `<p class="nlead">${esc(T.i)}</p><ul class="npkt">${T.p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${T.h || ibA.length ? `<details><summary>Læs mere</summary>${T.h ? `<p>${esc(T.h)}</p>` : ''}${ibA.length ? `<p class="nafs"><b>Afslører mere:</b> ${ibA.map(x => esc(x[1])).join(' ')}</p><small>Punkterne under "Afslører mere" er skrevet af AI, ud fra <a href="${esc(ibA[0][3])}" target="_blank" rel="noopener">${esc(ibA[0][2])}</a>. Ikke en officiel vurdering</small>` : ''}</details>` : ''}` : omHtml ? omHtml : hTekst ? `<p class="nlead">${esc(dele[1])}</p>${dele[2] ? `<p>${esc(dele[2])}</p>` : ''}` : ''}${(hTekst || T?.p) && !omHtml && kilde ? `<small>AI, ud fra kilden: ${kilde}</small>` : ''}${(e.temaer || []).length ? `<p class="ntema">${e.temaer.map(t => `<span>${esc(t)}</span>`).join('')}</p>` : ''}${T?.p ? '' : skjult('Læs mere (kan afsløre slutningen)', ibH)}`],
       ['Snak om det', ((e.snak_om || []).length || guider.length) && `<h3>Før I går i gang</h3>${raad(it, f).map(x => `<p class="nraad">${esc(x)}</p>`).join('')}${(e.snak_om || []).length ? `<h3>Spørg bagefter</h3>${e.snak_om.map(q => `<p class="nboble">${esc(q)}</p>`).join('')}<small>Spørgsmålene er forslag fra AI, ud fra kilderne</small>` : ''}${guider.length ? `<h3>Læs mere</h3>${guider.map(([u, t]) => `<a class="nguide" href="${u}">${esc(t)}<span aria-hidden="true">›</span></a>`).join('')}` : ''}`],
     ].filter(x => x[1]);
     const html = `<img class="nton" src="${esc(it.img || '')}" alt=""><div class="nhero">${bred(it)}<span class="nskyg"></span>${godt(it) ? `<em>${esc(godt(it))}</em>` : ''}<div><h2 class="display">${esc(navn(it))}</h2><small>${esc([meta(it), hvor(it), alder(it)].filter(Boolean).join(' · '))}</small></div></div>
+      <button type="button" class="nhjerte" aria-pressed="${isHusket(it.id)}" aria-label="Gem ${esc(navn(it))} på huskelisten">${heart(isHusket(it.id))}</button>
       <button type="button" class="nluk" aria-label="Luk kortet"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="nind"><span class="nv" style="background:${v.bg};color:${v.ink}"><b>${esc(v.t)}</b> ${esc(v.sub)}</span>
+      <div class="nind">${bjaelke(it, f, v)}
       <div class="nfaner" role="tablist"${faner.length < 2 ? ' hidden' : ''}>${faner.map(([t], i) => `<button type="button" role="tab" aria-selected="${!i}">${esc(t)}</button>`).join('')}</div><div class="npanel" role="tabpanel" tabindex="0">${faner[0]?.[1] || ''}</div></div>
       <div class="nfodb"><button type="button" data-gaa="-1" aria-label="Forrige titel">${PIL(-1)}</button><a class="cta" href="${href(it)}">Se hele titlen</a><button type="button" data-gaa="1" aria-label="Næste titel">${PIL(1)}</button></div>`;
-    return { html, faner };
+    return { html, faner, punkter };
   }
-  // Tryk: kortet løfter sig, vokser og vender. Tryk udenfor, på vend-knappen eller Esc vender det tilbage. Pile og swipe bladrer til næste titel.
+  // Tryk: kortet løfter sig, vokser og vender. Tryk udenfor, på krydset eller Esc vender det tilbage. Pile og swipe bladrer til næste titel.
   const rolig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function aabn(k) {
     document.getElementById('nlag')?.remove();
@@ -140,13 +158,15 @@
     const d = document.createElement('dialog'); d.id = 'nlag'; d.className = 'nlag';
     d.innerHTML = '<div class="nstor"><div class="nflip"><div class="nface"></div><div class="nbag"></div></div></div>';
     const st = d.firstChild, fl = st.firstChild, face = fl.firstChild, bag = fl.lastChild;
-    const fyld = () => { const it = DB.alle.find(x => x.id === cur.dataset.nyt), { html, faner } = bagside(it);
+    const fyld = () => { const it = DB.alle.find(x => x.id === cur.dataset.nyt), { html, faner, punkter } = bagside(it);
       face.innerHTML = forside(it); bag.innerHTML = html; d.setAttribute('aria-label', navn(it));
       const tabs = [...bag.querySelectorAll('[role=tab]')], panel = bag.querySelector('.npanel');
       tabs.forEach((b, i) => { b.onclick = () => { tabs.forEach(x => x.setAttribute('aria-selected', x === b)); panel.innerHTML = faner[i][1]; panel.scrollTop = 0; };
         
         b.onkeydown = ev => { const n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : -1; if (/^Arrow(Left|Right)$/.test(ev.key)) ev.stopPropagation(); if (tabs[n]) { tabs[n].focus(); tabs[n].click(); } }; });
-      panel.onclick = ev => { const m = ev.target.closest('.nm'); if (!m) return; const g = panel.querySelector('.ngrund'), til = m.getAttribute('aria-pressed') !== 'true'; panel.querySelectorAll('.nm').forEach(x => x.setAttribute('aria-pressed', x === m && til)); g.hidden = !til; g.innerHTML = `<b>${esc(m.dataset.n)}:</b> ${esc(m.dataset.g)}`; };
+      // Svaret står under felterne, så det felt, man trykker på, bliver stående.
+      panel.onclick = ev => { const m = ev.target.closest('.nm'); if (!m) return; const g = panel.querySelector('.nsvar'), til = m.getAttribute('aria-pressed') !== 'true'; panel.querySelectorAll('.nm').forEach(x => x.setAttribute('aria-pressed', x === m && til)); g.innerHTML = til ? svarHtml(punkter[+m.dataset.i]) : ''; if (til) g.scrollIntoView({ block: 'nearest', behavior: rolig() ? 'auto' : 'smooth' }); };
+      const hj = bag.querySelector('.nhjerte'); hj.onclick = () => { const on = toggleHusk(it.id); hj.setAttribute('aria-pressed', on); hj.innerHTML = heart(on); };
       bag.querySelector('.nluk').onclick = luk;
       bag.querySelectorAll('[data-gaa]').forEach(b => { const n = kort[kort.indexOf(cur) + +b.dataset.gaa]; b.disabled = !n; b.onclick = () => gaa(+b.dataset.gaa); }); };
     const fra = () => { const r = cur.getBoundingClientRect(), c = st.getBoundingClientRect(); return `translate(${r.left - c.left}px,${r.top - c.top}px) scale(${r.width / c.width},${r.height / c.height})`; };
