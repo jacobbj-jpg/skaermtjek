@@ -107,3 +107,7 @@ with d(n, c, r, l) as (values
 ins as (insert into v2.enrichment(title_id, version, content, sources, made_by)
   select id, 'e2', c::jsonb, jsonb_build_array(jsonb_build_object('navn','App Store','url',url)), 'claude-max' from t on conflict (title_id) do nothing returning title_id)
 select n, v2.r2_set(id, r, '{}'::jsonb, case when l<>'' then jsonb_build_object('laererigt', l) else '{}'::jsonb end, array['App Store']) from t;
+
+-- 6) Facitlisten: TikTok, YouTube og Snapchat står til 13+ på App Stores danske sider (læst 30/12-2026), ikke 12.
+update v2.facitliste set forventet_alder = 13
+where titel in ('TikTok - Videos, Music & LIVE', 'YouTube', 'Snapchat: Chat with friends') and forventet_alder = 12;
