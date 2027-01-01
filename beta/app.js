@@ -405,7 +405,7 @@ const THEMES = {
   // Kun som "Se alle"-liste; på forsiden vises den af spoergerShelf().
   spoerger: { name: 'Det spørger børnene om', badge: ['#E4E0D8', '#1E2A24', '?'], title: age => spoergerNavn(age),
     note: age => `Kendte titler, som er over ${age} år ifølge den officielle mærkning. Ikke forslag, men så I kan se hvorfor og tage snakken.`, all: age => spoergerList(age) },
-  mgp: { name: 'MGP', title: () => 'MGP: sange, danse og shows', badge: ['#CDBFF2', '#1E2A24', '♪'], on: () => eventNu() === 'mgp', note: () => 'Titler med MGP i navnet.',
+  mgp: { name: 'MGP', title: () => 'Mere MGP', badge: ['#CDBFF2', '#1E2A24', '♪'], on: () => eventNu() === 'mgp',
     all: age => DB.items.filter(it => it.k !== 'kanal' && /\bMGP\b/.test(it.t) && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
   aktuelt: { name: 'Aktuelt på DR', badge: ['#C8423A', '#fff', 'DR'],
     all: age => DB.items.filter(it => it.ak && fits(it, age)).sort((a,b) => score(b, age) - score(a, age)) },
@@ -419,7 +419,7 @@ const THEMES = {
       return DB.items.filter(it => it.k !== 'kanal' && it.nu && +new Date(it.nu) > Math.max(t0, since) && fits(it, age)).sort((a,b) => +new Date(b.nu) - +new Date(a.nu)); } },
 };
 // Tv-event for børn (events.js): kortet vises kun sammen med sin hylde, altså når mindst fire titler passer til alderen.
-const eventNu = () => globalThis.EVENT?.nu(today0())?.key;
+const eventNu = () => globalThis.EVENT?.nu(today0(), !!TESTDAG)?.key;
 // Temalister har deres egen rækkefølge; vælger man en anden sortering end standarden, bruges den.
 const themeSort = items => SORT === 'kendte' ? items : sortBy(items);
 const shelf = (key, title, badge, items, note = '') => `<section class="row"><div class="row-h"><span class="badge" aria-hidden="true" style="background:${badge[0]};color:${badge[1]};font-weight:800;font-size:${badge[2].length > 1 ? 13 : 14}px">${badge[2]}</span><h2 class="display">${title}</h2><a href="/#/liste/${key}${godtQs()}">Se alle</a></div>${note ? `<p class="muted" style="margin:-6px 20px 10px;font-size:13px">${note}</p>` : ''}${rail(items)}</section>`;
@@ -492,7 +492,7 @@ function home() {
   ${first ? `<section style="position:relative;padding:30px 20px 0"><h1 class="display" style="margin:0;font-size:34px;line-height:1.05;max-width:320px">Hvad kan mit barn se?</h1><p style="margin:10px 0 16px;font-size:15px;line-height:1.45;color:var(--muted);max-width:330px">Vælg barnets alder, så viser vi film, serier og apps, der passer. Eller søg efter en titel, I overvejer.</p>${ageGrid(age, false)}</section>` : `<section style="position:relative;padding:14px 20px 0">${bothAge() ? `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Til hele familien</h1><p class="muted" style="margin:6px 0 0;font-size:14px;line-height:1.45">Film og serier, der passer til alle jeres børn (${kidsTxt()}) ifølge aldersmærkningen, og spil I kan spille sammen. Apps vises, når I vælger ét barn.</p>` : `<h1 class="display" style="margin:0;font-size:23px;line-height:1.1">Udvalg til jeres <span style="white-space:nowrap">${hvemTxt(age)}</span></h1>`}</section>`}
   <form class="search" action="#/soeg" onsubmit="location.href='/#/soeg/'+encodeURIComponent(this.q.value);return false"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5C665F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><label for="q" style="position:absolute;left:-9999px">Søg</label><input id="q" name="q" placeholder="Søg en titel, fx Bluey" autocomplete="off"></form>
   ${first ? '' : sharedBar() + kidsRow() + filterRow(visKun(all)) + filterSummary()}
-  ${html[eventNu()] ? EVENT.kort(today0(), esc) + html[eventNu()] : ''}
+  ${html[eventNu()] ? EVENT.kort(today0(), esc, !!TESTDAG) + html[eventNu()] : ''}
   ${first ? '' : huskShelf()}${shelfOrder(age).map(k => html[k] || '').join('')}
   ${anyRow ? '' : `<p class="empty">${GODT ? 'Intet i udvalget med det valg til denne alder.' : 'Intet udvalg til denne alder endnu.'}</p>`}
   <p class="muted" style="margin:28px 20px 0;font-size:13px;line-height:1.6">Lister til ${age} år: ${Object.values(KIND_ROWS).map(r => `<a href="/${r.key}-til-${age}-aarige/">${r.name.toLowerCase()}</a>`).join(' · ')}<br>Opdateret ${fmtDate(DB.updated)} · Vurderingerne er vejledende · <a href="/#/om">Om skærmtjek</a> · <a href="/#/om/metode">Sådan vurderer vi</a> · <a href="/#/privatliv">Privatliv</a> · Ingen cookies</p>`;
